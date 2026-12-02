@@ -44,6 +44,10 @@ All applicable Cargo.lock files must be updated in one pull request:
 - `/macos/src-tauri/Cargo.lock`
 - `/windows/src-tauri/Cargo.lock`
 
+Dependabot groups Cargo security updates across all three directories. If an
+automated PR misses a lockfile or a breaking API migration, complete the update
+in one reviewed PR and keep the shared dependency resolution check required.
+
 ### npm
 
 Ordinary updates for `/windows` and `/site` are manual maintenance events. A

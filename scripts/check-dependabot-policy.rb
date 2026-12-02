@@ -55,6 +55,12 @@ unless cargo["open-pull-requests-limit"] == 0
   fail_policy("ordinary Cargo version updates must remain disabled")
 end
 
+cargo_security = cargo.dig("groups", "cargo-security")
+unless cargo_security == { "applies-to" => "security-updates", "patterns" => ["*"] } &&
+       !cargo.key?("target-branch")
+  fail_policy("Cargo security updates must be grouped across all three directories on the default branch")
+end
+
 npm_entries = updates.select { |entry| entry["package-ecosystem"] == "npm" }
 npm_directories = npm_entries.map { |entry| entry["directory"] }.sort
 
@@ -78,4 +84,4 @@ unless actions["open-pull-requests-limit"] == 0
   fail_policy("ordinary GitHub Actions version updates must remain disabled")
 end
 
-puts "OK: ordinary version updates are disabled; security updates remain enabled."
+puts "OK: ordinary version updates are disabled; Cargo security updates are grouped."
