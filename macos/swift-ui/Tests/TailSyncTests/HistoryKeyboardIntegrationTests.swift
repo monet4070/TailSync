@@ -251,7 +251,7 @@ final class HistoryKeyboardIntegrationTests: XCTestCase {
     }
 
     func testRealHistoryViewFirstDownArrowSearchAndRestoreLock() async throws {
-        let service = HistoryKeyboardTestService()
+        let service = HistoryKeyboardTestService(holdRestores: true)
         let fixture = Fixture(service: service)
         defer { fixture.close() }
         try await wait { fixture.session.selectedID == 1 }
@@ -267,12 +267,11 @@ final class HistoryKeyboardIntegrationTests: XCTestCase {
         try await wait { await service.restoreCount == 1 }
         fixture.window.sendEvent(event(125, window: fixture.window))
         XCTAssertEqual(fixture.session.selectedID, 2, "selection freezes while restoring")
-        try await Task.sleep(for: .milliseconds(100))
+        await service.allowRestores()
+        try await focusSearchWithShortcut(fixture)
         let restored = await service.restoreCount
         XCTAssertEqual(restored, 1)
-        XCTAssertNotNil(fixture.session.selectedID)
-        fixture.window.sendEvent(event(3, window: fixture.window, modifiers: .command))
-        XCTAssertEqual(fixture.session.focus, .search)
+        XCTAssertEqual(fixture.session.selectedID, 2)
     }
 
     func testTypedQueryCannotRestoreOldRowsDuringDebounceOrFailedRequest() async throws {
@@ -324,11 +323,14 @@ final class HistoryKeyboardIntegrationTests: XCTestCase {
         fixture.window.sendEvent(event(125, window: fixture.window))
         fixture.window.sendEvent(event(36, window: fixture.window))
         try await wait { await service.restoreCount == 1 }
-        try await Task.sleep(for: .milliseconds(100))
-        XCTAssertEqual(fixture.session.selectedID, 2)
         XCTAssertEqual(fixture.session.focus, .list)
+        try await focusSearchWithShortcut(fixture)
+        XCTAssertEqual(fixture.session.selectedID, 2)
+        fixture.session.focusList()
         fixture.window.sendEvent(event(36, window: fixture.window))
         try await wait { await service.restoreCount == 2 }
+        let restored = await service.restoredIDs
+        XCTAssertEqual(restored, [2, 2])
         XCTAssertEqual(fixture.session.selectedID, 2)
     }
 
@@ -615,12 +617,20 @@ final class HistoryKeyboardIntegrationTests: XCTestCase {
         }
     }
 
-    private func wait(_ condition: () async -> Bool) async throws {
+    private func focusSearchWithShortcut(_ fixture: Fixture, file: StaticString = #filePath, line: UInt = #line) async throws {
+        let shortcut = event(3, window: fixture.window, modifiers: .command)
+        try await wait(file: file, line: line) {
+            fixture.window.sendEvent(shortcut)
+            return fixture.session.focus == .search
+        }
+    }
+
+    private func wait(file: StaticString = #filePath, line: UInt = #line, _ condition: () async -> Bool) async throws {
         for _ in 0..<200 {
             if await condition() { return }
             try await Task.sleep(for: .milliseconds(10))
         }
-        XCTFail("Timed out waiting for HistoryView")
+        XCTFail("Timed out waiting for HistoryView", file: file, line: line)
     }
 
     private func event(_ code: UInt16, window: NSWindow, modifiers: NSEvent.ModifierFlags = []) -> NSEvent {
@@ -694,6 +704,7 @@ private actor HistoryKeyboardTestService {
     private(set) var pendingPageQueryCount = 0
     private(set) var cancelledPageQueryCount = 0
     private var holdPageTurns: Bool
+    private var holdRestores: Bool
     let failRestore: Bool
     let pinned: Bool
     let failPages: Bool
@@ -703,15 +714,17 @@ private actor HistoryKeyboardTestService {
     private(set) var deletedCollections: [String] = []
     private(set) var deleteFinishedCount = 0
     private var removedIDs: Set<Int64> = []
-    init(failRestore: Bool = false, pinned: Bool = false, failDelete: Bool = false, holdPageTurns: Bool = false, failPages: Bool = false, rows: [HistoryEntry]? = nil) {
+    init(failRestore: Bool = false, pinned: Bool = false, failDelete: Bool = false, holdPageTurns: Bool = false, holdRestores: Bool = false, failPages: Bool = false, rows: [HistoryEntry]? = nil) {
         self.failRestore = failRestore
         self.pinned = pinned
         self.failDelete = failDelete
         self.holdPageTurns = holdPageTurns
+        self.holdRestores = holdRestores
         self.failPages = failPages
         self.rows = rows
     }
     func allowPageTurns() { holdPageTurns = false }
+    func allowRestores() { holdRestores = false }
     func allowDelete() { failDelete = false }
     func delete(_ id: Int64, collection: String) async throws {
         deletedIDs.append(id)
@@ -775,6 +788,7 @@ private actor HistoryKeyboardTestService {
     func restore(_ id: Int64) async throws {
         restoreCount += 1
         restoredIDs.append(id)
+        while holdRestores { try await Task.sleep(for: .milliseconds(10)) }
         try await Task.sleep(for: .milliseconds(80))
         if failRestore { throw ApiError.serverError("test restore failed") }
     }

@@ -1401,7 +1401,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
                 minSize: NSSize(width: 400, height: 440),
                 restoringFrameNamed: frameAutosaveName
             ) {
-                audioWC?.window?.saveFrame(usingName: frameAutosaveName)
                 audioWC = nil
             }
         }
@@ -1479,6 +1478,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUser
         }
         let wc = TailSyncTransientWindowController(
             window: window,
+            frameNameToSaveOnClose: restoringFrameNamed,
             onVisibilityChange: onVisibilityChange,
             onClose: onClose
         )

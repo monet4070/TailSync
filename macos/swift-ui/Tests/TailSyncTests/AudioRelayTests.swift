@@ -271,7 +271,7 @@ final class AudioRelayTests: XCTestCase {
         XCTAssertFalse(tracker.shouldPresentAudioWindow(for: pendingSecond))
     }
 
-    func testAudioStartsCompactAndRestoresTheUsersSizeAfterClosing() async throws {
+    func testAudioStartsCompactAndRestoresTheUsersSizeAfterClosing() throws {
         _ = NSApplication.shared
         let frameName = "TailSync.AudioRelayTests.\(UUID().uuidString)"
         defer { NSWindow.removeFrame(usingName: frameName) }
@@ -281,17 +281,20 @@ final class AudioRelayTests: XCTestCase {
         // Leave room for mode, live health and the diagnostic report footer.
         XCTAssertLessThanOrEqual(first.frame.height, 635)
         XCTAssertEqual(first.minSize.width, 400)
+        first.setFrameAutosaveName("")
         first.setContentSize(NSSize(width: 465, height: 550))
         let resized = first.frame.size
         first.close()
-        try await Task.sleep(for: .milliseconds(30))
         XCTAssertNil(AppDelegate.audioWC)
+        let saved = NSWindow(contentRect: .zero, styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        XCTAssertTrue(saved.setFrameUsingName(frameName))
+        XCTAssertEqual(saved.frame.width, resized.width, accuracy: 1)
+        XCTAssertEqual(saved.frame.height, resized.height, accuracy: 1)
         AppDelegate.showAudio(controller: AudioRelayController(defaults: defaults(), preview: "iroh-only"), frameAutosaveName: frameName)
         let restored = try XCTUnwrap(AppDelegate.audioWC?.window)
+        defer { restored.close() }
         XCTAssertEqual(restored.frame.width, resized.width, accuracy: 1)
         XCTAssertEqual(restored.frame.height, resized.height, accuracy: 1)
-        restored.close()
-        try await Task.sleep(for: .milliseconds(30))
     }
 
     func testExperimentalModesRenderInCompactWindow() async throws {
