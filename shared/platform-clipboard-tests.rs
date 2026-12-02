@@ -742,6 +742,7 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
     let observed_commands = Arc::new(std::sync::Mutex::new(Vec::new()));
     let observed_for_pump = observed_commands.clone();
     let pump = tokio::spawn(async move {
+        let mut batch_id = None;
         loop {
             let queued = tokio::select! {
                 biased;
@@ -752,9 +753,15 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
             let Some(queued) = queued else { break };
             let cmd = queued.command();
             observed_for_pump.lock().unwrap().push(cmd);
+            if cmd == Command::FileBatchStart {
+                let manifest: crate::sync::FileBatchManifest =
+                    serde_json::from_slice(&queued.payload().unwrap()).unwrap();
+                batch_id = Some(manifest.batch_id);
+            }
             // Dropping queued frame without completion reports worker-closed retryable failure.
             drop(queued);
         }
+        batch_id.expect("the test peer must receive FileBatchStart")
     });
 
     super::transfer::send_file_batch_to_peers(
@@ -769,7 +776,7 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
     .await;
 
     pool.lock().await.disconnect_all();
-    pump.await.unwrap();
+    let failed_batch_id = pump.await.unwrap();
 
     // 1. Must use durable resumable file protocol (FileBatchStart), NEVER lazy ClipboardOffer!
     let cmds = observed_commands.lock().unwrap().clone();
@@ -784,11 +791,13 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
 
     // 2. Durable outgoing manifest MUST remain persisted across a simulated restart
     //    (still listing the undelivered peer for 24h retry)!
-    let persisted = crate::sync::load_outgoing_batches();
-    assert_eq!(persisted.len(), 1);
-    assert_eq!(persisted[0].peers, vec![peer_hostname.clone()]);
-    assert_eq!(persisted[0].peer_fingerprints, vec![peer_fp.clone()]);
-    assert!(persisted[0].completed_peers.is_empty());
+    let persisted = crate::sync::load_outgoing_batches()
+        .into_iter()
+        .find(|batch| batch.batch_id() == failed_batch_id)
+        .expect("the undelivered batch must keep its durable manifest");
+    assert_eq!(persisted.peers, vec![peer_hostname.clone()]);
+    assert_eq!(persisted.peer_fingerprints, vec![peer_fp.clone()]);
+    assert!(persisted.completed_peers.is_empty());
 
     // 3. Mutating the source file is caught by durable revalidation (SourceUnavailable / changed).
     std::fs::write(&source_path, b"mutated-after-prepare").unwrap();
@@ -802,7 +811,7 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
     // 4. Clean up durable outgoing batch, then verify a peer completing full
     //    FileBatchStart -> FileMeta -> FileChunk -> FileBatchComplete removes the
     //    durable outgoing batch only after actual file bytes are delivered!
-    let _ = crate::sync::remove_outgoing_batch(persisted[0].batch_id());
+    crate::sync::remove_outgoing_batch(failed_batch_id).unwrap();
     std::fs::write(&source_path, vec![0x3c; 2048]).unwrap();
     let (priority_tx2, mut priority_rx2) = tokio::sync::mpsc::channel(32);
     let (bulk_tx2, mut bulk_rx2) = tokio::sync::mpsc::channel(32);
@@ -813,6 +822,8 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
         PoolSender::new(priority_tx2, bulk_tx2, shutdown_tx2),
     );
     let pump2 = tokio::spawn(async move {
+        let mut batch_id = None;
+        let mut completed_batch_id = None;
         loop {
             let queued = tokio::select! {
                 biased;
@@ -823,6 +834,11 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
             let Some(queued) = queued else { break };
             let mut receipt = DeliveryReceipt::default();
             match queued.command() {
+                Command::FileBatchStart => {
+                    let manifest: crate::sync::FileBatchManifest =
+                        serde_json::from_slice(&queued.payload().unwrap()).unwrap();
+                    batch_id = Some(manifest.batch_id);
+                }
                 Command::FileMeta => receipt.next_offset = Some(0),
                 Command::FileChunk => {
                     let chunk =
@@ -830,10 +846,21 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
                             .unwrap();
                     receipt.next_offset = Some(chunk.offset + chunk.data.len() as u64);
                 }
+                Command::FileBatchComplete => {
+                    let id = batch_id.expect("completion must follow FileBatchStart");
+                    assert!(
+                        crate::sync::load_outgoing_batches()
+                            .iter()
+                            .any(|batch| batch.batch_id() == id),
+                        "the manifest must still exist before the peer acknowledges completion"
+                    );
+                    completed_batch_id = Some(id);
+                }
                 _ => {}
             }
             PendingFrame::new(queued, 1).complete(Ok(receipt));
         }
+        completed_batch_id.expect("the test peer must receive FileBatchComplete")
     });
 
     super::transfer::send_file_batch_to_peers(
@@ -847,10 +874,12 @@ async fn lazy_enabled_file_batches_retain_durable_24h_manifest_across_restart_mu
     )
     .await;
     pool.lock().await.disconnect_all();
-    pump2.await.unwrap();
+    let completed_batch_id = pump2.await.unwrap();
 
     assert!(
-        crate::sync::load_outgoing_batches().is_empty(),
+        !crate::sync::load_outgoing_batches()
+            .iter()
+            .any(|batch| batch.batch_id() == completed_batch_id),
         "durable outgoing manifest is removed only after full FileBatchComplete delivery"
     );
 

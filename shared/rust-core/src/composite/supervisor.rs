@@ -325,9 +325,14 @@ mod tests {
 
     #[cfg(windows)]
     fn helper_cmd(case: &str) -> (PathBuf, Vec<&'static str>) {
+        if case == "hello" {
+            return (
+                PathBuf::from(r"C:\Windows\System32\cmd.exe"),
+                vec!["/d", "/c", "echo hello"],
+            );
+        }
         let ps = PathBuf::from(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
         let script = match case {
-            "hello" => "[Console]::OpenStandardOutput().Write([byte[]]@(104,101,108,108,111),0,5)",
             "sleep" => "Start-Sleep -Seconds 30",
             "flood" => "$s=[Console]::OpenStandardOutput();$b=New-Object byte[] 4096;while($true){$s.Write($b,0,4096);$s.Flush()}",
             "stderr_ok" => "[Console]::Error.Write('secret clipboard body /Users/me/private');[Console]::OpenStandardOutput().Write([byte[]]@(111,107),0,2)",
@@ -351,7 +356,10 @@ mod tests {
                 success, stdout, ..
             } => {
                 assert!(success, "the child exited successfully");
+                #[cfg(unix)]
                 assert_eq!(stdout, b"hello");
+                #[cfg(windows)]
+                assert_eq!(stdout, b"hello\r\n");
             }
             other => panic!("expected a definite exit, got {other:?}"),
         }

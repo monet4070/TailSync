@@ -193,6 +193,7 @@ jobs:
       - name: Test macOS deployment guard
         run: python3 -m unittest discover -s macos/scripts -p 'test_macos_deployment.py'
       - name: Run enabled composite core and receiver regressions
+        shell: bash
         run: |
           node scripts/run-isolated-tests.mjs -- cargo test --locked -p tailsync-core --features 'repair-regressions test-support protocol-composite-clipboard protocol-file-sliding-window protocol-image-compressed-chunks' --lib -- --test-threads=1
           node scripts/run-isolated-tests.mjs -- cargo test --locked -p tailsync-core --features 'repair-regressions test-support protocol-composite-clipboard' --test composite_repair_followup -- --test-threads=1
