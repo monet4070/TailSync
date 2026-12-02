@@ -362,7 +362,7 @@ fn write_startup_error_log(data_dir: &std::path::Path, message: &str) -> std::io
     writeln!(
         file,
         "[{}] {message}",
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+        tailsync_core::timestamp::now_rfc3339()
     )
 }
 

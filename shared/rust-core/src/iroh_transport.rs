@@ -655,7 +655,7 @@ fn archive_corrupt_identity(path: &Path) -> Result<Option<std::path::PathBuf>, I
     for _ in 0..16 {
         let archived = parent.join(format!(
             "{file_name}.corrupt-{}-{:016x}",
-            chrono::Utc::now().timestamp_millis(),
+            crate::timestamp::now_millis(),
             rand::random::<u64>()
         ));
         match std::fs::rename(path, &archived) {

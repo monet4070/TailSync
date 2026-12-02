@@ -620,7 +620,7 @@ impl SyncEngine {
         batch_id: TransferId,
     ) -> Result<(), String> {
         let key = (source.to_string(), batch_id);
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.prune_completed_batches();
         let clipboard_generation = self.clipboard_generation;
         let Some(batch) = self.incoming_batches.get_mut(&key) else {
@@ -760,7 +760,7 @@ impl SyncEngine {
             now,
         ) = {
             let mut engine = sync_engine.lock().await;
-            let now = chrono::Utc::now().timestamp();
+            let now = crate::timestamp::now_seconds();
             engine.prune_completed_batches();
             let clipboard_generation = engine.clipboard_generation;
             let Some(batch) = engine.incoming_batches.get_mut(&key) else {
@@ -897,7 +897,7 @@ impl SyncEngine {
             fs::remove_file(&batch.manifest_path).map_err(|error| error.to_string())?;
             engine
                 .completed_batches
-                .insert(key.clone(), chrono::Utc::now().timestamp());
+                .insert(key.clone(), crate::timestamp::now_seconds());
             engine.completed_batch_manifests.insert(key, batch.manifest);
             return Ok(());
         }
@@ -927,7 +927,7 @@ impl SyncEngine {
     }
 
     pub(super) fn prune_completed_batches(&mut self) {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.completed_batches.retain(|_, completed_at| {
             now.saturating_sub(*completed_at) <= SEEN_MESSAGE_RETENTION_SECONDS
         });
@@ -939,7 +939,7 @@ impl SyncEngine {
         let key = (source.to_string(), batch_id);
         self.prune_cancelled_batches();
         self.cancelled_batches
-            .insert(key.clone(), chrono::Utc::now().timestamp());
+            .insert(key.clone(), crate::timestamp::now_seconds());
         if let Some(batch) = self.incoming_batches.remove(&key) {
             rollback_uncommitted_clipboard_staging(&batch);
             let _ = fs::remove_file(batch.manifest_path);
@@ -1061,7 +1061,7 @@ impl SyncEngine {
             engine.prune_cancelled_batches();
             engine
                 .cancelled_batches
-                .insert(key.clone(), chrono::Utc::now().timestamp());
+                .insert(key.clone(), crate::timestamp::now_seconds());
             let batch = engine.incoming_batches.remove(&key);
             let receive_keys = engine
                 .active_receives
@@ -1147,7 +1147,7 @@ impl SyncEngine {
         self.prune_completed_batches();
         let key = (source, manifest.batch_id);
         self.completed_batches
-            .insert(key.clone(), chrono::Utc::now().timestamp());
+            .insert(key.clone(), crate::timestamp::now_seconds());
         self.completed_batch_manifests.insert(key, manifest);
         Ok(())
     }

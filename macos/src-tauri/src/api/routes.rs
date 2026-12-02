@@ -705,7 +705,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     }
                 }
             };
-            if chrono::DateTime::parse_from_rfc3339(time).is_err() {
+            if tailsync_core::timestamp::parse_rfc3339(time).is_err() {
                 return Response {
                     ok: false,
                     data: None,

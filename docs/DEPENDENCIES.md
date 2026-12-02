@@ -97,6 +97,10 @@ Required validation:
 - backward-compatible reads;
 - rollback and corrupt-input behavior.
 
+The 2.3.2 security update moves direct timestamp handling from `chrono` to
+`time`. History keeps RFC 3339 UTC timestamps with `+00:00` and accepts existing
+offset-bearing timestamps. Startup log timestamps now explicitly report UTC.
+
 ### Native runtime and packaging
 
 Examples:

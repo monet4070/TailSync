@@ -59,7 +59,7 @@ pub(crate) fn persist_transfer_state(
         meta: state.meta.clone(),
         source: source.to_string(),
         final_path: state.final_path.clone(),
-        updated_at: chrono::Utc::now().timestamp(),
+        updated_at: crate::timestamp::now_seconds(),
     };
     let encoded =
         serde_json::to_vec_pretty(&saved).map_err(|error| ResumeError::Serde(error.to_string()))?;

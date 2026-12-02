@@ -588,7 +588,10 @@ pub(super) fn read_package(
         let mut f = z
             .by_index(i)
             .map_err(|_| ThemeError::new("THEME_ARCHIVE", "unreadable archive entry", ""))?;
-        let n = f.name().to_owned();
+        let n = f
+            .name()
+            .map_err(|_| ThemeError::new("THEME_ARCHIVE", "invalid archive entry name", ""))?
+            .into_owned();
         if !safe_zip_path(&n) {
             return err(
                 "THEME_PATH_TRAVERSAL",

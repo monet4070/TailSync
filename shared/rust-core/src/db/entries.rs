@@ -38,7 +38,7 @@ impl HistoryDB {
         let duplicate_ids = self.unfavorited_duplicate_ids(&self.entry_ids_by_hash(&data_hash)?)?;
 
         let encrypted = crypto::encrypt(text.as_bytes())?;
-        let timestamp = chrono::Utc::now().to_rfc3339();
+        let timestamp = crate::timestamp::now_rfc3339();
         let classification = history_classifier::classify_text(text);
         let categories = serde_json::to_string(&classification.categories())?;
 
@@ -111,7 +111,7 @@ impl HistoryDB {
             .transpose()?
             .ok_or("Could not resolve persisted image reference")?;
         let old_payloads = self.external_payloads_for_ids(&duplicate_ids)?;
-        let timestamp = chrono::Utc::now().to_rfc3339();
+        let timestamp = crate::timestamp::now_rfc3339();
         let description = format!("Image {} bytes", image_data.len());
 
         // Read the capability before the transaction borrows `self.conn`.

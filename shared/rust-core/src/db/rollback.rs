@@ -495,7 +495,7 @@ pub(super) fn prepare_for(
         source_schema_version,
         target_schema_version: (target_schema == 13).then_some(13),
         digest_algorithm: (target_schema == 13).then(|| "blake3".into()),
-        created_at: chrono::Utc::now().to_rfc3339(),
+        created_at: crate::timestamp::now_rfc3339(),
         database,
         payloads: entries,
         total_bytes,

@@ -4,6 +4,7 @@ version = "2.3.2"
 description = "Encrypted cross-platform clipboard sync over LAN or Tailscale"
 authors = ["monet"]
 edition = "2021"
+rust-version = "1.91"
 license = "MIT"
 
 [package.metadata.bundle]
@@ -26,7 +27,7 @@ tauri = { version = "2", features = [] }
 tauri-plugin-shell = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-clipboard-manager = "2"
-tauri-plugin-updater = "2"
+tauri-plugin-updater = "2.14.1"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -39,7 +40,6 @@ log = "0.4"
 tracing-log = "0.2"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
-chrono = { version = "0.4", features = ["serde"] }
 directories = "6"
 rand = "0.8"
 socket2 = "0.5"
@@ -60,7 +60,7 @@ tar = "0.4"
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = "=0.62.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-zip = { version = "8", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [features]
 default = ["custom-protocol", "protocol-file-sliding-window", "protocol-image-compressed-chunks"]

@@ -125,7 +125,7 @@ impl SyncEngine {
                 }
             }
         }
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.completed_transfers.retain(|_, completed| {
             now.saturating_sub(completed.completed_at) <= SEEN_MESSAGE_RETENTION_SECONDS
         });
@@ -285,7 +285,7 @@ impl SyncEngine {
                     }
                 }
             }
-            let now = chrono::Utc::now().timestamp();
+            let now = crate::timestamp::now_seconds();
             engine.completed_transfers.retain(|_, completed| {
                 now.saturating_sub(completed.completed_at) <= SEEN_MESSAGE_RETENTION_SECONDS
             });
@@ -763,7 +763,7 @@ impl SyncEngine {
             CompletedTransfer {
                 size: meta.size,
                 hash: meta.hash,
-                completed_at: chrono::Utc::now().timestamp(),
+                completed_at: crate::timestamp::now_seconds(),
             },
         );
         Ok(())
@@ -956,7 +956,7 @@ impl SyncEngine {
             let completed = CompletedTransfer {
                 size: meta.size,
                 hash: meta.hash,
-                completed_at: chrono::Utc::now().timestamp(),
+                completed_at: crate::timestamp::now_seconds(),
             };
             {
                 let mut engine = sync_engine.lock().await;
@@ -1020,7 +1020,7 @@ impl SyncEngine {
             CompletedTransfer {
                 size: bytes,
                 hash: pending.meta.hash,
-                completed_at: chrono::Utc::now().timestamp(),
+                completed_at: crate::timestamp::now_seconds(),
             },
         );
         tracing::info!(

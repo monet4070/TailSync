@@ -119,7 +119,7 @@ impl HistoryDB {
             persist_history_file_at(&self.file_history_dir, &data_hash, name, data)?;
         let duplicate_ids = self.unfavorited_duplicate_ids(&self.entry_ids_by_hash(&data_hash)?)?;
         let old_payloads = self.external_payloads_for_ids(&duplicate_ids)?;
-        let timestamp = chrono::Utc::now().to_rfc3339();
+        let timestamp = crate::timestamp::now_rfc3339();
         // Read the capability before the transaction borrows `self.conn`.
         let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
@@ -203,7 +203,7 @@ impl HistoryDB {
         )?;
         let duplicate_ids = self.unfavorited_duplicate_ids(&self.entry_ids_by_hash(data_hash)?)?;
         let old_payloads = self.external_payloads_for_ids(&duplicate_ids)?;
-        let timestamp = chrono::Utc::now().to_rfc3339();
+        let timestamp = crate::timestamp::now_rfc3339();
         // Read the capability before the transaction borrows `self.conn`.
         let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
@@ -544,7 +544,7 @@ impl HistoryDB {
             return Ok(paths);
         }
         let total = i64::try_from(expected_total).map_err(|_| "File batch is too large")?;
-        let timestamp = chrono::Utc::now().to_rfc3339();
+        let timestamp = crate::timestamp::now_rfc3339();
         let mut persisted = Vec::with_capacity(files.len());
         for file in files {
             validate_history_file_size(file.size)?;

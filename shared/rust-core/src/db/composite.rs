@@ -2214,7 +2214,7 @@ impl HistoryDB {
             let has_composite_schema = self.has_composite_schema();
             let tx = self.conn.transaction()?;
             Self::delete_rows_in_transaction(&tx, &duplicate_ids, has_composite_schema)?;
-            tx.execute("INSERT INTO history (timestamp,type,description,data,size_bytes,source_peer,data_hash,category,categories,category_confidence,classifier_version) VALUES (?1,'composite','Encrypted composite',?2,?3,?4,?5,?6,?7,?8,?9)",params![chrono::Utc::now().to_rfc3339(),encrypted,logical as i64,source,digest,category,encoded_categories,classification.confidence,classification.version])?;
+            tx.execute("INSERT INTO history (timestamp,type,description,data,size_bytes,source_peer,data_hash,category,categories,category_confidence,classifier_version) VALUES (?1,'composite','Encrypted composite',?2,?3,?4,?5,?6,?7,?8,?9)",params![crate::timestamp::now_rfc3339(),encrypted,logical as i64,source,digest,category,encoded_categories,classification.confidence,classification.version])?;
             let id = tx.last_insert_rowid();
             for (part, stored) in m.parts.iter().zip(stored_parts.iter()) {
                 tx.execute("INSERT INTO history_parts(history_id,part_id,kind,mime,data_hash,size_bytes,stored) VALUES (?1,?2,?3,?4,?5,?6,?7)",params![id,part.id,part.role,part.mime.to_string(),part.hash,part.size as i64,stored])?;

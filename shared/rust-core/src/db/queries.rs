@@ -283,8 +283,7 @@ impl HistoryDB {
         let parse_bound = |value: Option<&str>, name: &str| {
             value
                 .map(|value| {
-                    chrono::DateTime::parse_from_rfc3339(value)
-                        .map(|date| date.with_timezone(&chrono::Utc))
+                    crate::timestamp::parse_rfc3339(value)
                         .map_err(|_| format!("Invalid {name}: expected an RFC 3339 timestamp"))
                 })
                 .transpose()
@@ -313,11 +312,11 @@ impl HistoryDB {
         }
         if let Some(start_time) = start_time {
             conditions.push("julianday(timestamp) >= julianday(?)");
-            values.push(Value::Text(start_time.to_rfc3339()));
+            values.push(Value::Text(crate::timestamp::format_utc(start_time)?));
         }
         if let Some(end_time) = end_time {
             conditions.push("julianday(timestamp) < julianday(?)");
-            values.push(Value::Text(end_time.to_rfc3339()));
+            values.push(Value::Text(crate::timestamp::format_utc(end_time)?));
         }
         let filter_clause = if conditions.is_empty() {
             String::new()

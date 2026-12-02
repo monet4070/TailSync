@@ -38,7 +38,7 @@ impl Drop for TestDirectory {
 #[test]
 fn cancelled_batch_cache_expires_and_caps_entries() {
     let mut engine = SyncEngine::new();
-    let now = chrono::Utc::now().timestamp();
+    let now = crate::timestamp::now_seconds();
     let expired_key = ("expired-peer".to_string(), TransferId([0xFE; 16]));
     engine.cancelled_batches.insert(
         expired_key.clone(),

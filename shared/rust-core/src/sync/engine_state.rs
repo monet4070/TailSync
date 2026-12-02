@@ -246,7 +246,7 @@ impl SyncEngine {
     }
 
     pub(super) fn prune_cancelled_batches(&mut self) {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.cancelled_batches.retain(|_, cancelled_at| {
             now.saturating_sub(*cancelled_at) <= CANCELLED_BATCH_RETENTION_SECONDS
         });
@@ -268,7 +268,7 @@ impl SyncEngine {
     // ── Shadow filter helpers ────────────────────────────────────
 
     pub fn has_seen_message(&self, source: &str, message_id: MessageId) -> bool {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.seen_messages
             .get(source)
             .and_then(|messages| messages.get(&message_id))
@@ -276,7 +276,7 @@ impl SyncEngine {
     }
 
     pub fn record_message(&mut self, source: &str, message_id: MessageId) {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.prune_seen_messages(now);
         let source: Arc<str> = if let Some((source, _)) = self.seen_messages.get_key_value(source) {
             source.clone()
@@ -337,7 +337,7 @@ impl SyncEngine {
     /// re-apply the clipboard effect, because newer clipboard intent (local or
     /// remote) may have superseded it in the meantime.
     pub fn mark_event_applied(&mut self, source: &str, message_id: MessageId) {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.prune_applied_events(now);
         let source: Arc<str> = if let Some((source, _)) = self.applied_events.get_key_value(source)
         {
@@ -361,7 +361,7 @@ impl SyncEngine {
     }
 
     pub fn has_applied_event(&self, source: &str, message_id: MessageId) -> bool {
-        let now = chrono::Utc::now().timestamp();
+        let now = crate::timestamp::now_seconds();
         self.applied_events
             .get(source)
             .and_then(|events| events.get(&message_id))
