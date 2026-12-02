@@ -315,7 +315,7 @@ describe("Settings Theme V2 workflow", () => {
 
 describe("Settings editing", () => {
   beforeEach(() => {
-    clientMocks.getSettings.mockResolvedValue(baseSettings);
+    clientMocks.getSettings.mockReset().mockResolvedValue(baseSettings);
     clientMocks.getStorageStatus.mockResolvedValue({
       root: "C:\\TailSync",
       used_bytes: 0,
@@ -331,7 +331,7 @@ describe("Settings editing", () => {
     });
     clientMocks.getUpdateStatus.mockResolvedValue({ updates_enabled: true });
     // The daemon answers a patch with the committed canonical snapshot.
-    clientMocks.updateSettings.mockImplementation(async (patch) => ({
+    clientMocks.updateSettings.mockReset().mockImplementation(async (patch) => ({
       ...baseSettings,
       ...patch,
     }));
@@ -386,15 +386,17 @@ describe("Settings editing", () => {
     expect(clientMocks.getSettings).toHaveBeenCalledTimes(2);
   });
   it("preserves a newer unsubmitted history slider draft after an older save fails", async () => {
-    render(<Settings />);
-    const slider = await screen.findByRole("slider", { name: "settings.historyLimit" });
+    await act(async () => { render(<Settings />); });
+    const slider = screen.getByRole("slider", { name: "settings.historyLimit" });
     let releaseRead: (value: SettingsData) => void = () => undefined;
     clientMocks.getSettings.mockImplementationOnce(() => new Promise(resolve => { releaseRead = resolve; }));
     clientMocks.updateSettings.mockRejectedValueOnce(new Error("save failed"));
-    fireEvent.change(slider, { target: { value: "250" } });
+    await act(async () => { fireEvent.change(slider, { target: { value: "250" } }); });
+    expect(slider).toHaveValue("250");
     fireEvent.pointerUp(slider);
     await waitFor(() => expect(clientMocks.getSettings).toHaveBeenCalledTimes(2));
-    fireEvent.change(slider, { target: { value: "300" } });
+    expect(clientMocks.updateSettings).toHaveBeenCalledWith({ history_limit: 250 });
+    await act(async () => { fireEvent.change(slider, { target: { value: "300" } }); });
     await act(async () => { releaseRead(baseSettings); });
     await screen.findByRole("alert");
     expect(slider).toHaveValue("300");
@@ -402,15 +404,17 @@ describe("Settings editing", () => {
   });
 
   it("preserves a newer unsubmitted quota draft after an older save fails", async () => {
-    render(<Settings />);
-    const quota = await screen.findByRole("textbox", { name: "settings.storageQuota" });
+    await act(async () => { render(<Settings />); });
+    const quota = screen.getByRole("textbox", { name: "settings.storageQuota" });
     let releaseRead: (value: SettingsData) => void = () => undefined;
     clientMocks.getSettings.mockImplementationOnce(() => new Promise(resolve => { releaseRead = resolve; }));
     clientMocks.updateSettings.mockRejectedValueOnce(new Error("save failed"));
-    fireEvent.change(quota, { target: { value: "12" } });
+    await act(async () => { fireEvent.change(quota, { target: { value: "12" } }); });
+    expect(quota).toHaveValue("12");
     fireEvent.blur(quota);
     await waitFor(() => expect(clientMocks.getSettings).toHaveBeenCalledTimes(2));
-    fireEvent.change(quota, { target: { value: "16" } });
+    expect(clientMocks.updateSettings).toHaveBeenCalledWith({ storage_quota_bytes: 12 * 1024 ** 3 });
+    await act(async () => { fireEvent.change(quota, { target: { value: "16" } }); });
     await act(async () => { releaseRead(baseSettings); });
     await screen.findByRole("alert");
     expect(quota).toHaveValue("16");
@@ -418,10 +422,10 @@ describe("Settings editing", () => {
   });
 
   it("refreshes an untouched quota input while preserving an unsubmitted slider edit", async () => {
-    render(<Settings />);
-    const slider = await screen.findByRole("slider", { name: "settings.historyLimit" });
+    await act(async () => { render(<Settings />); });
+    const slider = screen.getByRole("slider", { name: "settings.historyLimit" });
     const quota = screen.getByRole("textbox", { name: "settings.storageQuota" });
-    fireEvent.change(slider, { target: { value: "300" } });
+    await act(async () => { fireEvent.change(slider, { target: { value: "300" } }); });
     clientMocks.getSettings.mockResolvedValue({ ...baseSettings, history_limit: 250, storage_quota_bytes: 12 * 1024 ** 3 });
     const handler = vi.mocked(listen).mock.calls.find(([event]) => event === "settings-changed")?.[1];
     expect(handler).toBeDefined();
