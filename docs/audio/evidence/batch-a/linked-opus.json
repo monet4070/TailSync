@@ -1,0 +1,56 @@
+{
+  "selected_build_link": [
+    {
+      "reason": "build-script-executed",
+      "package_id": "registry+https://github.com/rust-lang/crates.io-index#audiopus_sys@0.2.2",
+      "linked_libs": [
+        "static=opus"
+      ],
+      "linked_paths": [
+        "native=/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-534f283fc2e17c6e/out/lib"
+      ],
+      "cfgs": [],
+      "env": [],
+      "out_dir": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-534f283fc2e17c6e/out"
+    }
+  ],
+  "archive_candidates": [
+    {
+      "path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/debug/build/audiopus_sys-23f3d7cf5a3740af/out/lib/libopus.a",
+      "sha256": "13c755a4122c82132dbf5c3a358df08a8d1ac8623f4319cae3e535a8b73a2374",
+      "bytes": 1756856,
+      "build_output_path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/debug/build/audiopus_sys-23f3d7cf5a3740af/output",
+      "build_output_sha256": "d2f8fcfddb23c5bdd77c7eb21a0654c668b4c5c04e8a09a6e17a5a82952d64f7"
+    },
+    {
+      "path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/debug/build/audiopus_sys-a5bfee7084f736d3/out/lib/libopus.a",
+      "sha256": "798807b15834a114a5a1d78dfdaf3c0df2a555c05caca79ff8c5a1757e271c88",
+      "bytes": 1756856,
+      "build_output_path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/debug/build/audiopus_sys-a5bfee7084f736d3/output",
+      "build_output_sha256": "0874a9cf882ce1913ad502c5c998d2cf40f198e4f0890b1f965f84d750c7ddad"
+    },
+    {
+      "path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-534f283fc2e17c6e/out/lib/libopus.a",
+      "sha256": "d7175b520f11b84febce9dd0a7313cc5aad1e08ca1300052288aade3f8321689",
+      "bytes": 498176,
+      "build_output_path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-534f283fc2e17c6e/output",
+      "build_output_sha256": "acf9025b5c39a5c226b850215f6514ecea33f1f4a26c8eed76e00181d825bd16"
+    },
+    {
+      "path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-894d99610bb24ef5/out/lib/libopus.a",
+      "sha256": "e5efe9bfd2f20da0a0cec4b552df30a958411204b34b6d574fba52ed7295986f",
+      "bytes": 498176,
+      "build_output_path": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/target/release/build/audiopus_sys-894d99610bb24ef5/output",
+      "build_output_sha256": "e4c49e43bef6b64d5f91f93e81a241e54b0de89b493e8f81c4439737bf52b226"
+    }
+  ],
+  "vendored_sources": [
+    {
+      "path": "/Users/local-user/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/audiopus_sys-0.2.2/opus",
+      "files": 413,
+      "tree_sha256": "a1ae6a11aa2ea7147d06fbe45c3b9b9e401bf5285b165bf37af92ac01ecd7071",
+      "build_script_sha256": "2b3b1d6bc419bd2c892c957bae151e94a228101c09aaf9767dc2e8d5e7186ba9"
+    }
+  ],
+  "scope": "This new local release worker only; installed packages have incomplete original link provenance."
+}

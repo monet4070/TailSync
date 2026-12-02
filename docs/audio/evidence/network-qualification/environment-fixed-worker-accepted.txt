@@ -1,0 +1,13 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.39s
+     Running unittests src/lib.rs (macos/src-tauri/target/debug/deps/tailsync_lib-da6e58d74b55c00b)
+
+running 1 test
+test audio::tests::bundled_worker_accepts_host_interface_environment ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 189 filtered out; finished in 0.01s
+
+     Running unittests src/main.rs (macos/src-tauri/target/debug/deps/tailsync-f5c586ccb1d35665)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

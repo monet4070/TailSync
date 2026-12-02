@@ -7,7 +7,7 @@ mod peers;
 mod settings;
 mod theme;
 
-pub(crate) use history::preview_binary_response;
+pub(crate) use history::{document_preview_response, preview_binary_response};
 
 fn socket_local_capabilities() -> tailsync_runtime::contracts::LocalCapabilities {
     let mut capabilities = tailsync_runtime::contracts::LocalCapabilities::current(
@@ -70,8 +70,7 @@ pub(crate) fn peer_snapshot_data(
             )
         })
         .collect();
-    let local_routes = if network::mode_interface(&mode) == Some(network::ConnectionInterface::Iroh)
-    {
+    let local_routes = if !local.candidates.is_empty() {
         local
             .candidates
             .iter()
@@ -137,6 +136,9 @@ async fn runtime_snapshot_data(state: &ApiState, since_notification_id: Option<u
     let revision = get_runtime_revision();
     let sync_enabled = state.settings.lock().await.sync_enabled;
     let storage = db::storage_status_async(&state.db).await;
+    // Cursor/gap information: a slow or reconnecting client uses these to decide
+    // whether its cursor is still readable or it must re-read a full snapshot.
+    let notifications = runtime_notification_snapshot(since_notification_id);
     serde_json::to_value(tailsync_runtime::contracts::MacRuntimeSnapshot {
         revision,
         history_version: get_clipboard_version(),
@@ -144,9 +146,10 @@ async fn runtime_snapshot_data(state: &ApiState, since_notification_id: Option<u
         storage,
         sync_enabled,
         status: daemon_status(),
-        notifications: since_notification_id
-            .map(get_runtime_notifications_since)
-            .unwrap_or_default(),
+        notifications: notifications.entries,
+        notification_earliest_available_id: notifications.earliest,
+        notification_dropped_total: notifications.dropped,
+        service_instance: service_instance(),
     })
     .expect("typed runtime snapshot is JSON safe")
 }
@@ -171,11 +174,40 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             return Response {
                 ok: false,
                 data: None,
-                error: Some(format!("unknown command: {}", req.cmd)),
+                error: Some(format!("unknown command: {}", req.cmd).into()),
             }
         }
     };
     match command {
+        BuiltinCommand::AudioStatus
+        | BuiltinCommand::AudioEvaluate
+        | BuiltinCommand::AudioStart
+        | BuiltinCommand::AudioAccept
+        | BuiltinCommand::AudioStop
+        | BuiltinCommand::AudioVolume
+        | BuiltinCommand::AudioOutput
+        | BuiltinCommand::AudioReports
+        | BuiltinCommand::AudioExportReport => {
+            match crate::audio::dispatch(
+                &req.cmd,
+                req.audio.unwrap_or_else(|| serde_json::json!({})),
+                state.identity.clone(),
+                state.settings.clone(),
+            )
+            .await
+            {
+                Ok(data) => Response {
+                    ok: true,
+                    data: Some(data),
+                    error: None,
+                },
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(error.to_string().into()),
+                },
+            }
+        }
         BuiltinCommand::Ping => Response {
             ok: true,
             data: None,
@@ -212,7 +244,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     Err(error) => Response {
                         ok: false,
                         data: None,
-                        error: Some(error),
+                        error: Some(error.into()),
                     },
                 }
             }
@@ -221,7 +253,11 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Response {
                     ok: false,
                     data: None,
-                    error: Some("Headless updates are only available on macOS".to_string()),
+                    error: Some(
+                        "Headless updates are only available on macOS"
+                            .to_string()
+                            .into(),
+                    ),
                 }
             }
         }
@@ -239,7 +275,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     Err(error) => Response {
                         ok: false,
                         data: None,
-                        error: Some(error),
+                        error: Some(error.into()),
                     },
                 }
             }
@@ -248,7 +284,11 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Response {
                     ok: false,
                     data: None,
-                    error: Some("Headless updates are only available on macOS".to_string()),
+                    error: Some(
+                        "Headless updates are only available on macOS"
+                            .to_string()
+                            .into(),
+                    ),
                 }
             }
         }
@@ -282,18 +322,27 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             Response {
                 ok: result.is_ok(),
                 data: None,
-                error: result.err(),
+                error: result.err().map(Into::into),
             }
         }
 
         BuiltinCommand::RestoreFileBatch => {
             let result = match req.batch_id.as_deref() {
-                Some(batch_id) => crate::commands::materialize_file_batch_paths(
-                    state.db.clone(),
-                    batch_id.to_string(),
-                )
-                .await
-                .and_then(|paths| crate::clipboard_file::write_clipboard_files(&paths)),
+                Some(batch_id) => {
+                    match crate::commands::materialize_file_batch_paths(
+                        state.db.clone(),
+                        batch_id.to_string(),
+                    )
+                    .await
+                    {
+                        Ok(paths) => {
+                            let mut engine = state.sync_engine.lock().await;
+                            engine.supersede_file_clipboard();
+                            crate::clipboard_file::write_clipboard_files(&paths)
+                        }
+                        Err(error) => Err(error),
+                    }
+                }
                 None => Err("missing batch_id".to_string()),
             };
             if result.is_ok() {
@@ -302,7 +351,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             Response {
                 ok: result.is_ok(),
                 data: None,
-                error: result.err(),
+                error: result.err().map(Into::into),
             }
         }
 
@@ -320,8 +369,21 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
 
         BuiltinCommand::GetSyncWarning => Response {
             ok: true,
-            data: serde_json::to_value(tailsync_core::sync_warning::take()).ok(),
+            data: serde_json::to_value(tailsync_core::sync_warning::peek()).ok(),
             error: None,
+        },
+
+        BuiltinCommand::AckSyncWarning => match req.ack_warning_id {
+            Some(id) => Response {
+                ok: true,
+                data: Some(serde_json::json!(tailsync_core::sync_warning::ack(id))),
+                error: None,
+            },
+            None => Response {
+                ok: false,
+                data: None,
+                error: Some("ack_sync_warning requires ack_warning_id".into()),
+            },
         },
 
         BuiltinCommand::GetHistoryCapabilities => Response {
@@ -345,7 +407,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Err(error) => Response {
                     ok: false,
                     data: None,
-                    error: Some(error),
+                    error: Some(error.into()),
                 },
             }
         }
@@ -372,21 +434,32 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
 
         BuiltinCommand::StartPairing => {
             let address = req.address.as_deref().unwrap_or_default().trim();
-            if address.is_empty() {
+            if address.is_empty() && req.lan_only != Some(true) {
                 return Response {
                     ok: false,
                     data: None,
                     error: Some("missing peer address".into()),
                 };
             }
-            match network::start_pairing(
-                state.pairing.clone(),
-                state.identity.clone(),
-                state.settings.clone(),
-                address,
-            )
-            .await
-            {
+            let start_pairing = if req.lan_only == Some(true) {
+                network::start_manual_lan_pairing_classified(
+                    state.pairing.clone(),
+                    state.identity.clone(),
+                    state.settings.clone(),
+                    address,
+                    req.pairing_attempt_id,
+                )
+                .await
+            } else {
+                network::start_pairing_classified(
+                    state.pairing.clone(),
+                    state.identity.clone(),
+                    state.settings.clone(),
+                    address,
+                )
+                .await
+            };
+            match start_pairing {
                 Ok(()) => Response {
                     ok: true,
                     data: Some(
@@ -399,7 +472,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     data: Some(
                         serde_json::to_value(state.pairing.status().await).unwrap_or_default(),
                     ),
-                    error: Some(error),
+                    error: Some(ResponseError::pairing_failure(&error)),
                 },
             }
         }
@@ -408,7 +481,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             .pairing
             .confirm()
             .await
-            .map_err(|error| error.to_string())
+            .map_err(crate::pairing::PairingFailure::from)
         {
             Ok(status) => Response {
                 ok: true,
@@ -418,38 +491,56 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             Err(error) => Response {
                 ok: false,
                 data: Some(serde_json::to_value(state.pairing.status().await).unwrap_or_default()),
-                error: Some(error),
+                error: Some(ResponseError::pairing_failure(&error)),
             },
         },
 
-        BuiltinCommand::CancelPairing => Response {
-            ok: true,
-            data: Some(serde_json::to_value(state.pairing.cancel().await).unwrap_or_default()),
-            error: None,
-        },
+        BuiltinCommand::CancelPairing => {
+            let result = if let Some(session_id) = req.pairing_session_id {
+                Ok(state.pairing.cancel_session(session_id).await)
+            } else if let Some(id) = req.pairing_attempt_id {
+                state.pairing.cancel_manual_handshake(&id).await
+            } else {
+                Ok(state.pairing.cancel().await)
+            };
+            match result {
+                Ok(status) => Response {
+                    ok: true,
+                    data: Some(serde_json::to_value(status).unwrap_or_default()),
+                    error: None,
+                },
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(ResponseError::pairing_failure(&error)),
+                },
+            }
+        }
 
-        BuiltinCommand::CreateRemotePairingInvite => match network::create_remote_pairing_invite(
-            state.pairing.clone(),
-            state.settings.clone(),
-            state.remote_invites.clone(),
-        )
-        .await
-        {
-            Ok(invite) => Response {
-                ok: true,
-                data: Some(serde_json::json!({
-                    "link": invite.as_link(),
-                    "expires_at": invite.expires_at(),
-                    "remaining_seconds": invite.remaining_seconds(),
-                })),
-                error: None,
-            },
-            Err(error) => Response {
-                ok: false,
-                data: None,
-                error: Some(error),
-            },
-        },
+        BuiltinCommand::CreateRemotePairingInvite => {
+            match network::create_remote_pairing_invite_classified(
+                state.pairing.clone(),
+                state.settings.clone(),
+                state.remote_invites.clone(),
+            )
+            .await
+            {
+                Ok(invite) => Response {
+                    ok: true,
+                    data: Some(serde_json::json!({
+                        "link": invite.as_link(),
+                        "expires_at": invite.expires_at(),
+                        "remaining_seconds": invite.remaining_seconds(),
+                    })),
+                    error: None,
+                },
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(ResponseError::pairing_failure(&error)),
+                },
+            }
+        }
 
         BuiltinCommand::InspectRemotePairingLink => {
             let link = req
@@ -470,7 +561,9 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Err(error) => Response {
                     ok: false,
                     data: None,
-                    error: Some(error.to_string()),
+                    error: Some(ResponseError::pairing_failure(&network::invite_failure(
+                        error,
+                    ))),
                 },
             }
         }
@@ -489,7 +582,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     error: Some("missing invite_link".into()),
                 };
             }
-            match network::start_remote_pairing(
+            match network::start_remote_pairing_classified(
                 state.pairing.clone(),
                 state.identity.clone(),
                 state.settings.clone(),
@@ -509,7 +602,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     data: Some(
                         serde_json::to_value(state.pairing.status().await).unwrap_or_default(),
                     ),
-                    error: Some(error),
+                    error: Some(ResponseError::pairing_failure(&error)),
                 },
             }
         }
@@ -537,20 +630,23 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     error: Some("missing id".into()),
                 };
             };
-            let result = tailsync_runtime::history::HistoryOperations::image_payload_async(
+            let result = tailsync_runtime::history_display::image_payload_checked_async(
                 state.db.clone(),
                 id,
+                req.cache_key,
+                crate::clipboard_composite::native_analyzer(),
+                tailsync_core::cancellation::Cancellation::default(),
             )
             .await;
             match result {
-                Ok(data) => {
-                    let image = match crate::protocol::PackedImage::try_from(data.as_slice()) {
+                Ok(mut data) => {
+                    let image = match crate::protocol::PackedImage::try_from(data.data.as_slice()) {
                         Ok(image) => image,
                         Err(error) => {
                             return Response {
                                 ok: false,
                                 data: None,
-                                error: Some(error.to_string()),
+                                error: Some(error.to_string().into()),
                             }
                         }
                     };
@@ -559,7 +655,8 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     // The full-size RGBA (up to 32 MiB) is now dead; release it
                     // before base64-encoding the ~100 KB thumbnail so the large
                     // buffer and the encoded copy never coexist.
-                    drop(data);
+                    let cache_key = data.cache_key.clone();
+                    data.data = Vec::new();
                     use base64::Engine;
                     let b64 = base64::engine::general_purpose::STANDARD.encode(&thumb);
                     Response {
@@ -568,6 +665,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                             "width": tw,
                             "height": th,
                             "rgba_b64": b64,
+                            "cache_key": cache_key,
                         })),
                         error: None,
                     }
@@ -575,7 +673,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Err(e) => Response {
                     ok: false,
                     data: None,
-                    error: Some(e),
+                    error: Some(e.into()),
                 },
             }
         }
@@ -603,7 +701,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     return Response {
                         ok: false,
                         data: None,
-                        error: Some(e.to_string()),
+                        error: Some(e.to_string().into()),
                     }
                 }
             };
@@ -620,7 +718,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     return Response {
                         ok: false,
                         data: None,
-                        error: Some(error),
+                        error: Some(error.into()),
                     }
                 }
             };
@@ -628,7 +726,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 return Response {
                     ok: false,
                     data: None,
-                    error: Some(format!("{etype} import exceeds the {limit} byte limit")),
+                    error: Some(format!("{etype} import exceeds the {limit} byte limit").into()),
                 };
             }
             let time = time.clone();
@@ -663,7 +761,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                 Err(e) => Response {
                     ok: false,
                     data: None,
-                    error: Some(e.to_string()),
+                    error: Some(e.to_string().into()),
                 },
             }
         }

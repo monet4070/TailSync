@@ -1,14 +1,21 @@
 mod api;
+pub(crate) mod audio;
+mod automatic_images;
 mod clipboard;
 mod clipboard_change;
+mod clipboard_composite;
 mod clipboard_file;
 mod commands;
+mod lazy_clipboard;
 mod network;
+mod notifications;
+mod onboarding;
 mod preview_window;
 mod sync_adapter;
 mod tray;
 mod updates;
 mod window_lifecycle;
+mod wpf_bridge;
 
 pub use tailsync_core::{
     crypto, db, history_classifier, identity, pairing, protocol, secure, sync,
@@ -26,6 +33,7 @@ type BackgroundTasks = Arc<StdMutex<Vec<tauri::async_runtime::JoinHandle<()>>>>;
 
 pub struct AppState {
     pub db: Arc<Mutex<db::HistoryDB>>,
+    pub image_archive: Arc<automatic_images::AutomaticImageArchive>,
     pub sync_engine: Arc<Mutex<sync::SyncEngine>>,
     pub settings: Arc<Mutex<crypto::Settings>>,
     pub identity: Arc<identity::DeviceIdentity>,
@@ -137,6 +145,7 @@ async fn coordinate_shutdown(
     };
     tokio::join!(
         close_connections,
+        lazy_clipboard::shutdown(),
         stop_background_tasks(tasks, std::time::Duration::from_millis(750))
     );
     info!("Background services stopped");
@@ -203,23 +212,16 @@ fn start_parent_monitor(
 #[cfg(target_os = "windows")]
 fn start_background_notifications(
     app: tauri::AppHandle,
-    db: Arc<Mutex<db::HistoryDB>>,
     settings: Arc<Mutex<crypto::Settings>>,
     mut shutdown: watch::Receiver<bool>,
 ) -> tauri::async_runtime::JoinHandle<()> {
-    use tauri_winrt_notification::Toast;
-
     tauri::async_runtime::spawn(async move {
-        let app_id = app.config().identifier.clone();
-        let mut last_seen_id = db
-            .lock()
-            .await
-            .get_all_filtered(None, None, None, None, 1, 0)
-            .ok()
-            .and_then(|entries| entries.first().map(|entry| entry.id))
-            .unwrap_or_default();
-        let mut last_version = api::get_clipboard_version();
+        let mut notification_cursor = 0;
         let mut last_revision = api::get_runtime_revision();
+        if let Err(error) = notifications::register_identity(&app) {
+            log::warn!("Could not register native notification identity; system notifications disabled for this run: {error}");
+            return;
+        }
 
         loop {
             tokio::select! {
@@ -231,40 +233,59 @@ fn start_background_notifications(
                 }
                 _ = wait_for_shutdown(&mut shutdown) => return,
             }
-            let version = api::get_clipboard_version();
-            if version == last_version {
-                continue;
-            }
-            last_version = version;
-
-            let latest = db
-                .lock()
-                .await
-                .get_all_filtered(None, None, None, None, 1, 0)
-                .ok()
-                .and_then(|entries| entries.into_iter().next());
-            let Some(entry) = latest else {
-                continue;
+            let (events, earliest) = {
+                let buffer = api::notification_events_since(notification_cursor);
+                (buffer.0, buffer.1)
             };
-            if entry.id <= last_seen_id {
+            let missed = earliest.saturating_sub(notification_cursor + 1);
+            if missed > 0 {
+                log::warn!(
+                    "Native notification feed gap cursor={notification_cursor} earliest={earliest}"
+                );
+            }
+            let mut arrivals = std::collections::BTreeMap::new();
+            let mut lazy_paste_failed = false;
+            for event in events {
+                notification_cursor = event.id;
+                lazy_paste_failed |= event.code.as_deref() == Some("lazyPasteFailed");
+                if let Some(arrival) = event.arrival {
+                    arrivals.insert(arrival.source_id.clone(), arrival);
+                }
+            }
+            let settings = settings.lock().await;
+            if !settings.notifications_enabled {
                 continue;
             }
-            last_seen_id = entry.id;
-            if entry.source_peer == "self"
-                || entry.batch_id.is_some()
-                || !settings.lock().await.notifications_enabled
-            {
-                continue;
+            let language = settings.language.clone();
+            drop(settings);
+            if missed > 0 {
+                notifications::show(
+                    &app,
+                    "notification-gap",
+                    &tailsync_runtime::notification_text::SystemNotification::NotificationGap {
+                        count: missed,
+                    }
+                    .body(&language),
+                    true,
+                );
             }
-
-            let body = match entry.entry_type.as_str() {
-                "image" => format!("Image received from {}", entry.source_peer),
-                "file" => format!("{} received from {}", entry.description, entry.source_peer),
-                _ => entry.description,
-            };
-            let notification = Toast::new(&app_id).title("TailSync").text2(&body);
-            if let Err(error) = notification.show() {
-                log::debug!("Could not show background notification: {error}");
+            if lazy_paste_failed {
+                notifications::show(
+                    &app,
+                    "issue:lazy-paste",
+                    &tailsync_runtime::notification_text::SystemNotification::LazyPasteFailed
+                        .body(&language),
+                    true,
+                );
+            }
+            for (source, arrival) in arrivals {
+                let body = tailsync_runtime::notification_text::SystemNotification::Arrival {
+                    kind: &arrival.kind,
+                    peer: &arrival.source_name,
+                    count: arrival.count,
+                }
+                .body(&language);
+                notifications::show(&app, &format!("arrival:{source}"), &body, true);
             }
         }
     })
@@ -273,9 +294,9 @@ fn start_background_notifications(
 fn start_storage_monitor(
     database: Arc<Mutex<db::HistoryDB>>,
     app: tauri::AppHandle,
+    settings: Arc<Mutex<crypto::Settings>>,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) -> tauri::async_runtime::JoinHandle<()> {
-    use tauri_plugin_notification::NotificationExt;
     tauri::async_runtime::spawn(async move {
         let mut warned = false;
         loop {
@@ -291,27 +312,37 @@ fn start_storage_monitor(
                 warned = false;
                 continue;
             }
+            let (notifications_enabled, language) = {
+                let settings = settings.lock().await;
+                (settings.notifications_enabled, settings.language.clone())
+            };
             let mut history = database.lock().await;
             history.mark_storage_unavailable();
-            match history.reopen_configured_storage() {
+            let reopen = history.reopen_configured_storage();
+            // Release the history lock before crossing the native notification boundary.
+            drop(history);
+            match reopen {
                 Ok(()) => {
                     warned = false;
-                    let _ = app
-                        .notification()
-                        .builder()
-                        .title("TailSync")
-                        .body("TailSync storage is available again. File transfer resumed.")
-                        .show();
+                    crate::lazy_clipboard::trigger_pending_history_recovery();
+                    if !notifications_enabled {
+                        continue;
+                    }
+                    crate::notifications::show(
+                        &app,
+                        "issue:storage",
+                        &tailsync_runtime::notification_text::SystemNotification::StorageRecovered
+                            .body(&language),
+                        true,
+                    );
                 }
                 Err(error) if !warned => {
                     warned = true;
                     log::warn!("TailSync storage unavailable: {error}");
-                    let _ = app
-                        .notification()
-                        .builder()
-                        .title("TailSync")
-                        .body("TailSync storage is unavailable. File transfer is paused.")
-                        .show();
+                    if !notifications_enabled {
+                        continue;
+                    }
+                    crate::notifications::show(&app, "issue:storage", &tailsync_runtime::notification_text::SystemNotification::StorageUnavailable.body(&language), false);
                 }
                 Err(_) => {}
             }
@@ -321,6 +352,13 @@ fn start_storage_monitor(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> i32 {
+    if let Some(code) = clipboard_composite::helper_check_cli() {
+        return code;
+    }
+    if let Err(error) = wpf_bridge::configure() {
+        eprintln!("{error}");
+        return 1;
+    }
     init_logging();
     match run_app() {
         Ok(()) => 0,
@@ -419,7 +457,11 @@ impl Write for RotatingLogWriter {
 
 fn init_logging() {
     let _ = tracing_log::LogTracer::init();
-    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+        // Per-packet Iroh span-close events otherwise rotate out the pairing
+        // and connection failures needed to diagnose a real device problem.
+        EnvFilter::new("info,iroh=warn,iroh_relay=warn,noq=warn")
+    });
     #[cfg(not(debug_assertions))]
     {
         let path = db::get_data_dir().join("tailsync.log");
@@ -460,6 +502,22 @@ fn init_logging() {
 /// The message goes to the logger and stderr (visible in `tauri:dev`), and
 /// is appended to `{data dir}/startup-error.log` so release builds — which
 /// have no console — still leave a reliable, documented failure trace.
+/// Startup order for the composite clipboard (ADR-004 K8, repair plan R1-04):
+/// the no-body helper self-check runs **before** the migration policy is frozen and
+/// before the database is opened. A missing, non-executable or wrong-protocol
+/// sidecar keeps the database at v11 rather than advertising a capability this
+/// machine cannot service.
+fn probe_clipboard_helper() {
+    let health = crate::clipboard_composite::helper_health();
+    tailsync_core::secure::set_helper_health(health.is_healthy());
+    tailsync_core::secure::set_origin_health(crate::clipboard_composite::origin_health());
+    if health.is_healthy() {
+        log::info!("Clipboard helper ready ({})", health.reason());
+    } else {
+        log::warn!("Composite clipboard disabled: {}", health.reason());
+    }
+}
+
 fn report_startup_failure(data_dir: &std::path::Path, error: &dyn std::error::Error) -> i32 {
     let message = format!("TailSync failed to start: {error}");
     log::error!("{message}");
@@ -507,12 +565,21 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         false
     });
     sync::cleanup_expired_transfers();
+    probe_clipboard_helper();
 
     let mut history_db = if storage_available {
         db::HistoryDB::new()?
     } else {
         db::HistoryDB::new_unavailable()?
     };
+    if let Err(error) = tailsync_core::peer::effect_journal::recover_prepared_history(
+        &db::get_data_dir(),
+        &mut history_db,
+    ) {
+        tailsync_core::secure::set_journal_health(false);
+        tailsync_core::sync_warning::record_clipboard_unavailable();
+        log::error!("Clipboard journal recovery unavailable: {error}");
+    }
     history_db.set_storage_quota(loaded_settings.storage_quota_bytes);
     let db = Arc::new(Mutex::new(history_db));
     let db_for_classification = db.clone();
@@ -580,11 +647,20 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     let pending_remote_pairing_link = Arc::new(StdMutex::new(None));
     let pending_storage_cleanup = Arc::new(Mutex::new(None));
     let settings_for_monitor = settings.clone();
+    let (image_archive, archive_task) = automatic_images::start(
+        db.clone(),
+        !wpf_bridge::isolated() && settings.blocking_lock().auto_save_network_images,
+        pool.clone(),
+        settings.clone(),
+        shutdown_rx.clone(),
+    );
+    track_task(&background_tasks, archive_task);
     #[cfg(target_os = "windows")]
     let settings_for_notifications = settings.clone();
     let settings_for_server = settings.clone();
     let settings_for_iroh = settings.clone();
     let settings_for_discovery = settings.clone();
+    let settings_for_storage = settings.clone();
     let identity_for_server = identity.clone();
     let identity_for_iroh = identity.clone();
     let identity_for_discovery = identity.clone();
@@ -598,6 +674,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     {
         let api_state = Arc::new(api::ApiState {
             db: db.clone(),
+            image_archive: image_archive.clone(),
             sync_engine: sync_engine.clone(),
             settings: settings.clone(),
             identity: identity.clone(),
@@ -625,30 +702,36 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     let shutdown_for_setup = shutdown_rx.clone();
     let shutdown_for_state = shutdown_tx.clone();
 
-    let app = tauri::Builder::default()
-        // This must remain the first plugin so secondary launches are rejected
-        // before app setup creates another tray or registers global shortcuts.
-        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
-            let handle = app.clone();
-            #[cfg(not(target_os = "windows"))]
-            let _ = &args;
-            #[cfg(target_os = "windows")]
-            if let Some(link) = commands::remote_pairing_link_from_args(&args) {
+    let builder = tauri::Builder::default();
+    let builder = if wpf_bridge::isolated() {
+        builder
+    } else {
+        builder
+            // This must remain the first plugin so secondary launches are rejected
+            // before app setup creates another tray or registers global shortcuts.
+            .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+                let handle = app.clone();
+                #[cfg(not(target_os = "windows"))]
+                let _ = &args;
                 #[cfg(target_os = "windows")]
-                if let Err(error) = commands::queue_remote_pairing_link(&handle, link) {
-                    log::debug!(
-                        "Ignoring invalid TailSync deep link from a repeated launch: {error}"
-                    );
+                if let Some(link) = commands::remote_pairing_link_from_args(&args) {
+                    #[cfg(target_os = "windows")]
+                    if let Err(error) = commands::queue_remote_pairing_link(&handle, link) {
+                        log::debug!(
+                            "Ignoring invalid TailSync deep link from a repeated launch: {error}"
+                        );
+                    }
+                    #[cfg(target_os = "windows")]
+                    return;
                 }
-                #[cfg(target_os = "windows")]
-                return;
-            }
-            tauri::async_runtime::spawn(async move {
-                if let Err(error) = commands::open_history_window(handle).await {
-                    log::warn!("Could not focus TailSync after a repeated launch: {error}");
-                }
-            });
-        }))
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = commands::open_history_window(handle).await {
+                        log::warn!("Could not focus TailSync after a repeated launch: {error}");
+                    }
+                });
+            }))
+    };
+    let app = builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -664,7 +747,11 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             let handle = app.handle().clone();
             updates::register_app_handle(handle.clone());
             #[cfg(target_os = "windows")]
-            updates::spawn_automatic_update_check(handle.clone());
+            // The legacy automatic dialog can install the Tauri-only package.
+            // WPF must wait for a paired shell/backend distribution channel.
+            if !wpf_bridge::active() {
+                updates::spawn_automatic_update_check(handle.clone());
+            }
             if let Some(task) =
                 start_parent_monitor(shutdown_for_parent, shutdown_for_setup.clone())
             {
@@ -685,6 +772,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             // use the shared Tauri tray implementation.
             let state = AppState {
                 db: db_for_setup.clone(),
+                image_archive: image_archive.clone(),
                 sync_engine: sync_for_setup.clone(),
                 settings,
                 identity,
@@ -697,41 +785,80 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
             };
             let initial_shortcuts = state.settings.blocking_lock().clone();
             app.manage(state);
+            app.manage(wpf_bridge::FrontendEvents::default());
+            app.manage(tailsync_runtime::document_preview::DocumentSession::default());
             #[cfg(target_os = "windows")]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
-                if let Err(error) = app.deep_link().register_all() {
-                    log::debug!("Could not register the TailSync deep-link scheme: {error}");
-                }
-                let deep_link_handle = handle.clone();
-                app.deep_link().on_open_url(move |event| {
-                    for url in event.urls() {
-                        if let Err(error) =
-                            commands::queue_remote_pairing_link(&deep_link_handle, url.as_str())
-                        {
-                            log::debug!("Ignoring invalid TailSync deep link: {error}");
-                        }
+                // The WPF host owns URL association. Registering this sidecar
+                // would cold-start the legacy WebView frontend on an invite.
+                if !wpf_bridge::active() {
+                    if let Err(error) = app.deep_link().register_all() {
+                        log::debug!("Could not register the TailSync deep-link scheme: {error}");
                     }
-                });
-                // On Windows the initial protocol launch is exposed through
-                // `get_current`, while later launches arrive as events. Read
-                // the current value after the listener is installed so a
-                // cold-start invite is not lost before the settings window
-                // exists.
-                if let Ok(Some(urls)) = app.deep_link().get_current() {
-                    for url in urls {
-                        if let Err(error) =
-                            commands::queue_remote_pairing_link(&handle, url.as_str())
-                        {
-                            log::debug!("Ignoring invalid TailSync deep link: {error}");
+                    let deep_link_handle = handle.clone();
+                    app.deep_link().on_open_url(move |event| {
+                        for url in event.urls() {
+                            if let Err(error) =
+                                commands::queue_remote_pairing_link(&deep_link_handle, url.as_str())
+                            {
+                                log::debug!("Ignoring invalid TailSync deep link: {error}");
+                            }
+                        }
+                    });
+                    // On Windows the initial protocol launch is exposed through
+                    // `get_current`, while later launches arrive as events. Read
+                    // the current value after the listener is installed so a
+                    // cold-start invite is not lost before the settings window
+                    // exists.
+                    if let Ok(Some(urls)) = app.deep_link().get_current() {
+                        for url in urls {
+                            if let Err(error) =
+                                commands::queue_remote_pairing_link(&handle, url.as_str())
+                            {
+                                log::debug!("Ignoring invalid TailSync deep link: {error}");
+                            }
                         }
                     }
                 }
             }
             app.manage(preview_window::PreviewWindowController::default());
             app.manage(window_lifecycle::TransientWindowController::default());
-            if let Err(error) = commands::register_saved_shortcuts(&handle, &initial_shortcuts) {
-                log::warn!("Could not register saved global shortcuts: {error}");
+            if !wpf_bridge::isolated() {
+                if let Err(error) = commands::register_saved_shortcuts(&handle, &initial_shortcuts)
+                {
+                    log::warn!("Could not register saved global shortcuts: {error}");
+                }
+            }
+            #[cfg(target_os = "windows")]
+            wpf_bridge::start(handle.clone(), shutdown_for_setup.clone())?;
+            if wpf_bridge::isolated() {
+                if wpf_bridge::network_check() {
+                    let sync = sync_for_setup.clone();
+                    let db = db_for_setup.clone();
+                    let settings = settings_for_iroh.clone();
+                    let identity = identity_for_iroh.clone();
+                    let pairing = pairing.clone();
+                    let invites = remote_invites.clone();
+                    let shutdown = shutdown_for_setup.clone();
+                    let task = tauri::async_runtime::spawn(async move {
+                        if let Err(error) = network::start_iroh_server(
+                            sync, db, settings, identity, pairing, invites, shutdown,
+                        )
+                        .await
+                        {
+                            log::error!("Iroh acceptance listener failed: {error}");
+                        }
+                    });
+                    track_task(&tasks_for_setup, task);
+                }
+                tauri::async_runtime::spawn(coordinate_shutdown(
+                    handle.clone(),
+                    pool_for_setup,
+                    shutdown_for_setup,
+                    tasks_for_setup,
+                ));
+                return Ok(());
             }
             #[cfg(all(not(target_os = "macos"), not(test)))]
             tray::start_tray(handle.clone());
@@ -760,22 +887,64 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 });
             }
+            #[cfg(all(target_os = "windows", not(test)))]
+            if !wpf_bridge::active()
+                && onboarding::should_show_on_start()
+                && pending_remote_pairing_link
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .is_none()
+                && ![
+                    "TAILSYNC_OPEN_SETTINGS_ON_START",
+                    "TAILSYNC_OPEN_CONNECTIONS_ON_START",
+                    "TAILSYNC_OPEN_HISTORY_ON_START",
+                ]
+                .iter()
+                .any(|key| std::env::var_os(key).is_some())
+            {
+                let guide_handle = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    // A deep link may arrive between setup and this scheduled task.
+                    let has_invite = guide_handle
+                        .state::<AppState>()
+                        .pending_remote_pairing_link
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .is_some();
+                    if has_invite || guide_handle.get_webview_window("connections").is_some() {
+                        return;
+                    }
+                    if let Err(error) = onboarding::open_onboarding_window(guide_handle).await {
+                        log::warn!("Could not open getting started: {error}");
+                    }
+                });
+            }
             let pool_for_health = pool_for_setup.clone();
 
             // Start clipboard monitor (file → text → image)
+            {
+                let sync = sync_for_setup.blocking_lock();
+                lazy_clipboard::configure(
+                    sync.lazy_offers(),
+                    sync.lazy_clipboard(),
+                    db_for_setup.clone(),
+                    settings_for_monitor.clone(),
+                    identity_for_server.clone(),
+                );
+            }
             let clipboard_task = clipboard::start_monitor(
                 handle.clone(),
                 db_for_setup.clone(),
                 sync_for_setup.clone(),
                 pool_for_setup.clone(),
                 settings_for_monitor,
+                image_archive.clone(),
                 shutdown_for_setup.clone(),
             );
             track_task(&tasks_for_setup, clipboard_task);
             #[cfg(target_os = "windows")]
             let notification_task = start_background_notifications(
                 handle.clone(),
-                db_for_setup.clone(),
                 settings_for_notifications,
                 shutdown_for_setup.clone(),
             );
@@ -839,6 +1008,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                 start_storage_monitor(
                     db_for_storage_monitor,
                     handle.clone(),
+                    settings_for_storage,
                     shutdown_for_setup.clone(),
                 ),
             );

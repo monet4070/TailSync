@@ -2,7 +2,6 @@ use super::*;
 use rusqlite::Transaction;
 
 pub(super) struct ExternalHistoryPayload {
-    pub(super) stored: Vec<u8>,
     pub(super) path: PathBuf,
 }
 
@@ -13,6 +12,25 @@ impl HistoryDB {
         text: &str,
         source_peer: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.add_text_inner(text, source_peer, false, None)
+            .map(|_| ())
+    }
+
+    pub fn prepare_legacy_text(
+        &mut self,
+        text: &str,
+        source_peer: &str,
+    ) -> Result<i64, Box<dyn std::error::Error>> {
+        self.add_text_inner(text, source_peer, true, None)
+    }
+
+    fn add_text_inner(
+        &mut self,
+        text: &str,
+        source_peer: &str,
+        protected: bool,
+        lazy_key: Option<&str>,
+    ) -> Result<i64, Box<dyn std::error::Error>> {
         let data_hash = blake3::hash(text.as_bytes()).to_hex().to_string();
         // Replace the duplicate and insert the new row in one SQLite
         // transaction so a process exit cannot leave the history gap between
@@ -24,8 +42,10 @@ impl HistoryDB {
         let classification = history_classifier::classify_text(text);
         let categories = serde_json::to_string(&classification.categories())?;
 
+        // Read the capability before the transaction borrows `self.conn`.
+        let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
-        Self::delete_rows_in_transaction(&tx, &duplicate_ids)?;
+        Self::delete_rows_in_transaction(&tx, &duplicate_ids, has_composite_schema)?;
         tx.execute(
             "INSERT INTO history
                 (timestamp, type, description, data, size_bytes, source_peer, data_hash,
@@ -44,10 +64,15 @@ impl HistoryDB {
                 history_classifier::CLASSIFIER_VERSION,
             ],
         )?;
+        Self::remember_lazy_history_write(&tx, lazy_key)?;
         tx.commit()?;
 
+        let id = self.conn.last_insert_rowid();
+        if protected {
+            self.protect_history(id);
+        }
         self.trim("text")?;
-        Ok(())
+        Ok(id)
     }
 
     /// Add an image entry to history. Duplicate: delete old, insert new.
@@ -56,6 +81,25 @@ impl HistoryDB {
         image_data: &[u8],
         source_peer: &str,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.add_image_inner(image_data, source_peer, false, None)
+            .map(|_| ())
+    }
+
+    pub fn prepare_legacy_image(
+        &mut self,
+        image_data: &[u8],
+        source_peer: &str,
+    ) -> Result<i64, Box<dyn std::error::Error>> {
+        self.add_image_inner(image_data, source_peer, true, None)
+    }
+
+    fn add_image_inner(
+        &mut self,
+        image_data: &[u8],
+        source_peer: &str,
+        protected: bool,
+        lazy_key: Option<&str>,
+    ) -> Result<i64, Box<dyn std::error::Error>> {
         crate::protocol::PackedImage::try_from(image_data)?;
         let data_hash = blake3::hash(image_data).to_hex().to_string();
         // Keep the payload outside SQLite, but make row replacement and row
@@ -70,37 +114,37 @@ impl HistoryDB {
         let timestamp = chrono::Utc::now().to_rfc3339();
         let description = format!("Image {} bytes", image_data.len());
 
+        // Read the capability before the transaction borrows `self.conn`.
+        let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
-        Self::delete_rows_in_transaction(&tx, &duplicate_ids)?;
-        let write_result = tx.execute(
-            "INSERT INTO history
+        Self::delete_rows_in_transaction(&tx, &duplicate_ids, has_composite_schema)?;
+        let write_result = tx
+            .execute(
+                "INSERT INTO history
                 (timestamp, type, description, data, size_bytes, source_peer, data_hash,
                  category, categories, category_confidence, classifier_version)
              VALUES (?1, 'image', ?2, ?3, ?4, ?5, ?6, 'image', '[\"image\"]', 100, ?7)",
-            params![
-                timestamp,
-                description,
-                reference,
-                image_data.len() as i64,
-                source_peer,
-                data_hash,
-                history_classifier::CLASSIFIER_VERSION,
-            ],
-        );
+                params![
+                    timestamp,
+                    description,
+                    reference,
+                    image_data.len() as i64,
+                    source_peer,
+                    data_hash,
+                    history_classifier::CLASSIFIER_VERSION,
+                ],
+            )
+            .and_then(|_| Self::remember_lazy_history_write(&tx, lazy_key));
         if let Err(error) = write_result {
             drop(tx);
             let mut payloads = old_payloads;
-            payloads.push(ExternalHistoryPayload {
-                stored: reference,
-                path: new_path,
-            });
+            payloads.push(ExternalHistoryPayload { path: new_path });
             self.cleanup_external_payloads(&payloads, None);
             return Err(error.into());
         }
         if let Err(error) = tx.commit() {
             let mut payloads = old_payloads;
             payloads.push(ExternalHistoryPayload {
-                stored: reference,
                 path: new_path.clone(),
             });
             self.cleanup_external_payloads(&payloads, None);
@@ -108,7 +152,64 @@ impl HistoryDB {
         }
         self.cleanup_external_payloads(&old_payloads, Some(&new_path));
 
+        let id = self.conn.last_insert_rowid();
+        if protected {
+            self.protect_history(id);
+        }
         self.trim("image")?;
+        Ok(id)
+    }
+
+    pub(crate) fn save_lazy_text(
+        &mut self,
+        key: &str,
+        text: &str,
+        source_peer: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if !self.has_lazy_history_write(key)? {
+            self.add_text_inner(text, source_peer, false, Some(key))?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn save_lazy_image(
+        &mut self,
+        key: &str,
+        bytes: &[u8],
+        source_peer: &str,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if !self.has_lazy_history_write(key)? {
+            self.add_image_inner(bytes, source_peer, false, Some(key))?;
+        }
+        Ok(())
+    }
+
+    fn has_lazy_history_write(&self, key: &str) -> rusqlite::Result<bool> {
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS lazy_history_writes (key TEXT PRIMARY KEY)",
+        )?;
+        self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM lazy_history_writes WHERE key = ?1)",
+            [key],
+            |row| row.get(0),
+        )
+    }
+
+    fn remember_lazy_history_write(
+        tx: &Transaction<'_>,
+        key: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        if let Some(key) = key {
+            tx.execute("INSERT INTO lazy_history_writes (key) VALUES (?1)", [key])?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn forget_lazy_history_write(&self, key: &str) -> rusqlite::Result<()> {
+        if self.has_lazy_history_write(key)? {
+            self.conn
+                .execute("DELETE FROM lazy_history_writes WHERE key = ?1", [key])?;
+        }
         Ok(())
     }
 
@@ -131,6 +232,12 @@ impl HistoryDB {
             params![id],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )?;
+        if entry_type == "composite" {
+            if let Some(archived) = self.get_composite_archived(id)? {
+                return Ok(archived.encode()?);
+            }
+            return Ok(self.get_composite(id)?.encode()?);
+        }
         if entry_type == "text" {
             return self.read_text_payload_compat(&stored);
         }
@@ -159,7 +266,7 @@ impl HistoryDB {
         &self,
         ids: &[i64],
     ) -> Result<Vec<ExternalHistoryPayload>, Box<dyn std::error::Error>> {
-        let mut payloads = Vec::new();
+        let mut payloads = self.composite_part_payloads(ids)?;
         for id in ids {
             let stored = self.conn.query_row(
                 "SELECT type, data FROM history WHERE id = ?1",
@@ -181,7 +288,6 @@ impl HistoryDB {
                     &self.image_history_dir
                 };
                 payloads.push(ExternalHistoryPayload {
-                    stored,
                     path: resolve_file_reference_at(directory, &reference)?,
                 });
             }
@@ -192,6 +298,7 @@ impl HistoryDB {
     pub(super) fn delete_rows_in_transaction(
         tx: &Transaction<'_>,
         ids: &[i64],
+        has_composite_schema: bool,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if ids.is_empty() {
             return Ok(());
@@ -205,6 +312,13 @@ impl HistoryDB {
             )?;
             if let Some(batch_id) = batch_id {
                 affected_batches.insert(batch_id);
+            }
+            if has_composite_schema {
+                tx.execute(
+                    "UPDATE history_composite_events SET history_id=NULL WHERE history_id=?1",
+                    params![id],
+                )?;
+                tx.execute("DELETE FROM history_parts WHERE history_id=?1", params![id])?;
             }
             tx.execute("DELETE FROM history WHERE id = ?1", params![id])?;
         }
@@ -224,25 +338,10 @@ impl HistoryDB {
         payloads: &[ExternalHistoryPayload],
         preserve_path: Option<&Path>,
     ) {
-        for payload in payloads {
-            if preserve_path == Some(payload.path.as_path()) {
-                continue;
-            }
-            let remaining = self.conn.query_row(
-                "SELECT COUNT(*) FROM history WHERE data = ?1",
-                params![&payload.stored],
-                |row| row.get::<_, i64>(0),
-            );
-            if matches!(remaining, Ok(0)) {
-                if let Err(error) = std::fs::remove_file(&payload.path) {
-                    if error.kind() != std::io::ErrorKind::NotFound {
-                        warn!(
-                            "Could not remove unreferenced history payload {}: {error}",
-                            payload.path.display()
-                        );
-                    }
-                }
-            }
-        }
+        let paths: Vec<_> = payloads
+            .iter()
+            .map(|payload| payload.path.clone())
+            .collect();
+        self.remove_unreferenced_payload_paths(&paths, preserve_path);
     }
 }

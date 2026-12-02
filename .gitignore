@@ -26,7 +26,6 @@
 /shared/tailsync-protocol/target/
 /shared/tailsync-themes/target/
 **/swift-ui/.build/
-**/src-tauri/tray-helper/.build/
 
 # Generated language caches
 **/__pycache__/
@@ -58,6 +57,22 @@ windows/ci-artifacts/
 ci-downloads/
 
 # Runtime logs
+/.bench-tools/
+/windows/ui-benchmark/slint/target/
+/windows/ui-benchmark/tauri/target/
+/windows/ui-benchmark/web-dist/
 **/logs/
 **/*.log
 **/*tailsync-process-audit*.log
+/.remediation-test-results/
+
+# Locally built optional composite clipboard sidecar
+target-clipboard-helper/
+windows/src-tauri/binaries/tailsync-clipboard-helper-*.exe
+
+# Isolated opt-in macOS candidate
+/artifacts/TailSync-Composite.app/
+
+# Local audio MVP candidates and binary delivery archives.
+/artifacts/audio-mvp/
+/tools/audio-control-probe/target/

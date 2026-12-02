@@ -18,6 +18,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   TAILSYNC_RELEASE_TIER: ${{ vars.TAILSYNC_RELEASE_TIER || 'community' }}
+  TAILSYNC_WINDOWS_RELEASE_TIER: ${{ vars.TAILSYNC_WINDOWS_RELEASE_TIER || vars.TAILSYNC_RELEASE_TIER || 'community' }}
 
 jobs:
   validate:
@@ -45,12 +46,14 @@ jobs:
         run: |
           RELEASE_VERSION="${RELEASE_TAG#v}"
           node scripts/bump-version.mjs --root . --target "$RELEASE_VERSION" --check
-      - name: Validate release tier
+      - name: Validate release tiers
         run: |
-          case "$TAILSYNC_RELEASE_TIER" in
-            community|trusted) ;;
-            *) echo "TAILSYNC_RELEASE_TIER must be community or trusted." >&2; exit 1 ;;
-          esac
+          for setting in TAILSYNC_RELEASE_TIER TAILSYNC_WINDOWS_RELEASE_TIER; do
+            case "${!setting}" in
+              community|trusted) ;;
+              *) echo "$setting must be community or trusted." >&2; exit 1 ;;
+            esac
+          done
       - name: Validate updater trust anchor and endpoints
         run: node scripts/validate-updater-config.mjs --root .
       - name: Test release metadata generators
@@ -62,7 +65,7 @@ jobs:
     uses: ./.github/workflows/ci.yml
 
   windows:
-    name: Package Windows (${{ vars.TAILSYNC_RELEASE_TIER || 'community' }})
+    name: Package Windows (${{ vars.TAILSYNC_WINDOWS_RELEASE_TIER || vars.TAILSYNC_RELEASE_TIER || 'community' }})
     needs: [validate, verify]
     runs-on: windows-latest
     timeout-minutes: 90
@@ -84,13 +87,14 @@ jobs:
           key: windows-release-package-v1
           workspaces: |
             .
+            . -> target-clipboard-helper
             windows/src-tauri
             windows/src-tauri -> target-package
       - name: Install frontend and Tauri CLI
         working-directory: windows
         run: npm ci
       - name: Import Windows code-signing certificate
-        if: env.TAILSYNC_RELEASE_TIER == 'trusted'
+        if: env.TAILSYNC_WINDOWS_RELEASE_TIER == 'trusted'
         shell: pwsh
         env:
           CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
@@ -99,23 +103,54 @@ jobs:
           if ([string]::IsNullOrWhiteSpace($env:CERTIFICATE_BASE64)) {
             throw 'WINDOWS_CERTIFICATE_BASE64 is required.'
           }
-          $certificatePath = Join-Path $env:RUNNER_TEMP 'tailsync-code-signing.pfx'
-          [IO.File]::WriteAllBytes(
-            $certificatePath,
-            [Convert]::FromBase64String($env:CERTIFICATE_BASE64)
-          )
-          $password = ConvertTo-SecureString $env:CERTIFICATE_PASSWORD -AsPlainText -Force
-          $certificate = Import-PfxCertificate `
-            -FilePath $certificatePath `
-            -CertStoreLocation Cert:\CurrentUser\My `
-            -Password $password
-          if ($null -eq $certificate -or [string]::IsNullOrWhiteSpace($certificate.Thumbprint)) {
-            throw 'Could not import the Windows code-signing certificate.'
+          if ([string]::IsNullOrEmpty($env:CERTIFICATE_PASSWORD)) {
+            throw 'WINDOWS_CERTIFICATE_PASSWORD is required.'
           }
-          "TAILSYNC_WINDOWS_CERTIFICATE_THUMBPRINT=$($certificate.Thumbprint)" >> $env:GITHUB_ENV
+          $certificatePath = Join-Path $env:RUNNER_TEMP 'tailsync-code-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($certificatePath, [Convert]::FromBase64String($env:CERTIFICATE_BASE64))
+            $password = ConvertTo-SecureString $env:CERTIFICATE_PASSWORD -AsPlainText -Force
+            $certificates = @(Import-PfxCertificate -FilePath $certificatePath `
+              -CertStoreLocation Cert:\CurrentUser\My -Password $password | Where-Object HasPrivateKey)
+            if ($certificates.Count -ne 1 -or $certificates[0].Issuer -eq $certificates[0].Subject) {
+              throw 'Expected one non-self-signed Windows signing certificate with a private key.'
+            }
+            "TAILSYNC_WINDOWS_CERTIFICATE_THUMBPRINT=$($certificates[0].Thumbprint)" >> $env:GITHUB_ENV
+          } finally {
+            Remove-Item -LiteralPath $certificatePath -Force -ErrorAction SilentlyContinue
+          }
       - name: Build Windows release and signed updater
         shell: pwsh
-        run: ./windows/scripts/package-windows.ps1 -Release -ReleaseTier $env:TAILSYNC_RELEASE_TIER
+        run: ./windows/scripts/package-windows.ps1 -Release -ReleaseTier $env:TAILSYNC_WINDOWS_RELEASE_TIER
+      - name: Set up .NET for the Community WPF bundle
+        if: env.TAILSYNC_WINDOWS_RELEASE_TIER == 'community'
+        uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: 10.0.x
+      - name: Package and check the Community WPF bundle
+        if: env.TAILSYNC_WINDOWS_RELEASE_TIER == 'community'
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          $publish = Join-Path $env:RUNNER_TEMP 'tailsync-wpf'
+          ./windows/native-ui/build-wpf.ps1 -Publish -SmokeTest -PublishDirectory $publish
+          if ((git status --porcelain --untracked-files=no) -or (git rev-parse HEAD) -ne $env:GITHUB_SHA) {
+            throw 'WPF build must match the clean release commit.'
+          }
+          $version = $env:RELEASE_TAG.Substring(1)
+          $basename = "TailSync-$version-Windows-x86_64-wpf-portable"
+          $output = (Resolve-Path 'windows/release').Path
+          $zip = Join-Path $output "$basename.zip"
+          Compress-Archive -Path (Join-Path $publish '*') -DestinationPath $zip
+          $hash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $basename.zip" | Set-Content (Join-Path $output "$basename.sha256") -Encoding utf8
+          @{
+            product = 'TailSync'; version = $version; sourceCommit = $env:GITHUB_SHA; sourceDirty = $false
+            flavor = 'wpf-portable'; architecture = 'x86_64'; releaseTier = 'community'
+            dotnet = (dotnet --version); rust = (rustc --version); node = (node --version)
+            artifacts = @(@{ file = "$basename.zip"; bytes = (Get-Item -LiteralPath $zip).Length; sha256 = $hash })
+          } | ConvertTo-Json -Depth 4 | Set-Content (Join-Path $output "$basename-build.json") -Encoding utf8
       - name: Upload Windows release files
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -254,22 +289,29 @@ jobs:
             cargo run --locked --quiet --manifest-path tools/updater-verify/Cargo.toml -- \
               --public-key shared/updater.pub --artifact "release/$artifact" --signature "release/$signature"
           done
-      - name: Write community release notice
-        if: env.TAILSYNC_RELEASE_TIER == 'community'
+      - name: Write platform signing notice
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
-          cat > release-notes.md <<'EOF'
-          ## Community build
-
-          This release uses TailSync's free updater signature, SHA-256 checksums, and downgrade protection. The macOS application is ad-hoc signed and not Apple-notarized. The Windows executables do not carry a commercial Authenticode signature, so the operating system may show an unidentified-developer or SmartScreen warning on first launch.
-          EOF
-      - name: Write trusted release notice
-        if: env.TAILSYNC_RELEASE_TIER == 'trusted'
-        run: |
-          cat > release-notes.md <<'EOF'
-          ## Trusted build
-
-          This release is platform-signed, uses TailSync's updater signature, and includes SHA-256 checksums and downgrade protection.
-          EOF
+          {
+            notes="docs/RELEASE-NOTES-${RELEASE_TAG%%-*}.md"
+            if [[ -f "$notes" ]]; then
+              cat "$notes"
+              printf '\n'
+            fi
+            printf '%s\n\n' '## Release signing' 'This release uses the TailSync updater signature, SHA-256 checksums, and downgrade protection.'
+            if [[ "$TAILSYNC_WINDOWS_RELEASE_TIER" == 'trusted' ]]; then
+              echo '- Windows: Authenticode signed and timestamped.'
+            else
+              echo '- Windows: No public Authenticode signature. SmartScreen may warn on first launch.'
+              echo '- Windows WPF portable ZIP: extract the entire folder and run TailSync.Wpf.exe. Manual updates only.'
+            fi
+            if [[ "$TAILSYNC_RELEASE_TIER" == 'trusted' ]]; then
+              echo '- macOS: Developer ID signed and Apple-notarized.'
+            else
+              echo '- macOS: Ad-hoc signed, not Apple-notarized. Gatekeeper may warn on first launch.'
+            fi
+          } > release-notes.md
       - name: Publish stable release
         if: ${{ !contains(github.ref_name, '-') }}
         uses: softprops/action-gh-release@3d0d9888cb7fd7b750713d6e236d1fcb99157228 # v3.0.2
@@ -282,6 +324,8 @@ jobs:
             release/*.dmg
             release/*-setup.exe
             release/*-portable.exe
+            ${{ env.TAILSYNC_WINDOWS_RELEASE_TIER == 'community' && 'release/*-wpf-portable.zip' || '' }}
+            release/tailsync-clipboard-helper.exe
             release/*.nsis.zip
             release/*.nsis.zip.sig
             release/*.app.tar.gz
@@ -313,6 +357,8 @@ jobs:
             release/*.dmg
             release/*-setup.exe
             release/*-portable.exe
+            ${{ env.TAILSYNC_WINDOWS_RELEASE_TIER == 'community' && 'release/*-wpf-portable.zip' || '' }}
+            release/tailsync-clipboard-helper.exe
             release/*.nsis.zip
             release/*.nsis.zip.sig
             release/*.app.tar.gz

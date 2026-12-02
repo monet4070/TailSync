@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "origin": "hardware",
+  "capture_chain_id": "FILL_IN_INTERFACE_INPUTS_CABLES_GAIN_AND_RATE_ID",
+  "capture_device": "FILL_IN_MODEL_AND_INPUT_CONFIGURATION",
+  "reference_point": "Analog line outputs at the two ADC inputs",
+  "wiring": "FILL_IN_SOURCE_OUTPUT_TO_INPUT1_AND_TARGET_OUTPUT_TO_INPUT2",
+  "clock_topology": "single_device_shared_clock",
+  "common_clock_confirmed": false,
+  "dsp_disabled_confirmed": false,
+  "sample_rate": 48000,
+  "channel_map": [1, 2],
+  "routing": "same_output_split_to_two_inputs"
+}

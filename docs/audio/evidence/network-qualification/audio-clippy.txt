@@ -1,0 +1,22 @@
+    Checking ring v0.17.14
+    Checking if-addrs v0.15.0
+    Checking rustls-webpki v0.103.15
+    Checking rcgen v0.14.10
+    Checking rustls v0.23.45
+    Checking tokio-rustls v0.26.5
+    Checking rustls-platform-verifier v0.7.0
+    Checking noq-proto v1.2.0
+    Checking quinn-proto v0.11.19
+    Checking hickory-net v0.26.2
+    Checking hyper-rustls v0.27.9
+    Checking tokio-websockets v0.13.3
+    Checking reqwest v0.13.4
+    Checking hickory-resolver v0.26.2
+    Checking quinn v0.11.12
+    Checking iroh-dns v1.1.0
+    Checking noq v1.2.0
+    Checking iroh-relay v1.1.0
+    Checking iroh v1.1.0
+    Checking tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Checking tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 6.34s

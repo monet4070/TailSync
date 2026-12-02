@@ -1,0 +1,187 @@
+{
+  "schema": 1,
+  "kind": "common_clock_output_difference",
+  "status": "SYNTHETIC_ONLY",
+  "issues": [],
+  "origin": "synthetic",
+  "metadata": {
+    "schema": 1,
+    "origin": "synthetic",
+    "capture_chain_id": "synthetic-two-channel-v1",
+    "capture_device": "generated samples; no physical device",
+    "reference_point": "synthetic output stand-in",
+    "wiring": "common-index two-channel arrays in one WAV",
+    "clock_topology": "single_device_shared_clock",
+    "common_clock_confirmed": true,
+    "dsp_disabled_confirmed": true,
+    "sample_rate": 48000,
+    "channel_map": [
+      1,
+      2
+    ],
+    "routing": "same_output_split_to_two_inputs"
+  },
+  "rules": {
+    "version": 1,
+    "match_min_correlation": 0.65,
+    "ambiguity_min_ratio": 1.35,
+    "peak_exclusion_ms": 2.0,
+    "active_reference_rms": 0.0001,
+    "silence_ratio": 0.1,
+    "similarity_min_correlation": 0.3,
+    "analysis_window_ms": 20.0,
+    "hop_ms": 10.0,
+    "minimum_calibration_matches": 20,
+    "minimum_valid_ratio": 0.9,
+    "maximum_calibration_spread_ms": 2.0,
+    "maximum_calibration_drift_ppm": 10.0
+  },
+  "definition": "Target recorded analog output minus reference recorded analog output, corrected for calibrated input-channel bias; not input-to-speaker absolute latency.",
+  "recording_sha256": "1ca312fa172c23c579b53da589193e8f4e7c9db9372930af667c8290d137568a",
+  "signal_manifest_sha256": "58685d81c264d24f6dd9989d4b7c457939a7373d56035504a211fdf83feefdef",
+  "valid_pairs": 119,
+  "expected_pairs": 120,
+  "valid_ratio": 0.9916666666666667,
+  "formal_1000_event_sample_target_met": false,
+  "corrected_output_difference_ms": {
+    "count": 119,
+    "p50": 69.88127236194548,
+    "p95": 72.00471858048684,
+    "p99": 72.19343377335004,
+    "maximum": 72.2439356313765,
+    "minimum": 67.47960719568877
+  },
+  "raw_output_difference_ms": {
+    "count": 119,
+    "p50": 71.13127238440211,
+    "p95": 73.25471860294347,
+    "p99": 73.44343379580667,
+    "maximum": 73.49393565383313,
+    "minimum": 68.7296072181454
+  },
+  "calibration_bias_ms": 1.2500000224566368,
+  "calibration_uncertainty_ms": 0.020833602900347543,
+  "interruptions": {
+    "status": "ANALYZED",
+    "analyzed_windows": 4761,
+    "active_reference_windows": 4761,
+    "resolution_ms": 10.0,
+    "edge_uncertainty_ms": 20.0,
+    "matched_marker_gain_ratio": 0.6036777379020984,
+    "note": "Windowed signal evidence with marker-interpolated alignment. Silence, low similarity and PLC are different; this is not an audibility label.",
+    "silence": {
+      "windows": 38,
+      "intervals": [
+        {
+          "start_ms": 18929.770833333332,
+          "end_ms": 19319.770833333332,
+          "duration_ms": 390.0
+        }
+      ],
+      "interval_count": 1,
+      "longest_ms": 390.0
+    },
+    "low_similarity": {
+      "windows": 39,
+      "intervals": [
+        {
+          "start_ms": 18929.770833333332,
+          "end_ms": 19329.770833333332,
+          "duration_ms": 400.0
+        }
+      ],
+      "interval_count": 1,
+      "longest_ms": 400.0
+    }
+  },
+  "pairs_preview": [
+    {
+      "id": 0,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 58068.00000525524,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 8.909703294862101,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 61367.02115172622,
+        "correlation": 0.9993423864413749,
+        "ambiguity_ratio": 6.390062675862931,
+        "polarity": 1
+      },
+      "raw_delay_ms": 68.7296072181454
+    },
+    {
+      "id": 1,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 78536.999991813,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.575292317846964,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 81838.05636975866,
+        "correlation": 0.9977291965623142,
+        "ambiguity_ratio": 7.4173911635744485,
+        "polarity": 1
+      },
+      "raw_delay_ms": 68.77200787386785
+    },
+    {
+      "id": 2,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 97498.00002275119,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.167368490121985,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 100800.98289006617,
+        "correlation": 0.9994727351940607,
+        "ambiguity_ratio": 6.568704504866203,
+        "polarity": 1
+      },
+      "raw_delay_ms": 68.81214306906197
+    },
+    {
+      "id": 3,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 115805.00001504381,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.5900184727335205,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 119109.85197111331,
+        "correlation": 0.9868679388434969,
+        "ambiguity_ratio": 6.766610651469785,
+        "polarity": 1
+      },
+      "raw_delay_ms": 68.85108241811454
+    }
+  ]
+}

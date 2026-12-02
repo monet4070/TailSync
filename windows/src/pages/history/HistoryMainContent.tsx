@@ -2,7 +2,17 @@ import { Clipboard, SearchX, Star } from "lucide-react";
 import { HistoryList } from "./HistoryList";
 import type { HistoryMainContentProps } from "./HistoryViewTypes";
 
-export function HistoryMainContent({
+export function HistoryMainContent(props: HistoryMainContentProps) {
+  return (
+    <div data-tour="history-items" className="history-list" tabIndex={-1}>
+      <HistoryMainContentBody {...props} />
+    </div>
+  );
+}
+
+function HistoryMainContentBody({
+  shortcutNumbers,
+  shortcutsActive,
   t,
   themeAssetSlots,
   loading,
@@ -19,6 +29,11 @@ export function HistoryMainContent({
   setFocusedId,
   setExpandedBatches,
   handleRestore,
+  handleArchiveImages,
+  handleAuthorizeSource,
+  handleImportSourcePacket,
+  handleRevokeSource,
+  canRevokeSource,
   handleRestoreBatch,
   handleDelete,
   handleFavoriteChange,
@@ -28,7 +43,7 @@ export function HistoryMainContent({
 }: HistoryMainContentProps) {
   if (loading && entries.length === 0) {
     return (
-      <div className="skeleton-list">
+      <div data-tour="history-items" className="skeleton-list">
         {[0, 1, 2, 3].map((index) => (
           <div className="skeleton-item" key={index}>
             <div className="skeleton-icon" />
@@ -45,7 +60,7 @@ export function HistoryMainContent({
 
   if (entries.length === 0) {
     return (
-      <div className="empty-state">
+      <div data-tour="history-items" className="empty-state">
         {hasActiveFilters ? (
           <>
             <div className="empty-state-illustration">
@@ -77,6 +92,8 @@ export function HistoryMainContent({
 
   return (
     <HistoryList
+      shortcutNumbers={shortcutNumbers}
+      shortcutsActive={shortcutsActive}
       t={t}
       entries={entries}
       calendarNow={calendarNow}
@@ -90,6 +107,11 @@ export function HistoryMainContent({
       setFocusedId={setFocusedId}
       setExpandedBatches={setExpandedBatches}
       handleRestore={handleRestore}
+      handleArchiveImages={handleArchiveImages}
+      handleAuthorizeSource={handleAuthorizeSource}
+      handleImportSourcePacket={handleImportSourcePacket}
+      handleRevokeSource={handleRevokeSource}
+      canRevokeSource={canRevokeSource}
       handleRestoreBatch={handleRestoreBatch}
       handleDelete={handleDelete}
       handleFavoriteChange={handleFavoriteChange}

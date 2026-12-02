@@ -1,0 +1,10 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.21s
+     Running unittests src/lib.rs (macos/src-tauri/target/debug/deps/tailsync_lib-da6e58d74b55c00b)
+
+running 4 tests
+test audio::tests::bundled_worker_accepts_host_interface_environment ... ignored, requires TAILSYNC_AUDIO_TEST_WORKER and TAILSYNC_AUDIO_TEST_PEER
+test audio::tests::network_admission_is_bound_to_route_key_environment_and_expiry ... ok
+test audio::tests::audio_authorization_uses_pinned_key_enabled_state_and_lan_mode ... ok
+test audio::tests::stale_controls_cannot_accept_stop_or_change_a_new_session ... ok
+
+test result: ok. 3 passed; 0 failed; 1 ignored; 0 measured; 186 filtered out; finished in 0.00s

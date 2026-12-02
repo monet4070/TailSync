@@ -1,0 +1,7 @@
+
+running 1 test
+STOP_PROOF {"callbacks_stopped":true,"drain_ms":153.4288,"native_closed":true,"native_stop_ms":2.8152,"parent_watchdog_ms":1000}
+test diagnostics::tests::native_stop_precedes_blocked_diagnostic_drain ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 0.51s
+

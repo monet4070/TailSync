@@ -1,0 +1,91 @@
+{
+  "source_id": "audio-9e51cefd0e8c0b86",
+  "status": "INSTALLED",
+  "fix": "QUIC idle and application handshake budgets share a 12 second constant",
+  "regression": {
+    "old_delayed_receiver_4_seconds": "FAILED: timed out",
+    "new_delayed_receiver_4_seconds": "PASS",
+    "unaccepted_handshake": "bounded around 12 seconds, quic_handshake evidence"
+  },
+  "tests": {
+    "audio_library_passed": 46,
+    "worker_passed": 11,
+    "worker_ignored": 2,
+    "host_audio_passed": 4,
+    "host_audio_ignored": 1,
+    "strict_clippy": "PASS",
+    "cross_platform_contract": "PASS",
+    "windows_native": {
+      "renders": 32,
+      "checks": 454,
+      "passed": true
+    }
+  },
+  "installed_payload_files": {
+    "macos": 11,
+    "windows": 526
+  },
+  "network_only_installed_checks": {
+    "installed-mac-send-cold": {
+      "windows": {
+        "received": 500,
+        "acknowledged": 500,
+        "loss_percent": 0.0,
+        "rtt_p95_ms": 14.512,
+        "setup": {
+          "stage": "ready",
+          "initiator": false,
+          "elapsed_ms": 12,
+          "remote_ip_hints": 6,
+          "remote_relay_hints": 1,
+          "local_relay_advertised": true
+        }
+      },
+      "mac": {
+        "received": 500,
+        "acknowledged": 500,
+        "loss_percent": 0.0,
+        "rtt_p95_ms": 14.938,
+        "setup": {
+          "stage": "ready",
+          "initiator": true,
+          "elapsed_ms": 4098,
+          "remote_ip_hints": 2,
+          "remote_relay_hints": 0,
+          "local_relay_advertised": true
+        }
+      }
+    },
+    "installed-windows-send-cold": {
+      "mac": {
+        "received": 500,
+        "acknowledged": 500,
+        "loss_percent": 0.0,
+        "rtt_p95_ms": 13.114,
+        "setup": {
+          "stage": "ready",
+          "initiator": false,
+          "elapsed_ms": 8,
+          "remote_ip_hints": 2,
+          "remote_relay_hints": 0,
+          "local_relay_advertised": true
+        }
+      },
+      "windows": {
+        "received": 500,
+        "acknowledged": 500,
+        "loss_percent": 0.0,
+        "rtt_p95_ms": 12.873,
+        "setup": {
+          "stage": "ready",
+          "initiator": true,
+          "elapsed_ms": 4086,
+          "remote_ip_hints": 6,
+          "remote_relay_hints": 1,
+          "local_relay_advertised": false
+        }
+      }
+    }
+  },
+  "limits": "No PCM or user audio in probes. Does not establish every historical timeout cause or promise every network succeeds."
+}

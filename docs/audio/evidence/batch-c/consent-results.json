@@ -1,0 +1,22 @@
+[
+  {
+    "mode": "send",
+    "request_without_cached_check": true,
+    "peer_confirmation_required": true,
+    "audio_opened": false,
+    "decline_ends_session": true
+  },
+  {
+    "mode": "check",
+    "single_check_measures_both_directions": true,
+    "audio_opened": false
+  },
+  {
+    "mode": "accepted",
+    "request_without_cached_check": true,
+    "peer_confirmation_required": true,
+    "audio_opened": false,
+    "accepted_request_checks_both_directions_automatically": true,
+    "native_attempt_only_after_approval_and_quality": true
+  }
+]

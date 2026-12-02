@@ -17,19 +17,21 @@
 [![Windows](https://img.shields.io/badge/Windows-Tauri-0078D4?logo=windows11&logoColor=white)](#平台支持)
 [![Rust](https://img.shields.io/badge/Core-Rust-DEA584?logo=rust&logoColor=black)](#技术架构)
 [![Protocol](https://img.shields.io/badge/Protocol-v4-2F81F7)](#安全模型)
-[![Version](https://img.shields.io/badge/Version-v2.3.1-D5684B)](https://github.com/monet4070/TailSync/tree/v2.3.1)
+[![Version](https://img.shields.io/badge/Version-v2.3.2-D5684B)](https://github.com/monet4070/TailSync/tree/v2.3.2)
 [![License](https://img.shields.io/badge/License-MIT-22C55E)](#许可证)
 
 </div>
 
 > [!NOTE]
-> TailSync 2.3.1 目前处于积极开发阶段。macOS 与 Windows 客户端已经可以互相同步，并支持休眠/唤醒后自动恢复。tag 流水线默认生成免费的 Community Release：更新包仍有 TailSync 私钥签名、SHA-256 校验和降级保护，但 macOS 未公证、Windows 无商业代码签名；付费平台签名可在以后切换为 Trusted Release。首次公开发布前仍需完成真实设备验收。
+> TailSync 2.3.2 采用 Community Release 发行。变更和验证范围见 [发布说明](docs/RELEASE-NOTES-v2.3.2.md)。Community 版提供签名更新包和 SHA-256 校验；macOS 应用使用 ad-hoc 签名（未公证），Windows 二进制不含商业代码签名。
+
+Windows WPF 版通过当前用户认证的命名管道连接 Rust 后台。便携包自带 .NET 运行库、同步后台、剪贴板 helper 和音频 worker；请保留整个解压目录，运行 `TailSync.Wpf.exe`。WPF 版手动更新，单独提供的 Tauri 安装版仍使用签名自动更新。详见 [WPF 使用说明](windows/native-ui/TailSync.Wpf/README.md)。
 
 ## 为什么选择 TailSync
 
 | | 能力 | 说明 |
 |---|---|---|
-| 📋 | 多类型剪贴板 | 双向同步文本、图片和文件，并保留本地历史记录 |
+| 📋 | 多类型剪贴板 | 双向同步文本、图片和文件；Windows 可在粘贴时下载支持的内容，macOS 即时接收 |
 | ⚡ | 智能路由 | `auto` 模式优先选择可用的 LAN，必要时切换到 Tailscale |
 | 🔐 | 安全配对 | 六位验证码、双端确认、固定设备身份、Noise 加密连接和短时 Iroh 邀请链接 |
 | 🩺 | 真实在线状态 | 单一后台任务主动探测，不再把残留的 mDNS 记录当成在线 |
@@ -42,16 +44,17 @@
 
 | 平台 | 状态 | 客户端形态 |
 |---|---|---|
-| macOS | ✅ 可用 | SwiftUI 菜单栏应用 + Rust 守护进程 |
-| Windows | ✅ 可用 | React / TypeScript / Tauri 桌面应用 |
+| macOS 13+ | 已实现，外部验收待完成 | SwiftUI 菜单栏应用 + Rust 守护进程 |
+| Windows 10/11 | 已实现，原生验收待完成 | React / TypeScript / Tauri 桌面应用 |
 | Android | 🧪 尚未支持 | 不属于当前跨平台兼容范围 |
 
-macOS 使用原生 SwiftUI，Windows 使用 React/Tauri；两端共享 `shared/rust-core` 中的 v4 线协议、加密、历史存储和同步状态机，并通过跨平台漂移检查保持契约一致。
+macOS 使用原生 SwiftUI，Windows 使用 React/Tauri；两端共享 `shared/rust-core` 中的 v4 身份/基础兼容契约、按连接协商的 v4/v5 数据帧、加密、历史存储和同步状态机，并通过跨平台漂移检查保持契约一致。
 
 ## 核心功能
 
-- 文本、图片、文件双向同步
+- 文本、图片、文件双向同步。双端开启按需同步时，Windows 可在首次读取剪贴板时拉取图片、超过 64 KiB 的纯文本和兼容富内容，成功后才记入接收端历史。Mac 能发送这类内容，但接收仍走直推。短文本和不兼容的富格式继续直推，文件仍可断点续传。详见[按需剪贴板](docs/features/lazy-clipboard.md)。
 - 本地历史记录的搜索、收藏、恢复、受保护删除、数量限制，以及文本 / 图片 / 文件分类和日期筛选
+- 历史呼出后聚焦并选中首条：列表中 `1–6` 取用前六个显示条目、`← / →` 翻页、`F` 进入搜索；搜索框内数字和左右键正常编辑，`↓` 返回列表。原生桌面验收待完成，见[实施记录](docs/acceptance/history-number-shortcuts-2026-10-30.md)。
 - `auto`、`lan_only`、`iroh_only`、`tailscale_only` 四种连接策略
 - UDP、mDNS / DNS-SD 与 Tailscale 候选发现
 - LAN 与 Tailscale 独立健康检查及往返延迟显示
@@ -67,6 +70,7 @@ macOS 使用原生 SwiftUI，Windows 使用 React/Tauri；两端共享 `shared/r
 - 文件回传抑制：应用托管的 `clipboard-files/` 文件不会被回传给原发送端
 - 文件名清理、1 GiB 接收上限和入站连接数限制
 - 中英文界面与本地化托盘菜单、浅色 / 深色 / 跟随系统及五套配色主题、通知、设备启停与路由选择
+- 到达通知仅显示内容类型与来源设备，不显示剪贴板正文或文件名；macOS 普通到达使用被动通知级别，运行问题使用主动级别并服从系统通知设置。
 - 自定义主题（Theme V2）：导入 `.tailsync-theme` 主题包（`theme.json` 清单 + 可选 `assets/`），在设置页启用、更新与删除，与内置主题并列；主题选择为本地偏好（`themes-v2/local-settings.json`），缺包时自动回退默认主题，详见 `docs/THEMING.md`
 
 ## 技术架构
@@ -110,7 +114,7 @@ flowchart LR
 > 第一次使用？请阅读[《TailSync 实用指南》](docs/USER_GUIDE.zh-CN.md)，其中包含安装、配对、历史预览、文件批次、主题、存储管理和常见故障排查。
 
 1. 在 macOS 和 Windows 上分别启动 TailSync。
-2. 在两端的“设置 → 连接与设备”中选择 `自动`、`仅局域网`、`仅 Iroh` 或 `仅 Tailscale`。
+2. 在两端的“连接与设备”中选择 `自动`、`仅局域网`、`仅 Iroh` 或 `仅 Tailscale`。
 3. 一端点击“允许配对”，另一端点击连接按钮，核对相同的六位验证码和设备指纹。
 4. 双方确认后，复制文本、图片或文件即可自动同步。
 
@@ -140,7 +144,7 @@ TailSync 不会仅凭“发现过这个设备”就长期显示在线。唯一�
 - 文本、图片和文件历史均使用系统保护的数据密钥加密存储。
 - 文件历史使用 1 MiB 分块 AES-256-GCM 容器；恢复时只在受控剪贴板目录生成临时明文。
 
-当前线协议为 v4，加入了原子配对提交确认和原子文件批次；握手会交换协议版本，不匹配时明确提示同时更新两端。已固定的设备身份仍然有效，无需仅因协议升级重新配对。当前产品版本为 2.3.1，数据库 schema 为 v11，这三个版本号彼此独立。
+身份/基础兼容版本为 v4，认证握手按连接协商 v4/v5 数据帧和扩展能力，旧对端回退 v4；基础版本不兼容时提示更新两端。配对采用持久化同意、认证对账与可恢复最终确认，并非分布式原子提交。文件批次历史使用本地 SQLite 事务。已固定的设备身份仍然有效，无需仅因协议升级重新配对。当前产品版本为 2.3.2。复合剪贴板的版本分别管理：identity/base **4**；data frame **5**（认证连接可协商回退到 4）；main history **条件 v11/v12/v13**；effect journal **1**；local contract **2**；helper protocol **macOS 4 / Windows 3**；origin fingerprint **便携 2 / macOS 原件独立域 1**。v11→v12/v13 受构建开关、运行时开关和 helper 健康控制；已有 v12/v13 在关闭态可读取，迁移目的库保持至少来源版本。v13 增加历史身份及 Manifest 2；旧 CNS1/helper protocol 2 只提供 LegacyProjection；Windows CNA1/helper protocol 3（enumeration_complete=false）保留原件并仅把 DIB 写入派生 PNG，NativeOnly 也保留 CNA1 归档；macOS CNA1/protocol 4 分开原件与派生表示，完整枚举且依赖已知闭合的原件才提供安全去重键。pre-v12 与 pre-v13 回退包分别保留。版本变更须有独立决策，不能把这些编号统称为“协议版本”。
 
 旧版 TailSync v1 历史数据库会在首次启动时自动导入。迁移按内容哈希保持幂等，损坏条目会写入诊断报告但不会阻止启动；原 `history.db` 和 `.fernet_key` 会保留，不会被自动删除。
 
@@ -152,7 +156,7 @@ TailSync 不会仅凭“发现过这个设备”就长期显示在线。唯一�
 | `19890` | TCP | 配对、认证和剪贴板数据传输 |
 | macOS Application Support 下的 `tailsyncd.sock` | Unix socket，仅本机 | SwiftUI 外壳与 Rust 守护进程通信；校验连接对端 PID 和能力令牌 |
 
-局域网发现使用 mDNS 服务名 `_tailsync._tcp.local.`。macOS 本地 API 使用用户专属目录下的 Unix socket，不监听本地 TCP 端口；Windows 本地 API 仍使用 `127.0.0.1:19889`，不要通过端口转发暴露到其他设备。
+局域网发现使用 mDNS 服务名 `_tailsync._tcp.local.`。macOS 本地 API 使用用户专属目录下的 Unix socket，不监听本地 TCP 端口；production Windows 使用进程内 Tauri 命令，不再启动 `127.0.0.1:19889` 旧 TCP API；UDP 19889 仍用于发现。
 
 ## 从源码运行
 
@@ -290,7 +294,7 @@ macOS 与 Windows 的平台 UI 可以按系统体验分别演进；共享业务�
 ## 当前限制
 
 - 未完成文件批次可在发送端或接收端退出、崩溃、重启后续传。发送端 journal 与接收端 `.part`/manifest 最多保留 24 小时；恢复按接收端已验证偏移继续，并在整批完成后重新校验文件。详见[跨重启文件续传](docs/features/resumable-file-transfer.md)。
-- macOS 本地 JSON-lines API 使用用户专属 Unix socket，并对连接对端 PID 及每个请求强制校验 256 位能力令牌；请求上限为 1 MiB，读写超时为 5 秒。Windows 本地 API 才使用 `127.0.0.1:19889`，仍不应通过端口转发暴露。
+- macOS 本地 JSON-lines API 使用用户专属 Unix socket，并对连接对端 PID 及每个请求强制校验 256 位能力令牌；请求上限为 1 MiB，读写超时为 5 秒。production Windows 使用 Tauri 命令，`127.0.0.1:19889` 旧 TCP API 已禁用。
 - 历史正文与图片/文件负载由应用数据密钥加密；类型、时间戳等数据库元数据不加密，系统磁盘加密仍可提供额外的整盘保护。
 - 默认 tag 产物是 Community Release：macOS 使用 ad-hoc 签名且未公证，Windows 不含商业 Authenticode 签名，因此首次打开会出现 Gatekeeper 或 SmartScreen 警告；不要通过关闭系统安全功能来规避警告。
 - updater 签名、稳定通道 manifest 和降级保护已经接入，但尚未在本仓库凭据下完成首次线上更新及完整真实设备回归矩阵。预发布 tag 不进入稳定更新通道。
@@ -307,3 +311,13 @@ TailSync 核心代码采用 [MIT License](LICENSE)。
 如果 TailSync 对你有帮助，欢迎点一个 ⭐
 
 </div>
+
+## 投递边界与诊断
+
+文本/图片使用有界内存可靠重试；发送端进程重启不等于持久离线 outbox。接收端持久事件回执避免旧 event 跨重启再次覆盖剪贴板，同内容新 event ID 仍是新意图。文件使用持久传输 journal 和最长 24 小时的续传状态，受源文件身份/内容一致性与存储可用性约束。详见[事件回执语义](docs/remote-event-receipts.md)。
+
+存储降级时请保持 TailSync 运行，恢复原存储位置访问并等待历史恢复后再搬迁；后端会拒绝降级状态搬迁，保留已 ACK/收藏的内存历史。
+
+提交问题请提供版本、OS/架构、双方设备/配对状态、所选网络路线、方向与操作时间，按[诊断说明](docs/diagnostics.md)收集日志并移除敏感本地路径。真实 sleep/wake、Windows 原生安装/剪贴板、relay/NAT 和旧 macOS 执行仍是最终验收项目。
+
+复合剪贴板本地门禁：`python3 scripts/run-composite-r6.py <new-run-id>`（macOS 主机）。覆盖默认/开启/运行时关闭、Iroh 全量与真实网络组、前端 build/lint、双端 canonical include 正负向测试、故障探针和新 native/universal 包。见 [R6 证据](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md)、[macOS](macos/README.md)、[Windows](windows/README.md)。Windows 原生、目标应用、双设备仍 UNKNOWN，发布 NO-GO。

@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "status": "SYNTHETIC_VALIDATION_PASS",
+  "hardware_measured": false,
+  "truth": {
+    "channel_bias_ms": 1.25,
+    "path_delay_ms": 67.35,
+    "varying_path_delay_ppm": 100,
+    "gap_seconds": [
+      19,
+      19.4
+    ]
+  },
+  "recovered_bias_ms": 1.2500000224566368,
+  "maximum_delay_error_ms": 0.003028330646145605,
+  "healthy_valid_pairs": 120,
+  "gap_valid_pairs": 119,
+  "detected_gap_ms": 390.0,
+  "formal_1000_events_met": false,
+  "independent_clock_negative_control_exit": 2,
+  "commands": [
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "generate",
+        "--directory",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/cal-signal",
+        "--duration",
+        "30",
+        "--count",
+        "40"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "stdout": "{\"signal\": \"/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/cal-signal/signal.json\", \"events\": 40, \"sha256\": \"d72717e2fc95e520aa203a314c609951f8b7d6182e213a63a174d5f4c63f20c6\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "generate",
+        "--directory",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/run-signal",
+        "--duration",
+        "50",
+        "--count",
+        "120",
+        "--seed",
+        "71"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "stdout": "{\"signal\": \"/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/run-signal/signal.json\", \"events\": 120, \"sha256\": \"2defa93c525dc99e44aad45b356bf8dc9d19bc43632122abf7ae0126b076e0b7\"}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "calibrate",
+        "--recording",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/calibration.wav",
+        "--signal",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/cal-signal/signal.json",
+        "--metadata",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/metadata.json",
+        "--output",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/calibration.json",
+        "--min-delay-ms",
+        "-20",
+        "--max-delay-ms",
+        "20"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "stdout": "{\"schema\": 1, \"kind\": \"channel_bias_calibration\", \"status\": \"SYNTHETIC_ONLY\", \"issues\": [], \"sample_rate\": 48000, \"channel_map\": [1, 2], \"recording_sha256\": \"37a03d0805816e46efe98c15e19a8fae08ee51e8361d2c6809d1a9ef914f82eb\", \"signal_manifest_sha256\": \"88bbe5a9008c94c1131456d1b345f1a3ab1494459eb353e296a8276f92dfe446\", \"signal_family\": \"numpy-pcg64-bandlimited-v1\", \"valid_pairs\": 40, \"expected_pairs\": 40, \"valid_ratio\": 1.0, \"bias_ms\": 1.2500000224566368, \"spread_p95_ms\": 2.695670142105477e-07, \"bias_drift_ppm\": 2.0688280941212016e-06, \"uncertainty_budget_ms\": 0.020833602900347543, \"uncertainty_note\": \"Observed p95 channel-bias residual plus one capture sample; not a statistical confidence bound or DAC/ADC absolute latency.\", \"raw_delay_ms\": {\"count\": 40, \"p50\": 1.2500000224566368, \"p95\": 1.250000255153039, \"p99\": 1.2500003794375272, \"maximum\": 1.250000423429204, \"minimum\": 1.2499997538689058}}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "analyze",
+        "--recording",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/healthy.wav",
+        "--signal",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/run-signal/signal.json",
+        "--metadata",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/metadata.json",
+        "--calibration",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/calibration.json",
+        "--output",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/healthy.json"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "stdout": "{\"schema\": 1, \"kind\": \"common_clock_output_difference\", \"status\": \"SYNTHETIC_ONLY\", \"issues\": [], \"origin\": \"synthetic\", \"definition\": \"Target recorded analog output minus reference recorded analog output, corrected for calibrated input-channel bias; not input-to-speaker absolute latency.\", \"recording_sha256\": \"e4fbe9985252ea4d13c21584f4a92b7695ef010a7ba08c445a1369251867d596\", \"signal_manifest_sha256\": \"58685d81c264d24f6dd9989d4b7c457939a7373d56035504a211fdf83feefdef\", \"valid_pairs\": 120, \"expected_pairs\": 120, \"valid_ratio\": 1.0, \"formal_1000_event_sample_target_met\": false, \"corrected_output_difference_ms\": {\"count\": 120, \"p50\": 69.8603610258621, \"p95\": 72.00267029054122, \"p99\": 72.19304381591459, \"maximum\": 72.2439356313765, \"minimum\": 67.47960719568877}, \"raw_output_difference_ms\": {\"count\": 120, \"p50\": 71.11036104831874, \"p95\": 73.25267031299785, \"p99\": 73.44304383837122, \"maximum\": 73.49393565383313, \"minimum\": 68.7296072181454}, \"calibration_bias_ms\": 1.2500000224566368, \"calibration_uncertainty_ms\": 0.020833602900347543}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "analyze",
+        "--recording",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/gap.wav",
+        "--signal",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/run-signal/signal.json",
+        "--metadata",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/metadata.json",
+        "--calibration",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/calibration.json",
+        "--output",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/gap.json"
+      ],
+      "exit": 0,
+      "expected_exit": 0,
+      "stdout": "{\"schema\": 1, \"kind\": \"common_clock_output_difference\", \"status\": \"SYNTHETIC_ONLY\", \"issues\": [], \"origin\": \"synthetic\", \"definition\": \"Target recorded analog output minus reference recorded analog output, corrected for calibrated input-channel bias; not input-to-speaker absolute latency.\", \"recording_sha256\": \"1ca312fa172c23c579b53da589193e8f4e7c9db9372930af667c8290d137568a\", \"signal_manifest_sha256\": \"58685d81c264d24f6dd9989d4b7c457939a7373d56035504a211fdf83feefdef\", \"valid_pairs\": 119, \"expected_pairs\": 120, \"valid_ratio\": 0.9916666666666667, \"formal_1000_event_sample_target_met\": false, \"corrected_output_difference_ms\": {\"count\": 119, \"p50\": 69.88127236194548, \"p95\": 72.00471858048684, \"p99\": 72.19343377335004, \"maximum\": 72.2439356313765, \"minimum\": 67.47960719568877}, \"raw_output_difference_ms\": {\"count\": 119, \"p50\": 71.13127238440211, \"p95\": 73.25471860294347, \"p99\": 73.44343379580667, \"maximum\": 73.49393565383313, \"minimum\": 68.7296072181454}, \"calibration_bias_ms\": 1.2500000224566368, \"calibration_uncertainty_ms\": 0.020833602900347543}\n",
+      "stderr": ""
+    },
+    {
+      "command": [
+        "/Users/local-user/.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/scripts/audio-measurement.py",
+        "calibrate",
+        "--recording",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/calibration.wav",
+        "--signal",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/cal-signal/signal.json",
+        "--metadata",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/wrong-clock.json",
+        "--output",
+        "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/batch-b-20261107/measurement-validation/rejected-clock.json"
+      ],
+      "exit": 2,
+      "expected_exit": 2,
+      "stdout": "{\"schema\": 1, \"kind\": \"channel_bias_calibration\", \"status\": \"INSUFFICIENT\", \"issues\": [\"common_capture_clock_unconfirmed\"], \"sample_rate\": 48000, \"channel_map\": [1, 2], \"recording_sha256\": \"37a03d0805816e46efe98c15e19a8fae08ee51e8361d2c6809d1a9ef914f82eb\", \"signal_manifest_sha256\": \"88bbe5a9008c94c1131456d1b345f1a3ab1494459eb353e296a8276f92dfe446\", \"signal_family\": \"numpy-pcg64-bandlimited-v1\", \"valid_pairs\": 40, \"expected_pairs\": 40, \"valid_ratio\": 1.0, \"bias_ms\": 1.2500000224566368, \"spread_p95_ms\": 2.695670142105477e-07, \"bias_drift_ppm\": 2.0688280941212016e-06, \"uncertainty_budget_ms\": 0.020833602900347543, \"uncertainty_note\": \"Observed p95 channel-bias residual plus one capture sample; not a statistical confidence bound or DAC/ADC absolute latency.\", \"raw_delay_ms\": {\"count\": 40, \"p50\": 1.2500000224566368, \"p95\": 1.250000255153039, \"p99\": 1.2500003794375272, \"maximum\": 1.250000423429204, \"minimum\": 1.2499997538689058}}\n",
+      "stderr": ""
+    }
+  ]
+}

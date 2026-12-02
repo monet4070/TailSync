@@ -1,0 +1,10 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  TailSync.Native.Core -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Native.Core/bin/Release/net10.0/TailSync.Native.Core.dll
+  TailSync.Wpf -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Wpf/bin/Release/net10.0-windows/win-x64/TailSync.Wpf.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:02.90

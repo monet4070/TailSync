@@ -1,0 +1,1613 @@
+{
+  "scope": "Six independent processes, zero PCM; no identifiers or user audio",
+  "records": [
+    {
+      "callbacks": 3001,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 0,
+      "event_timeouts": 0,
+      "io_iterations": 11432,
+      "max_callback_gap_us": 17167,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 0,
+      "native_thread_wall_us": 30361072,
+      "process_cpu_us": 0,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2880000,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 19759,
+      "timeline": [
+        {
+          "callbacks": 101,
+          "device_empty": 0,
+          "elapsed_ms": 1001,
+          "io_iterations": 385,
+          "rendered_samples": 96000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 202,
+          "device_empty": 0,
+          "elapsed_ms": 2005,
+          "io_iterations": 771,
+          "rendered_samples": 192960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 302,
+          "device_empty": 0,
+          "elapsed_ms": 3010,
+          "io_iterations": 1153,
+          "rendered_samples": 288960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 402,
+          "device_empty": 0,
+          "elapsed_ms": 4011,
+          "io_iterations": 1537,
+          "rendered_samples": 384960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 503,
+          "device_empty": 0,
+          "elapsed_ms": 5015,
+          "io_iterations": 1917,
+          "rendered_samples": 481920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 603,
+          "device_empty": 0,
+          "elapsed_ms": 6021,
+          "io_iterations": 2305,
+          "rendered_samples": 577920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 703,
+          "device_empty": 0,
+          "elapsed_ms": 7026,
+          "io_iterations": 2690,
+          "rendered_samples": 673920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 804,
+          "device_empty": 0,
+          "elapsed_ms": 8030,
+          "io_iterations": 3071,
+          "rendered_samples": 770880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 904,
+          "device_empty": 0,
+          "elapsed_ms": 9031,
+          "io_iterations": 3451,
+          "rendered_samples": 866880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1004,
+          "device_empty": 0,
+          "elapsed_ms": 10031,
+          "io_iterations": 3824,
+          "rendered_samples": 962880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1105,
+          "device_empty": 0,
+          "elapsed_ms": 11036,
+          "io_iterations": 4209,
+          "rendered_samples": 1059840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1205,
+          "device_empty": 0,
+          "elapsed_ms": 12041,
+          "io_iterations": 4595,
+          "rendered_samples": 1155840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1305,
+          "device_empty": 0,
+          "elapsed_ms": 13046,
+          "io_iterations": 4978,
+          "rendered_samples": 1251840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1406,
+          "device_empty": 0,
+          "elapsed_ms": 14046,
+          "io_iterations": 5358,
+          "rendered_samples": 1347840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1505,
+          "device_empty": 0,
+          "elapsed_ms": 15046,
+          "io_iterations": 5726,
+          "rendered_samples": 1443840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1606,
+          "device_empty": 0,
+          "elapsed_ms": 16046,
+          "io_iterations": 6097,
+          "rendered_samples": 1540800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1706,
+          "device_empty": 0,
+          "elapsed_ms": 17050,
+          "io_iterations": 6480,
+          "rendered_samples": 1636800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1806,
+          "device_empty": 0,
+          "elapsed_ms": 18051,
+          "io_iterations": 6864,
+          "rendered_samples": 1732800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1907,
+          "device_empty": 0,
+          "elapsed_ms": 19056,
+          "io_iterations": 7242,
+          "rendered_samples": 1829760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2007,
+          "device_empty": 0,
+          "elapsed_ms": 20056,
+          "io_iterations": 7623,
+          "rendered_samples": 1925760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2107,
+          "device_empty": 0,
+          "elapsed_ms": 21060,
+          "io_iterations": 8005,
+          "rendered_samples": 2021760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2207,
+          "device_empty": 0,
+          "elapsed_ms": 22061,
+          "io_iterations": 8385,
+          "rendered_samples": 2117760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2308,
+          "device_empty": 0,
+          "elapsed_ms": 23067,
+          "io_iterations": 8770,
+          "rendered_samples": 2214720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2408,
+          "device_empty": 0,
+          "elapsed_ms": 24070,
+          "io_iterations": 9150,
+          "rendered_samples": 2310720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2508,
+          "device_empty": 0,
+          "elapsed_ms": 25071,
+          "io_iterations": 9541,
+          "rendered_samples": 2406720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2609,
+          "device_empty": 0,
+          "elapsed_ms": 26076,
+          "io_iterations": 9926,
+          "rendered_samples": 2503680,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2709,
+          "device_empty": 0,
+          "elapsed_ms": 27080,
+          "io_iterations": 10309,
+          "rendered_samples": 2599680,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2809,
+          "device_empty": 0,
+          "elapsed_ms": 28081,
+          "io_iterations": 10693,
+          "rendered_samples": 2695680,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2910,
+          "device_empty": 0,
+          "elapsed_ms": 29086,
+          "io_iterations": 11079,
+          "rendered_samples": 2792640,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "poll",
+      "wall_us": 30000702
+    },
+    {
+      "callbacks": 3001,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 3000,
+      "event_timeouts": 0,
+      "io_iterations": 3001,
+      "max_callback_gap_us": 15859,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 46875,
+      "native_thread_wall_us": 30381779,
+      "process_cpu_us": 46875,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2880000,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 18850,
+      "timeline": [
+        {
+          "callbacks": 101,
+          "device_empty": 0,
+          "elapsed_ms": 1001,
+          "io_iterations": 101,
+          "rendered_samples": 96000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 201,
+          "device_empty": 0,
+          "elapsed_ms": 2002,
+          "io_iterations": 201,
+          "rendered_samples": 192000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 301,
+          "device_empty": 0,
+          "elapsed_ms": 3003,
+          "io_iterations": 301,
+          "rendered_samples": 288000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 402,
+          "device_empty": 0,
+          "elapsed_ms": 4006,
+          "io_iterations": 402,
+          "rendered_samples": 384960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 502,
+          "device_empty": 0,
+          "elapsed_ms": 5012,
+          "io_iterations": 502,
+          "rendered_samples": 480960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 603,
+          "device_empty": 0,
+          "elapsed_ms": 6016,
+          "io_iterations": 603,
+          "rendered_samples": 577920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 702,
+          "device_empty": 0,
+          "elapsed_ms": 7016,
+          "io_iterations": 703,
+          "rendered_samples": 672960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 803,
+          "device_empty": 0,
+          "elapsed_ms": 8016,
+          "io_iterations": 803,
+          "rendered_samples": 769920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 903,
+          "device_empty": 0,
+          "elapsed_ms": 9020,
+          "io_iterations": 903,
+          "rendered_samples": 865920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1003,
+          "device_empty": 0,
+          "elapsed_ms": 10021,
+          "io_iterations": 1003,
+          "rendered_samples": 961920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1104,
+          "device_empty": 0,
+          "elapsed_ms": 11025,
+          "io_iterations": 1104,
+          "rendered_samples": 1058880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1204,
+          "device_empty": 0,
+          "elapsed_ms": 12026,
+          "io_iterations": 1204,
+          "rendered_samples": 1154880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1304,
+          "device_empty": 0,
+          "elapsed_ms": 13026,
+          "io_iterations": 1304,
+          "rendered_samples": 1250880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1404,
+          "device_empty": 0,
+          "elapsed_ms": 14031,
+          "io_iterations": 1404,
+          "rendered_samples": 1346880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1505,
+          "device_empty": 0,
+          "elapsed_ms": 15036,
+          "io_iterations": 1505,
+          "rendered_samples": 1443840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1605,
+          "device_empty": 0,
+          "elapsed_ms": 16036,
+          "io_iterations": 1605,
+          "rendered_samples": 1539840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1704,
+          "device_empty": 0,
+          "elapsed_ms": 17036,
+          "io_iterations": 1705,
+          "rendered_samples": 1634880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1805,
+          "device_empty": 0,
+          "elapsed_ms": 18042,
+          "io_iterations": 1805,
+          "rendered_samples": 1731840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1906,
+          "device_empty": 0,
+          "elapsed_ms": 19046,
+          "io_iterations": 1906,
+          "rendered_samples": 1828800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2006,
+          "device_empty": 0,
+          "elapsed_ms": 20046,
+          "io_iterations": 2006,
+          "rendered_samples": 1924800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2106,
+          "device_empty": 0,
+          "elapsed_ms": 21051,
+          "io_iterations": 2106,
+          "rendered_samples": 2020800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2207,
+          "device_empty": 0,
+          "elapsed_ms": 22056,
+          "io_iterations": 2207,
+          "rendered_samples": 2117760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2307,
+          "device_empty": 0,
+          "elapsed_ms": 23056,
+          "io_iterations": 2307,
+          "rendered_samples": 2213760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2407,
+          "device_empty": 0,
+          "elapsed_ms": 24061,
+          "io_iterations": 2407,
+          "rendered_samples": 2309760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2508,
+          "device_empty": 0,
+          "elapsed_ms": 25066,
+          "io_iterations": 2508,
+          "rendered_samples": 2406720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2608,
+          "device_empty": 0,
+          "elapsed_ms": 26066,
+          "io_iterations": 2608,
+          "rendered_samples": 2502720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2708,
+          "device_empty": 0,
+          "elapsed_ms": 27071,
+          "io_iterations": 2708,
+          "rendered_samples": 2598720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2808,
+          "device_empty": 0,
+          "elapsed_ms": 28071,
+          "io_iterations": 2808,
+          "rendered_samples": 2694720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2908,
+          "device_empty": 0,
+          "elapsed_ms": 29072,
+          "io_iterations": 2908,
+          "rendered_samples": 2790720,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "event",
+      "wall_us": 30001786
+    },
+    {
+      "callbacks": 3001,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 3000,
+      "event_timeouts": 0,
+      "io_iterations": 3001,
+      "max_callback_gap_us": 16024,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 46875,
+      "native_thread_wall_us": 30387327,
+      "process_cpu_us": 31250,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2879040,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 19331,
+      "timeline": [
+        {
+          "callbacks": 101,
+          "device_empty": 0,
+          "elapsed_ms": 1001,
+          "io_iterations": 101,
+          "rendered_samples": 95040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 201,
+          "device_empty": 0,
+          "elapsed_ms": 2001,
+          "io_iterations": 201,
+          "rendered_samples": 191040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 301,
+          "device_empty": 0,
+          "elapsed_ms": 3001,
+          "io_iterations": 301,
+          "rendered_samples": 287040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 401,
+          "device_empty": 0,
+          "elapsed_ms": 4002,
+          "io_iterations": 401,
+          "rendered_samples": 383040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 502,
+          "device_empty": 0,
+          "elapsed_ms": 5006,
+          "io_iterations": 502,
+          "rendered_samples": 480000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 602,
+          "device_empty": 0,
+          "elapsed_ms": 6011,
+          "io_iterations": 602,
+          "rendered_samples": 576000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 702,
+          "device_empty": 0,
+          "elapsed_ms": 7011,
+          "io_iterations": 702,
+          "rendered_samples": 672000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 803,
+          "device_empty": 0,
+          "elapsed_ms": 8016,
+          "io_iterations": 803,
+          "rendered_samples": 768960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 903,
+          "device_empty": 0,
+          "elapsed_ms": 9021,
+          "io_iterations": 903,
+          "rendered_samples": 864960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1003,
+          "device_empty": 0,
+          "elapsed_ms": 10021,
+          "io_iterations": 1003,
+          "rendered_samples": 960960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1104,
+          "device_empty": 0,
+          "elapsed_ms": 11026,
+          "io_iterations": 1104,
+          "rendered_samples": 1057920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1204,
+          "device_empty": 0,
+          "elapsed_ms": 12026,
+          "io_iterations": 1204,
+          "rendered_samples": 1153920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1304,
+          "device_empty": 0,
+          "elapsed_ms": 13026,
+          "io_iterations": 1304,
+          "rendered_samples": 1249920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1404,
+          "device_empty": 0,
+          "elapsed_ms": 14032,
+          "io_iterations": 1404,
+          "rendered_samples": 1345920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1504,
+          "device_empty": 0,
+          "elapsed_ms": 15032,
+          "io_iterations": 1504,
+          "rendered_samples": 1441920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1605,
+          "device_empty": 0,
+          "elapsed_ms": 16036,
+          "io_iterations": 1605,
+          "rendered_samples": 1538880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1704,
+          "device_empty": 0,
+          "elapsed_ms": 17036,
+          "io_iterations": 1705,
+          "rendered_samples": 1633920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1805,
+          "device_empty": 0,
+          "elapsed_ms": 18036,
+          "io_iterations": 1805,
+          "rendered_samples": 1730880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1905,
+          "device_empty": 0,
+          "elapsed_ms": 19041,
+          "io_iterations": 1905,
+          "rendered_samples": 1826880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2005,
+          "device_empty": 0,
+          "elapsed_ms": 20041,
+          "io_iterations": 2005,
+          "rendered_samples": 1922880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2105,
+          "device_empty": 0,
+          "elapsed_ms": 21041,
+          "io_iterations": 2105,
+          "rendered_samples": 2018880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2205,
+          "device_empty": 0,
+          "elapsed_ms": 22041,
+          "io_iterations": 2205,
+          "rendered_samples": 2114880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2305,
+          "device_empty": 0,
+          "elapsed_ms": 23041,
+          "io_iterations": 2305,
+          "rendered_samples": 2210880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2406,
+          "device_empty": 0,
+          "elapsed_ms": 24047,
+          "io_iterations": 2406,
+          "rendered_samples": 2307840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2506,
+          "device_empty": 0,
+          "elapsed_ms": 25047,
+          "io_iterations": 2506,
+          "rendered_samples": 2403840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2606,
+          "device_empty": 0,
+          "elapsed_ms": 26051,
+          "io_iterations": 2606,
+          "rendered_samples": 2499840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2706,
+          "device_empty": 0,
+          "elapsed_ms": 27056,
+          "io_iterations": 2707,
+          "rendered_samples": 2595840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2807,
+          "device_empty": 0,
+          "elapsed_ms": 28062,
+          "io_iterations": 2807,
+          "rendered_samples": 2692800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2908,
+          "device_empty": 0,
+          "elapsed_ms": 29066,
+          "io_iterations": 2908,
+          "rendered_samples": 2789760,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "event",
+      "wall_us": 30001210
+    },
+    {
+      "callbacks": 3000,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 0,
+      "event_timeouts": 0,
+      "io_iterations": 11478,
+      "max_callback_gap_us": 16082,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 0,
+      "native_thread_wall_us": 30390140,
+      "process_cpu_us": 0,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2879040,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 29215,
+      "timeline": [
+        {
+          "callbacks": 100,
+          "device_empty": 0,
+          "elapsed_ms": 1000,
+          "io_iterations": 384,
+          "rendered_samples": 95040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 200,
+          "device_empty": 0,
+          "elapsed_ms": 2001,
+          "io_iterations": 769,
+          "rendered_samples": 191040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 301,
+          "device_empty": 0,
+          "elapsed_ms": 3006,
+          "io_iterations": 1153,
+          "rendered_samples": 288000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 401,
+          "device_empty": 0,
+          "elapsed_ms": 4011,
+          "io_iterations": 1541,
+          "rendered_samples": 384000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 502,
+          "device_empty": 0,
+          "elapsed_ms": 5016,
+          "io_iterations": 1924,
+          "rendered_samples": 480960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 602,
+          "device_empty": 0,
+          "elapsed_ms": 6020,
+          "io_iterations": 2310,
+          "rendered_samples": 576960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 702,
+          "device_empty": 0,
+          "elapsed_ms": 7020,
+          "io_iterations": 2690,
+          "rendered_samples": 672960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 802,
+          "device_empty": 0,
+          "elapsed_ms": 8022,
+          "io_iterations": 3070,
+          "rendered_samples": 768960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 903,
+          "device_empty": 0,
+          "elapsed_ms": 9027,
+          "io_iterations": 3454,
+          "rendered_samples": 865920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1003,
+          "device_empty": 0,
+          "elapsed_ms": 10032,
+          "io_iterations": 3837,
+          "rendered_samples": 961920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1104,
+          "device_empty": 0,
+          "elapsed_ms": 11036,
+          "io_iterations": 4223,
+          "rendered_samples": 1058880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1204,
+          "device_empty": 0,
+          "elapsed_ms": 12040,
+          "io_iterations": 4611,
+          "rendered_samples": 1154880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1304,
+          "device_empty": 0,
+          "elapsed_ms": 13041,
+          "io_iterations": 4992,
+          "rendered_samples": 1250880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1404,
+          "device_empty": 0,
+          "elapsed_ms": 14041,
+          "io_iterations": 5376,
+          "rendered_samples": 1346880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1505,
+          "device_empty": 0,
+          "elapsed_ms": 15046,
+          "io_iterations": 5760,
+          "rendered_samples": 1443840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1605,
+          "device_empty": 0,
+          "elapsed_ms": 16050,
+          "io_iterations": 6147,
+          "rendered_samples": 1539840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1705,
+          "device_empty": 0,
+          "elapsed_ms": 17052,
+          "io_iterations": 6525,
+          "rendered_samples": 1635840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1805,
+          "device_empty": 0,
+          "elapsed_ms": 18056,
+          "io_iterations": 6906,
+          "rendered_samples": 1731840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1906,
+          "device_empty": 0,
+          "elapsed_ms": 19061,
+          "io_iterations": 7289,
+          "rendered_samples": 1828800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2007,
+          "device_empty": 0,
+          "elapsed_ms": 20067,
+          "io_iterations": 7673,
+          "rendered_samples": 1925760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2107,
+          "device_empty": 0,
+          "elapsed_ms": 21071,
+          "io_iterations": 8056,
+          "rendered_samples": 2021760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2207,
+          "device_empty": 0,
+          "elapsed_ms": 22071,
+          "io_iterations": 8438,
+          "rendered_samples": 2117760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2307,
+          "device_empty": 0,
+          "elapsed_ms": 23071,
+          "io_iterations": 8819,
+          "rendered_samples": 2213760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2408,
+          "device_empty": 0,
+          "elapsed_ms": 24076,
+          "io_iterations": 9218,
+          "rendered_samples": 2310720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2508,
+          "device_empty": 0,
+          "elapsed_ms": 25080,
+          "io_iterations": 9598,
+          "rendered_samples": 2406720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2608,
+          "device_empty": 0,
+          "elapsed_ms": 26081,
+          "io_iterations": 9980,
+          "rendered_samples": 2502720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2709,
+          "device_empty": 0,
+          "elapsed_ms": 27086,
+          "io_iterations": 10364,
+          "rendered_samples": 2599680,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2809,
+          "device_empty": 0,
+          "elapsed_ms": 28087,
+          "io_iterations": 10746,
+          "rendered_samples": 2695680,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2909,
+          "device_empty": 0,
+          "elapsed_ms": 29091,
+          "io_iterations": 11132,
+          "rendered_samples": 2791680,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "poll",
+      "wall_us": 30000879
+    },
+    {
+      "callbacks": 3001,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 0,
+      "event_timeouts": 0,
+      "io_iterations": 11483,
+      "max_callback_gap_us": 16264,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 15625,
+      "native_thread_wall_us": 30357598,
+      "process_cpu_us": 15625,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2879040,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 29218,
+      "timeline": [
+        {
+          "callbacks": 101,
+          "device_empty": 0,
+          "elapsed_ms": 1001,
+          "io_iterations": 384,
+          "rendered_samples": 95040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 202,
+          "device_empty": 0,
+          "elapsed_ms": 2006,
+          "io_iterations": 769,
+          "rendered_samples": 192000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 302,
+          "device_empty": 0,
+          "elapsed_ms": 3007,
+          "io_iterations": 1149,
+          "rendered_samples": 288000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 402,
+          "device_empty": 0,
+          "elapsed_ms": 4011,
+          "io_iterations": 1533,
+          "rendered_samples": 384000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 502,
+          "device_empty": 0,
+          "elapsed_ms": 5011,
+          "io_iterations": 1915,
+          "rendered_samples": 480000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 603,
+          "device_empty": 0,
+          "elapsed_ms": 6016,
+          "io_iterations": 2300,
+          "rendered_samples": 576960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 703,
+          "device_empty": 0,
+          "elapsed_ms": 7021,
+          "io_iterations": 2684,
+          "rendered_samples": 672960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 803,
+          "device_empty": 0,
+          "elapsed_ms": 8027,
+          "io_iterations": 3075,
+          "rendered_samples": 768960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 904,
+          "device_empty": 0,
+          "elapsed_ms": 9031,
+          "io_iterations": 3457,
+          "rendered_samples": 865920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1004,
+          "device_empty": 0,
+          "elapsed_ms": 10031,
+          "io_iterations": 3840,
+          "rendered_samples": 961920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1105,
+          "device_empty": 0,
+          "elapsed_ms": 11036,
+          "io_iterations": 4227,
+          "rendered_samples": 1058880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1205,
+          "device_empty": 0,
+          "elapsed_ms": 12036,
+          "io_iterations": 4609,
+          "rendered_samples": 1154880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1305,
+          "device_empty": 0,
+          "elapsed_ms": 13041,
+          "io_iterations": 4993,
+          "rendered_samples": 1250880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1405,
+          "device_empty": 0,
+          "elapsed_ms": 14041,
+          "io_iterations": 5375,
+          "rendered_samples": 1346880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1506,
+          "device_empty": 0,
+          "elapsed_ms": 15046,
+          "io_iterations": 5759,
+          "rendered_samples": 1443840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1606,
+          "device_empty": 0,
+          "elapsed_ms": 16051,
+          "io_iterations": 6142,
+          "rendered_samples": 1539840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1706,
+          "device_empty": 0,
+          "elapsed_ms": 17051,
+          "io_iterations": 6522,
+          "rendered_samples": 1635840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1806,
+          "device_empty": 0,
+          "elapsed_ms": 18051,
+          "io_iterations": 6903,
+          "rendered_samples": 1731840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1907,
+          "device_empty": 0,
+          "elapsed_ms": 19056,
+          "io_iterations": 7287,
+          "rendered_samples": 1828800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2007,
+          "device_empty": 0,
+          "elapsed_ms": 20061,
+          "io_iterations": 7671,
+          "rendered_samples": 1924800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2108,
+          "device_empty": 0,
+          "elapsed_ms": 21066,
+          "io_iterations": 8056,
+          "rendered_samples": 2021760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2208,
+          "device_empty": 0,
+          "elapsed_ms": 22066,
+          "io_iterations": 8442,
+          "rendered_samples": 2117760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2308,
+          "device_empty": 0,
+          "elapsed_ms": 23071,
+          "io_iterations": 8830,
+          "rendered_samples": 2213760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2408,
+          "device_empty": 0,
+          "elapsed_ms": 24071,
+          "io_iterations": 9211,
+          "rendered_samples": 2309760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2509,
+          "device_empty": 0,
+          "elapsed_ms": 25076,
+          "io_iterations": 9596,
+          "rendered_samples": 2406720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2609,
+          "device_empty": 0,
+          "elapsed_ms": 26076,
+          "io_iterations": 9979,
+          "rendered_samples": 2502720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2709,
+          "device_empty": 0,
+          "elapsed_ms": 27081,
+          "io_iterations": 10366,
+          "rendered_samples": 2598720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2809,
+          "device_empty": 0,
+          "elapsed_ms": 28081,
+          "io_iterations": 10749,
+          "rendered_samples": 2694720,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2910,
+          "device_empty": 0,
+          "elapsed_ms": 29086,
+          "io_iterations": 11132,
+          "rendered_samples": 2791680,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "poll",
+      "wall_us": 30001558
+    },
+    {
+      "callbacks": 3000,
+      "callbacks_stopped": true,
+      "device_buffer_frames": 1056,
+      "device_default_period_100ns": 100000,
+      "device_empty": 0,
+      "device_minimum_period_100ns": 30000,
+      "device_mix_rate": 48000,
+      "event_signals": 3000,
+      "event_timeouts": 0,
+      "io_iterations": 3001,
+      "max_callback_gap_us": 15946,
+      "max_callback_samples": 2112,
+      "native_thread_cpu_us": 0,
+      "native_thread_wall_us": 30339385,
+      "process_cpu_us": 0,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 2879040,
+      "requested_seconds": 30,
+      "schema": 1,
+      "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+      "stop_us": 18799,
+      "timeline": [
+        {
+          "callbacks": 100,
+          "device_empty": 0,
+          "elapsed_ms": 1000,
+          "io_iterations": 101,
+          "rendered_samples": 95040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 200,
+          "device_empty": 0,
+          "elapsed_ms": 2001,
+          "io_iterations": 201,
+          "rendered_samples": 191040,
+          "underruns": 0
+        },
+        {
+          "callbacks": 301,
+          "device_empty": 0,
+          "elapsed_ms": 3006,
+          "io_iterations": 302,
+          "rendered_samples": 288000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 401,
+          "device_empty": 0,
+          "elapsed_ms": 4011,
+          "io_iterations": 402,
+          "rendered_samples": 384000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 501,
+          "device_empty": 0,
+          "elapsed_ms": 5012,
+          "io_iterations": 502,
+          "rendered_samples": 480000,
+          "underruns": 0
+        },
+        {
+          "callbacks": 602,
+          "device_empty": 0,
+          "elapsed_ms": 6016,
+          "io_iterations": 603,
+          "rendered_samples": 576960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 702,
+          "device_empty": 0,
+          "elapsed_ms": 7021,
+          "io_iterations": 703,
+          "rendered_samples": 672960,
+          "underruns": 0
+        },
+        {
+          "callbacks": 803,
+          "device_empty": 0,
+          "elapsed_ms": 8026,
+          "io_iterations": 804,
+          "rendered_samples": 769920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 903,
+          "device_empty": 0,
+          "elapsed_ms": 9030,
+          "io_iterations": 904,
+          "rendered_samples": 865920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1003,
+          "device_empty": 0,
+          "elapsed_ms": 10031,
+          "io_iterations": 1004,
+          "rendered_samples": 961920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1103,
+          "device_empty": 0,
+          "elapsed_ms": 11031,
+          "io_iterations": 1104,
+          "rendered_samples": 1057920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1203,
+          "device_empty": 0,
+          "elapsed_ms": 12031,
+          "io_iterations": 1204,
+          "rendered_samples": 1153920,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1304,
+          "device_empty": 0,
+          "elapsed_ms": 13035,
+          "io_iterations": 1305,
+          "rendered_samples": 1250880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1404,
+          "device_empty": 0,
+          "elapsed_ms": 14040,
+          "io_iterations": 1405,
+          "rendered_samples": 1346880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1504,
+          "device_empty": 0,
+          "elapsed_ms": 15040,
+          "io_iterations": 1505,
+          "rendered_samples": 1442880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1604,
+          "device_empty": 0,
+          "elapsed_ms": 16040,
+          "io_iterations": 1605,
+          "rendered_samples": 1538880,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1705,
+          "device_empty": 0,
+          "elapsed_ms": 17045,
+          "io_iterations": 1706,
+          "rendered_samples": 1635840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1805,
+          "device_empty": 0,
+          "elapsed_ms": 18050,
+          "io_iterations": 1806,
+          "rendered_samples": 1731840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 1905,
+          "device_empty": 0,
+          "elapsed_ms": 19051,
+          "io_iterations": 1906,
+          "rendered_samples": 1827840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2005,
+          "device_empty": 0,
+          "elapsed_ms": 20051,
+          "io_iterations": 2006,
+          "rendered_samples": 1923840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2105,
+          "device_empty": 0,
+          "elapsed_ms": 21055,
+          "io_iterations": 2107,
+          "rendered_samples": 2019840,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2206,
+          "device_empty": 0,
+          "elapsed_ms": 22056,
+          "io_iterations": 2207,
+          "rendered_samples": 2116800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2306,
+          "device_empty": 0,
+          "elapsed_ms": 23060,
+          "io_iterations": 2307,
+          "rendered_samples": 2212800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2406,
+          "device_empty": 0,
+          "elapsed_ms": 24062,
+          "io_iterations": 2407,
+          "rendered_samples": 2308800,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2507,
+          "device_empty": 0,
+          "elapsed_ms": 25066,
+          "io_iterations": 2508,
+          "rendered_samples": 2405760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2607,
+          "device_empty": 0,
+          "elapsed_ms": 26066,
+          "io_iterations": 2608,
+          "rendered_samples": 2501760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2707,
+          "device_empty": 0,
+          "elapsed_ms": 27071,
+          "io_iterations": 2708,
+          "rendered_samples": 2597760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2807,
+          "device_empty": 0,
+          "elapsed_ms": 28075,
+          "io_iterations": 2809,
+          "rendered_samples": 2693760,
+          "underruns": 0
+        },
+        {
+          "callbacks": 2908,
+          "device_empty": 0,
+          "elapsed_ms": 29075,
+          "io_iterations": 2909,
+          "rendered_samples": 2790720,
+          "underruns": 0
+        }
+      ],
+      "underruns": 0,
+      "unsupported_callback_samples": 0,
+      "wake": "event",
+      "wall_us": 30001353
+    }
+  ]
+}

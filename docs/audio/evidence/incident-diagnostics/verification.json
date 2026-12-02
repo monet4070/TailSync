@@ -1,0 +1,106 @@
+{
+  "reconnect-normal": {
+    "status": "PASS",
+    "scope": "synthetic native PCM, real isolated host/worker/control",
+    "results": [
+      {
+        "case": "compatibility",
+        "mode": "compatibility",
+        "old_peer": false,
+        "requested_equals_active_both_sides": true,
+        "decoded_nonzero_source": true,
+        "initial_volume": 0.0,
+        "maximum_render_peak": 0,
+        "rendered_callbacks": 160,
+        "stop_completed": true,
+        "incident_export_both_sides": true,
+        "correlation_matches": true,
+        "first_cause_preserved": false,
+        "previous_report_survives_reconnect": true
+      }
+    ]
+  },
+  "reconnect-failure": {
+    "status": "PASS",
+    "scope": "synthetic native PCM, real isolated host/worker/control",
+    "results": [
+      {
+        "case": "large-callback-rejected",
+        "mode": "latency",
+        "rejection": "callback exceeds",
+        "no_profile_fallback": true,
+        "incident_export_both_sides": true,
+        "correlation_matches": true,
+        "first_cause_preserved": true,
+        "previous_report_survives_reconnect": true
+      }
+    ]
+  },
+  "mac_unit_tests": {
+    "audio": 44,
+    "worker": 11,
+    "worker_ignored": 2,
+    "host_audio": 4,
+    "host_ignored": 1,
+    "swift_audio": 16
+  },
+  "checks": [
+    "strict audio/worker Clippy",
+    "strict macOS host Clippy",
+    "local API contract corpus",
+    "macOS codesign --verify --deep --strict",
+    "macOS release worker self-check without test support",
+    "cross-platform Rust and Swift API contract, 68 Swift commands",
+    "Typed Iroh local-close and peer-close categories verified on real loopback transport"
+  ],
+  "scope": "Synthetic PCM, isolated real host/worker/Noise/Iroh; no user audio or acoustic latency measurement.",
+  "actual_media_health": {
+    "sender_and_receiver": true,
+    "rtt_present": true,
+    "transport": "iroh_direct",
+    "sample_window": "one emitted sample per device during short synthetic session"
+  },
+  "windows_native": {
+    "renders": 32,
+    "checks": 454,
+    "passed": true,
+    "checks_completed": [
+      {
+        "name": "audio-tests",
+        "exit": 0
+      },
+      {
+        "name": "audio-clippy",
+        "exit": 0
+      },
+      {
+        "name": "worker-build",
+        "exit": 0
+      },
+      {
+        "name": "self-check",
+        "exit": 0
+      },
+      {
+        "name": "host-tests",
+        "exit": 0
+      },
+      {
+        "name": "backend-build",
+        "exit": 0
+      },
+      {
+        "name": "wpf-publish",
+        "exit": 0
+      }
+    ],
+    "report_api_export": true,
+    "isolated_report_store": true,
+    "representative_render_review": [
+      "Chinese light idle",
+      "English active send at 400px",
+      "Chinese dark receive"
+    ]
+  },
+  "package_source_id": "audio-cf851f7d7cfe6cff"
+}

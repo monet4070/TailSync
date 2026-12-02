@@ -1,0 +1,50 @@
+{
+  "route": "iroh",
+  "sender": "macos",
+  "network_only": false,
+  "audio_started": true,
+  "outcome": "rejected",
+  "reason": "native audio permission or device initialization timed out",
+  "networks": [
+    {
+      "address": "d4ad1d34d428bb3f11a88e30c3b74eebae4abca2cc883a3cce893d2e59ea635e",
+      "hostname": "audio-probe-windows",
+      "interface": "iroh",
+      "issues": [],
+      "phase": "expired",
+      "reason": "native audio permission or device initialization timed out",
+      "report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 5.346,
+        "late_percent": 0.2,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 1,
+        "route_stable": true,
+        "rtt_p95_ms": 11.016
+      },
+      "reverse_report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 3.177,
+        "late_percent": 0.0,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": true,
+        "rtt_p95_ms": 11.245
+      },
+      "transport": "iroh_direct",
+      "valid_for_seconds": 0
+    }
+  ],
+  "completed": true,
+  "elapsed": 64.256
+}

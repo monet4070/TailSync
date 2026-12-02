@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-06",
+  "macos_bundle": "TailSync-route-stable.app",
+  "windows_folder": "Desktop/TailSync-Audio-Stable",
+  "authorization": "User confirmed both switched and Mac authorization completed; current UI shows new expiry wording.",
+  "checks": [
+    {
+      "kind": "first Iroh preflight",
+      "result": "rejected: jitter >15ms and late packets; send disabled"
+    },
+    {
+      "kind": "Iroh subsequent preflight",
+      "result": "passed; displayed 0% loss, 6ms p95 jitter, 13ms p95 RTT; request sent within lifetime"
+    },
+    {
+      "kind": "real GUI acceptance",
+      "result": "Windows user accepted; Mac entered active; same Mac PID 51252 and Windows PID 51572 at least 72 seconds later; music continues in current GUI"
+    },
+    {
+      "kind": "listening feedback",
+      "result": "User streams music and reports brief intermittent stutter. This is not a listening-quality pass."
+    }
+  ],
+  "pending": "Investigate brief music stutter separately; route stability check passed beyond TTL."
+}

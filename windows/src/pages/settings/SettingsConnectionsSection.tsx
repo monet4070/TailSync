@@ -1,5 +1,17 @@
 import { Activity, Grid2X2, RefreshCw, Trash2, Wifi } from "lucide-react";
-import type { PeerRoute } from "../../tailsyncClient";
+import { useEffect, useState } from "react";
+import {
+  probePeerAddress,
+  type PeerDevice,
+  type PeerRoute,
+  type PendingPairingSummary,
+} from "../../tailsyncClient";
+import { useI18n } from "../../hooks/useI18n";
+import { StableIpcError } from "../../utils/stableIpcError";
+import { pairingIssueText } from "../../utils/pairingFailure";
+import { DEMO_PEER_HOST } from "../../onboarding/demo";
+import guide from "../../../../shared/onboarding/guide.json";
+import { readTour, TOUR_EVENT } from "../../onboarding/tourState";
 import { pairingAddressForPeer } from "../../utils/pairingAddress";
 import { routeSupportsLatencyTest } from "../../utils/peerRoute";
 import { RemotePairingPanel } from "./RemotePairingPanel";
@@ -8,6 +20,14 @@ import {
   routeInterfaceLabel,
 } from "./SettingsFormatters";
 import type { SettingsConnectionsSectionProps } from "./SettingsSectionTypes";
+
+// Reuse the normal authenticated pairing/forget actions. A recovery note itself
+// never becomes a trusted/online device row.
+function pendingPeer(summary: PendingPairingSummary): PeerDevice {
+  return { hostname: summary.hostname, address: summary.address, tailscale_ip: "",
+    connection_mode: summary.interface, fingerprint: summary.fingerprint,
+    trusted: false, enabled: false, online: false };
+}
 
 export function SettingsConnectionsSection({
   settings,
@@ -26,9 +46,79 @@ export function SettingsConnectionsSection({
   handlePeerToggle,
   handleForget,
   openPairing,
+  manualPairingPending,
+  manualPairingCancelling,
+  manualPairingCancelError,
   remotePairing,
   defaultExpandedRemotePairing = false,
 }: SettingsConnectionsSectionProps) {
+  const { locale } = useI18n();
+  const [demoActive, setDemoActive] = useState(() => readTour().active);
+  const [demoStage, setDemoStage] = useState(0);
+  const [demoLatency, setDemoLatency] = useState<number | null>(null);
+  const [demoPaired, setDemoPaired] = useState(false);
+  const [demoSyncEnabled, setDemoSyncEnabled] = useState(true);
+  const [manualLanIp, setManualLanIp] = useState("");
+  const [manualProbeBusy, setManualProbeBusy] = useState(false);
+  const [manualProbeNotice, setManualProbeNotice] = useState<{ text: string; error: boolean } | null>(null);
+  const demo = (key: keyof typeof guide.ui) => guide.ui[key][locale.startsWith("zh") ? "zh-CN" : "en"];
+
+  const reportManualLanError = (error: unknown) => {
+    let text = error instanceof Error ? error.message : String(error);
+    if (error instanceof StableIpcError) {
+      if (error.code === "invalid_argument") text = t("settings.manualLanInvalid");
+      if (error.code === "not_found") text = t("settings.manualLanNotFound");
+    }
+    setManualProbeNotice({ text, error: true });
+  };
+
+  const handleProbeManualLanIp = async () => {
+    const trimmed = manualLanIp.trim();
+    if (!trimmed || manualProbeBusy || pairingBusy || demoActive) return;
+    setManualProbeBusy(true);
+    setManualProbeNotice(null);
+    try {
+      const found = await probePeerAddress(trimmed);
+      let summary = t("settings.probeLanFound")
+        .replace("{hostname}", found.hostname)
+        .replace("{address}", found.address);
+      if (found.latency_ms != null) {
+        summary += ` · ${found.latency_ms} ms`;
+      }
+      setManualProbeNotice({ text: summary, error: false });
+      await refreshDevices();
+    } catch (error) {
+      reportManualLanError(error);
+    } finally {
+      setManualProbeBusy(false);
+    }
+  };
+
+  const handlePairManualLanIp = async () => {
+    const trimmed = manualLanIp.trim();
+    if (!trimmed || pairingBusy || manualProbeBusy || demoActive) return;
+    setManualProbeNotice(null);
+    try {
+      await openPairing({
+        hostname: trimmed,
+        address: trimmed,
+        tailscale_ip: "",
+        connection_mode: "lan",
+        fingerprint: "",
+        trusted: false,
+        enabled: true,
+        online: false,
+      }, true);
+    } catch (error) {
+      reportManualLanError(error);
+    }
+  };
+  useEffect(() => {
+    const sync = () => setDemoActive(readTour().active);
+    window.addEventListener(TOUR_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener(TOUR_EVENT, sync); window.removeEventListener("storage", sync); };
+  }, []);
   return (
     <section className="setting-group connection-group">
       <div className="setting-group-header section-header-with-action">
@@ -55,7 +145,7 @@ export function SettingsConnectionsSection({
         </div>
       </div>
 
-      <div className="connection-mode" role="radiogroup" aria-label={t("settings.connectionMode")}>
+      <div data-tour="connection-mode" className="connection-mode" role="radiogroup" aria-label={t("settings.connectionMode")}>
         <button
           type="button"
           className={settings.connection_mode === "auto" ? "active" : ""}
@@ -96,7 +186,7 @@ export function SettingsConnectionsSection({
         </button>
       </div>
 
-      <div className="pairing-window-row">
+      <div data-tour="pairing" className="pairing-window-row">
         <div>
           <strong>{t("settings.devicePairing")}</strong>
           <span>
@@ -117,7 +207,93 @@ export function SettingsConnectionsSection({
         </button>
       </div>
 
-      <div className="device-list" aria-live="polite">
+      {!demoActive && ["auto", "lan_only"].includes(settings.connection_mode) && (
+        <div className="pairing-window-row manual-lan-row">
+          <div>
+            <strong>{t("settings.manualLanTitle")}</strong>
+            <span>{t("settings.manualLanDescription")}</span>
+            {manualProbeNotice && (
+              <small role={manualProbeNotice.error ? "alert" : "status"}>
+                {manualProbeNotice.text}
+              </small>
+            )}
+          </div>
+          <div className="device-actions">
+            <input
+              type="text"
+              value={manualLanIp}
+              onChange={(event) => setManualLanIp(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  void handleProbeManualLanIp();
+                }
+              }}
+              placeholder={t("settings.manualLanPlaceholder")}
+              aria-label={t("settings.manualLanTitle")}
+              disabled={manualProbeBusy || pairingBusy}
+            />
+            <button
+              type="button"
+              className="pairing-window-close"
+              disabled={manualProbeBusy || pairingBusy || !manualLanIp.trim()}
+              onClick={() => void handleProbeManualLanIp()}
+            >
+              {t("settings.probeLanIp")}
+            </button>
+            <button
+              type="button"
+              className="pair-device-action"
+              disabled={manualProbeBusy || pairingBusy || !manualLanIp.trim()}
+              onClick={() => void handlePairManualLanIp()}
+            >
+              {t("settings.pairByIp")}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {manualPairingPending && (
+        <div className="pairing-window-row">
+          <span role="status">{t("settings.secureHandshake")}</span>
+          {manualPairingCancelError && <span role="alert">{pairingIssueText(manualPairingCancelError, t)}</span>}
+          <button type="button" className="pairing-window-close" disabled={manualPairingCancelling}
+            onClick={() => void closePairing()}>{t("settings.cancel")}</button>
+        </div>
+      )}
+      {!manualPairingPending && manualPairingCancelError && !manualProbeNotice && (
+        <div className="pairing-window-row">
+          <span role="alert">{pairingIssueText(manualPairingCancelError, t)}</span>
+        </div>
+      )}
+      {pairingStatus?.pending_store_unavailable && <p role="alert">{t("settings.pendingStoreUnavailable")}</p>}
+      {(pairingStatus?.pending ?? []).map((pending) => (
+        <div key={pending.hostname} className="pairing-window-row" role="status">
+          <div><strong>{pending.hostname}</strong><span>{t(pending.locally_trusted ? "settings.pendingPeerCompletion" : "settings.pendingPairing")}</span>
+            <small>{pending.fingerprint}</small></div>
+          <button type="button" className="pair-device-action" disabled={pairingBusy || !pending.address}
+            onClick={() => void openPairing(pendingPeer(pending))}>{t("settings.resumePairing")}</button>
+          <button type="button" className="pairing-window-close" disabled={pairingBusy}
+            onClick={() => void handleForget(pendingPeer(pending))}>{t("settings.forgetPairing")}</button>
+        </div>
+      ))}
+
+      <div data-tour="peers" className="device-list" aria-live="polite">
+        {demoActive && <div className="device-row peer-device-row demo-device-row">
+          <div className="device-avatar">D</div>
+          <div className="device-info">
+            <div className="device-name"><span className="device-name-text">{DEMO_PEER_HOST}</span><span className={demoPaired ? "peer-badge paired" : "peer-badge unpaired"}>{t(demoPaired ? "settings.paired" : "settings.notPaired")}</span><span className="peer-badge">{demo("demo")}</span></div>
+            <div className="device-fingerprint">192.0.2.42:19890 · LAN</div>
+            <div className="device-fingerprint">{demo("demoPeerHint")}</div>
+          </div>
+          <div className="device-actions">
+            <button type="button" className="icon-button" onClick={() => setDemoLatency(12)} aria-label={t("settings.testAllConnections")}><Activity size={16} strokeWidth={1.7} aria-hidden="true" /></button>
+            {demoLatency !== null && <span className="connection-test-result success">{demoLatency} ms</span>}
+            {demoPaired
+              ? <label className="toggle" title={demo("demoSyncToggle")}><input type="checkbox" checked={demoSyncEnabled} onChange={event => setDemoSyncEnabled(event.target.checked)} /><div className="toggle-track" /></label>
+              : <button type="button" className="pair-device-action" onClick={() => setDemoStage(1)}>{demo("demoPair")}</button>}
+          </div>
+        </div>}
         {devices && (
           <div className="device-row local-device">
             <div className="device-avatar self">{devices.self.hostname.slice(0, 1).toUpperCase()}</div>
@@ -175,14 +351,23 @@ export function SettingsConnectionsSection({
               } satisfies PeerRoute]
               : [];
           const pairingAddress = pairingAddressForPeer(peer);
+          const incompletePairing = pairingStatus?.pending?.find(
+            (pending) => pending.hostname === peer.hostname,
+          );
+          const paired = peer.trusted && !incompletePairing;
+          const pairingLabel = incompletePairing
+            ? incompletePairing.locally_trusted
+              ? "settings.pendingPeerCompletion"
+              : "settings.pendingPairing"
+            : paired ? "settings.paired" : "settings.notPaired";
           return (
             <div className="device-row peer-device-row" key={peer.hostname}>
               <div className="device-avatar">{peer.hostname.slice(0, 1).toUpperCase()}</div>
               <div className="device-info">
                 <div className="device-name">
                   <span className="device-name-text">{peer.hostname}</span>
-                  <span className={peer.trusted ? "peer-badge paired" : "peer-badge unpaired"}>
-                    {t(peer.trusted ? "settings.paired" : "settings.notPaired")}
+                  <span className={paired ? "peer-badge paired" : "peer-badge unpaired"}>
+                    {t(pairingLabel)}
                   </span>
                 </div>
                 <div className="device-fingerprint">
@@ -319,6 +504,13 @@ export function SettingsConnectionsSection({
           </div>
         )}
       </div>
+
+      {demoStage > 0 && <div className="tour-demo-dialog" role="dialog" aria-modal="true" aria-label={demo("demoPairingTitle")}>
+        <div><strong>{demo("demoPairingTitle")}</strong><span>{DEMO_PEER_HOST}</span><b>246 810</b><p>{demoStage === 3 ? demo("demoPaired") : demo("demoCode")}</p>
+          {demoStage < 3 ? <button type="button" className="pair-device-action" onClick={() => setDemoStage(value => { if (value === 2) setDemoPaired(true); return value + 1; })}>{demo(demoStage === 1 ? "demoContinue" : "demoConfirm")}</button> : <button type="button" className="pair-device-action" onClick={() => setDemoStage(0)}>{demo("finish")}</button>}
+          <button type="button" onClick={() => setDemoStage(0)}>{t("common.close")}</button>
+        </div>
+      </div>}
 
       {["auto", "iroh_only"].includes(settings.connection_mode) && (
         <RemotePairingPanel

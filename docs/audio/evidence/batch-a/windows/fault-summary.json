@@ -1,0 +1,166 @@
+{
+  "docs/audio/evidence/batch-a/windows/fault-fixture.jsonl": {
+    "start": {
+      "event": "start",
+      "schema": 2,
+      "origin": "offline_fault_fixture",
+      "us": 0,
+      "unix_ms": 0,
+      "role": "receive",
+      "native_rate": 48000.0,
+      "pcm_rate": 48000.0,
+      "channels": 2,
+      "detail": true,
+      "tick_interval_us": 5000,
+      "pcm_capacity": 7680,
+      "startup_ms": 30,
+      "max_drain": 3,
+      "opus_version": "libopus unknown"
+    },
+    "seconds": 0.2,
+    "events": 29,
+    "window": {
+      "requested_start_us": 0,
+      "requested_end_us": 200000,
+      "effective_counters": {
+        "start_us": 0,
+        "end_us": 200000,
+        "seconds": 0.2
+      }
+    },
+    "coverage": {
+      "sufficient": true,
+      "issues": [],
+      "unavailable_counters": [],
+      "packet_detail_available": true,
+      "dropped": 0,
+      "interpretation": "Metadata coverage only; does not establish acoustic continuity or root cause."
+    },
+    "anomalies": {
+      "deadline_missing_frames": 2,
+      "late_arrival_packets": 1,
+      "scheduler_skipped_frames": 7,
+      "plc_frames": 2,
+      "scheduler_plc_frames": 0,
+      "decoder_resets": 1,
+      "buffer_resyncs": 0,
+      "startup_discarded_packets": 0,
+      "native_underrun_callbacks": 1,
+      "native_overflow_callbacks": 0
+    },
+    "last_stats": {
+      "capture_samples": 0,
+      "capture_peak": 0.0,
+      "decoded_samples": 2880,
+      "decoded_peak": 0.16848615,
+      "rendered_samples": 0,
+      "resyncs": 0,
+      "received": 2,
+      "lost": 2,
+      "late": 8,
+      "late_arrivals": 1,
+      "plc_frames": 2,
+      "scheduler_plc_frames": 0,
+      "decoder_resets": 1,
+      "scheduler_skipped": 7,
+      "duplicates": 0,
+      "malformed": 0,
+      "overflow": 0,
+      "decode_errors": 0,
+      "underruns": 0,
+      "queue_frames": 0,
+      "startup_discarded_packets": 0,
+      "headroom_recoveries": 0
+    },
+    "native": {
+      "native_underruns": 1,
+      "native_overflow": 0,
+      "device_empty": null,
+      "device_buffer_frames": null,
+      "device_padding_frames": null,
+      "max_callback_gap_us": 41,
+      "max_callback_samples": 960,
+      "capture_discontinuities": null,
+      "synthetic_silence_samples": null
+    },
+    "tick_gap_ms": {
+      "p50": 5.0,
+      "p95": 5.0,
+      "p99": 5.0,
+      "max": 90.0
+    },
+    "pcm_ms": {
+      "p50": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "max": 0.0
+    },
+    "max_tick_gap_ms": {
+      "p50": 5.0,
+      "p95": 5.0,
+      "p99": 5.0,
+      "max": 90.0
+    },
+    "media_thread_cpu_single_core_percent": null,
+    "cpu_valid_intervals": 23,
+    "tx_gap_ms": null,
+    "rx_gap_ms": null,
+    "send_buffer_space_bytes": {
+      "p50": 2400,
+      "p95": 2400,
+      "p99": 2400,
+      "max": 2400
+    },
+    "missing_plays": [
+      {
+        "event": "play",
+        "us": 41000,
+        "seq": null,
+        "skipped": 0,
+        "discontinuity": false,
+        "pcm_frames": 0,
+        "queue": 1,
+        "lost": 1,
+        "late_arrivals": 0,
+        "scheduler_skipped": 0
+      },
+      {
+        "event": "play",
+        "us": 130000,
+        "seq": null,
+        "skipped": 7,
+        "discontinuity": true,
+        "pcm_frames": 0,
+        "queue": 0,
+        "lost": 2,
+        "late_arrivals": 1,
+        "scheduler_skipped": 7
+      }
+    ],
+    "all_missing_plays": 2,
+    "skipped_plays": [
+      {
+        "event": "play",
+        "us": 130000,
+        "seq": null,
+        "skipped": 7,
+        "discontinuity": true,
+        "pcm_frames": 0,
+        "queue": 0,
+        "lost": 2,
+        "late_arrivals": 1,
+        "scheduler_skipped": 7
+      }
+    ],
+    "diagnostics_end": {
+      "event": "diagnostics_end",
+      "us": 200000,
+      "reason": "offline_fixture_finished",
+      "native_stopped": true,
+      "attempted": 29,
+      "written": 29,
+      "dropped": 0,
+      "limited": false
+    }
+  }
+}

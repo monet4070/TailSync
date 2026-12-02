@@ -1,0 +1,15 @@
+{
+  "packages": [
+    {
+      "file": "TailSync-Audio-Network-Windows-x64.zip",
+      "sha256": "5d7f834dce1e6cc1b22e0aefb8f4f00db050b34f8cc1bff8edd8efca08d6d1c8",
+      "bytes": 125137721
+    },
+    {
+      "file": "TailSync-Audio-Network-macOS-arm64.zip",
+      "sha256": "083e0e8a5ed722250397c5da62ead89cc69062c62dc609eb4938ba39f879fd77",
+      "bytes": 17541198
+    }
+  ],
+  "listening_status": "Partial improvement; occasional stutters remain. Not a complete quality pass."
+}

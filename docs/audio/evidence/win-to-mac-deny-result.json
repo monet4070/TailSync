@@ -1,0 +1,12 @@
+{
+  "direction": "win-to-mac",
+  "both_active": false,
+  "receiver": "macos",
+  "receiver_stats": {},
+  "sender_stats": null,
+  "both_stopped": true,
+  "tone_started": false,
+  "seconds": 5,
+  "fault": "deny",
+  "pass": true
+}

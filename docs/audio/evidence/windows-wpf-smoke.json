@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "input alpha retains source precision for nested fills",
+    "history uses Mac reference geometry",
+    "fixture entries bind into actual ListBox",
+    "history virtualization and recycling stay enabled",
+    "WPF TextChanged updates the shared query",
+    "empty search clears restore target",
+    "favorites keep their own collection and toolbar",
+    "all six settings groups construct and template",
+    "connections retain one source grouping",
+    "dark palette reaches live resources",
+    "selected theme uses source palette",
+    "independent preview constructs"
+  ],
+  "failure": null
+}

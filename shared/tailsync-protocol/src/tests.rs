@@ -1,19 +1,6 @@
 use super::*;
 
 #[test]
-fn test_encode_decode_roundtrip() {
-    let frame = Frame::try_new(Command::TextPayload, 0, 42, b"hello world".to_vec())
-        .expect("valid text fixture");
-    let encoded = frame.encode();
-    let (decoded, bytes) = Frame::decode(&encoded).unwrap();
-
-    assert_eq!(bytes, encoded.len());
-    assert_eq!(decoded.command, Command::TextPayload);
-    assert_eq!(decoded.sequence, 42);
-    assert_eq!(decoded.payload, b"hello world");
-}
-
-#[test]
 fn v4_and_v5_frames_require_the_selected_session_version() {
     let frame = Frame::try_new(Command::TextPayload, 0, 42, b"versioned".to_vec()).unwrap();
     let old = frame.encode_with_version(LEGACY_VERSION);
@@ -198,4 +185,24 @@ fn file_offset_ack_round_trips() {
     };
     assert_eq!(FileOffset::decode(&offset.encode()).unwrap(), offset);
     assert!(FileOffset::decode(&[0; 23]).is_err());
+}
+#[test]
+fn pairing_commit_commands_round_trip_both_wire_versions() {
+    for (command, number) in [
+        (Command::PairingCommitted, 0x0011),
+        (Command::PairingCommittedAck, 0x0012),
+    ] {
+        assert_eq!(Command::from_u16(number), Some(command));
+        assert_eq!(command as u16, number);
+        for version in [LEGACY_VERSION, VERSION] {
+            let encoded = Frame::try_new(command, 0, 0, vec![7; 16])
+                .unwrap()
+                .encode_with_version(version);
+            let (decoded, consumed) = Frame::decode_with_version(&encoded, version).unwrap();
+            assert_eq!(decoded.command, command);
+            assert_eq!(decoded.payload, [7; 16]);
+            assert_eq!(decoded.flags.bits(), 0);
+            assert_eq!(consumed, encoded.len());
+        }
+    }
 }

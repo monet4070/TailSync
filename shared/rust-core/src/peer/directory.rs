@@ -79,24 +79,149 @@ pub fn source_matches_mode(ip: IpAddr, mode: &str) -> bool {
     }
 }
 
-/// Pick this device's LAN address from its eligible interface list. A private
-/// IPv4 is preferred, then a ULA, then link-local. Loopback, unspecified, and
-/// multicast addresses are never chosen, so callers show "unavailable" rather
-/// than advertising `0.0.0.0` as a connected route. Callers must exclude down
-/// and point-to-point interfaces before passing their addresses here.
+/// One up, non-loopback, non-point-to-point local interface address passed by
+/// a platform adapter for LAN address selection and advertisement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalInterfaceCandidate {
+    pub name: String,
+    pub ip: IpAddr,
+    pub preferred_physical: bool,
+}
+
+/// Heuristic for virtual/bridge/tunnel/hypervisor interface names across macOS,
+/// Windows, and Linux so real Wi-Fi/Ethernet NICs outrank virtual bridges such
+/// as Parallels (`bridge100`), VMware (`vmnet`), WSL (`vEthernet (WSL)`),
+/// Hyper-V (`Default Switch`), Docker, or VPN adapters.
+pub fn is_virtual_interface_name(name: &str) -> bool {
+    let lower = name.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return false;
+    }
+    if lower
+        .strip_prefix("lo")
+        .is_some_and(|suffix| suffix.bytes().all(|byte| byte.is_ascii_digit()))
+    {
+        return true;
+    }
+    const PREFIXES: &[&str] = &[
+        "bridge",
+        "vmenet",
+        "vmnet",
+        "utun",
+        "tun",
+        "tap",
+        "awdl",
+        "llw",
+        "anpi",
+        "ap",
+        "nan",
+        "gif",
+        "stf",
+        "docker",
+        "veth",
+        "virbr",
+        "vboxnet",
+        "vethernet",
+        "tailscale",
+        "zerotier",
+        "wintun",
+        "wg",
+    ];
+    if PREFIXES.iter().any(|prefix| lower.starts_with(prefix)) {
+        return true;
+    }
+    const SUBSTRINGS: &[&str] = &[
+        "vmware",
+        "virtualbox",
+        "vbox",
+        "hyper-v",
+        "wsl",
+        "default switch",
+        "parallels",
+        "loopback",
+        "tailscale",
+        "zerotier",
+        "wireguard",
+        "tap-windows",
+        "wintun",
+        "virtual",
+        "pseudo",
+        "npcap",
+    ];
+    SUBSTRINGS.iter().any(|needle| lower.contains(needle))
+}
+
+/// Rank up to `limit` local LAN IPv4 addresses for advertisement and display.
+/// Physical private IPv4 interfaces always outrank virtual private bridges
+/// (e.g. Parallels `10.37.x` or WSL `172.x`), followed by physical then virtual
+/// link-local IPv4 addresses.
+pub fn rank_local_lan_ips(
+    interfaces: impl IntoIterator<Item = LocalInterfaceCandidate>,
+    limit: usize,
+) -> Vec<IpAddr> {
+    if limit == 0 {
+        return Vec::new();
+    }
+    fn rank(candidate: &LocalInterfaceCandidate) -> Option<u8> {
+        let is_physical =
+            candidate.preferred_physical && !is_virtual_interface_name(&candidate.name);
+        match candidate.ip {
+            IpAddr::V4(ip) if ip.is_private() => Some(if is_physical { 0 } else { 1 }),
+            IpAddr::V4(ip) if ip.is_link_local() => Some(if is_physical { 2 } else { 3 }),
+            _ => None,
+        }
+    }
+    let mut ranked = interfaces
+        .into_iter()
+        .filter(|candidate| {
+            !candidate.ip.is_unspecified()
+                && !candidate.ip.is_loopback()
+                && !candidate.ip.is_multicast()
+                && !is_tailscale_address(candidate.ip)
+        })
+        .filter_map(|candidate| rank(&candidate).map(|score| (score, candidate.ip)))
+        .collect::<Vec<_>>();
+    ranked.sort_by_key(|(score, ip)| (*score, ip_to_u128(*ip)));
+    let mut seen = HashSet::new();
+    let mut result = Vec::new();
+    for (_, ip) in ranked {
+        if seen.insert(ip) {
+            result.push(ip);
+            if result.len() >= limit {
+                break;
+            }
+        }
+    }
+    result
+}
+
+/// Pick the preferred local LAN IPv4 address from interface metadata.
+pub fn select_local_lan_ip_from_interfaces(
+    interfaces: impl IntoIterator<Item = LocalInterfaceCandidate>,
+) -> Option<IpAddr> {
+    rank_local_lan_ips(interfaces, 1).into_iter().next()
+}
+
+/// Pick an address the current IPv4 LAN listener can accept. Prefer private
+/// IPv4 over IPv4 link-local (APIPA). Tailscale is exclusively a tailnet route.
+/// IPv6 remains unavailable here until the listener and scoped advertisement
+/// support it. Callers first exclude down and point-to-point interfaces.
 pub fn select_local_lan_ip(addresses: impl IntoIterator<Item = IpAddr>) -> Option<IpAddr> {
     fn rank(ip: &IpAddr) -> Option<u8> {
         match ip {
             IpAddr::V4(ip) if ip.is_private() => Some(0),
-            IpAddr::V6(ip) if (ip.segments()[0] & 0xfe00) == 0xfc00 => Some(1),
             IpAddr::V4(ip) if ip.is_link_local() => Some(2),
-            IpAddr::V6(ip) if ip.is_unicast_link_local() => Some(2),
             _ => None,
         }
     }
     addresses
         .into_iter()
-        .filter(|ip| !ip.is_unspecified() && !ip.is_loopback() && !ip.is_multicast())
+        .filter(|ip| {
+            !ip.is_unspecified()
+                && !ip.is_loopback()
+                && !ip.is_multicast()
+                && !is_tailscale_address(*ip)
+        })
         .filter_map(|ip| rank(&ip).map(|rank| (rank, ip)))
         .min_by_key(|(rank, ip)| (*rank, ip_to_u128(*ip)))
         .map(|(_, ip)| ip)
@@ -174,6 +299,13 @@ pub fn peer_socket_addr(peer: &PeerInfo, port: u16) -> Result<SocketAddr, String
     let ip: IpAddr = address
         .parse()
         .map_err(|e| format!("Invalid peer address {address}: {e}"))?;
+    // Same rule as `resolve_candidates`: a link-local IPv6 address cannot be
+    // dialed without an interface scope id, which a bare address cannot carry.
+    if matches!(ip, IpAddr::V6(v6) if v6.is_unicast_link_local()) {
+        return Err(format!(
+            "Unsupported peer address {ip}: link-local IPv6 requires an interface scope"
+        ));
+    }
     Ok(SocketAddr::new(ip, port))
 }
 
@@ -628,23 +760,40 @@ pub fn resolve_candidates(
             .then_with(|| left.priority.cmp(&right.priority))
             .then_with(|| left.address.cmp(&right.address))
     });
-    let resolved = candidates
-        .into_iter()
-        .map(|candidate| {
-            let target = match candidate.interface {
-                ConnectionInterface::Iroh => ResolvedTarget::Iroh(
-                    crate::iroh_transport::canonical_endpoint_id(&candidate.address)?,
-                ),
-                ConnectionInterface::Lan | ConnectionInterface::Tailscale => {
-                    let ip: IpAddr = candidate.address.parse().map_err(|error| {
-                        format!("Invalid peer address {}: {error}", candidate.address)
-                    })?;
-                    ResolvedTarget::Tcp(SocketAddr::new(ip, tcp_port))
+    let mut resolved = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        let target = match candidate.interface {
+            ConnectionInterface::Iroh => ResolvedTarget::Iroh(
+                crate::iroh_transport::canonical_endpoint_id(&candidate.address)?,
+            ),
+            ConnectionInterface::Lan | ConnectionInterface::Tailscale => {
+                let ip: IpAddr = candidate.address.parse().map_err(|error| {
+                    format!("Invalid peer address {}: {error}", candidate.address)
+                })?;
+                // A link-local IPv6 address is only routable with an interface
+                // scope id, which a discovery candidate cannot carry. Skip that
+                // candidate instead of building an unroutable scope-0 socket.
+                // Only the candidate is skipped: a peer that also advertises a
+                // routable route keeps working.
+                if matches!(ip, IpAddr::V6(v6) if v6.is_unicast_link_local()) {
+                    tracing::debug!(
+                        peer = %peer.hostname,
+                        address = %candidate.address,
+                        "skipping a link-local IPv6 candidate without an interface scope"
+                    );
+                    continue;
                 }
-            };
-            Ok(ResolvedCandidate { candidate, target })
-        })
-        .collect::<Result<Vec<_>, String>>()?;
+                ResolvedTarget::Tcp(SocketAddr::new(ip, tcp_port))
+            }
+        };
+        resolved.push(ResolvedCandidate { candidate, target });
+    }
+    if resolved.is_empty() {
+        return Err(format!(
+            "Peer {} has no routable connection candidates (link-local IPv6 requires an interface scope)",
+            peer.hostname
+        ));
+    }
     tracing::debug!(
         peer = %peer.hostname,
         candidate_count = resolved.len(),
@@ -1043,6 +1192,57 @@ mod tests {
     }
 
     #[test]
+    fn lan_discovery_succeeds_with_zero_devices_and_fails_only_when_all_transports_fail() {
+        // S1-P1-5: "no devices nearby" is a successful discovery, not a send
+        // failure, and only a total transport failure is an error.
+        fn local(hostname: &str, tailscale_ip: &str, candidates: Vec<PeerCandidate>) -> LocalInfo {
+            LocalInfo {
+                hostname: hostname.into(),
+                tailscale_ip: tailscale_ip.into(),
+                candidates,
+            }
+        }
+
+        let (reported, peers) = merge_lan_discovery_results(
+            Ok((local("macbook", "", Vec::new()), Vec::new())),
+            Err("udp: no eligible interface".into()),
+        )
+        .expect("one working transport is enough for a successful discovery");
+        assert!(
+            peers.is_empty(),
+            "zero devices must not be reported as a failure"
+        );
+        assert!(reported.candidates.is_empty());
+
+        // In `auto` mode a successful Tailscale transport still fills
+        // `tailscale_ip`, so "no usable LAN interface" is not readable from that
+        // field alone; callers label the route by interface instead. Pin the
+        // behavior so a future change to it is deliberate.
+        let (auto_local, auto_peers) = merge_lan_discovery_results(
+            Ok((local("macbook", "", Vec::new()), Vec::new())),
+            Ok((
+                local(
+                    "macbook",
+                    "100.64.0.7",
+                    vec![PeerCandidate::new(
+                        ConnectionInterface::Tailscale,
+                        "100.64.0.7",
+                    )],
+                ),
+                Vec::new(),
+            )),
+        )
+        .expect("tailscale-only discovery is a success");
+        assert_eq!(auto_local.tailscale_ip, "100.64.0.7");
+        assert!(auto_peers.is_empty());
+
+        // Both transports failing is the only error case.
+        let error = merge_lan_discovery_results(Err("udp down".into()), Err("mdns down".into()))
+            .unwrap_err();
+        assert!(error.contains("udp down"), "unexpected error: {error}");
+    }
+
+    #[test]
     fn trusted_peer_candidates_are_completed_from_all_remembered_interfaces() {
         let identity = DeviceIdentity::generate_for_test();
         let mut settings = Settings {
@@ -1289,6 +1489,38 @@ mod tests {
     }
 
     #[test]
+    fn resolve_candidates_skips_link_local_ipv6_without_a_scope() {
+        // S1-P1-4: the discovery candidate path must not build a scope-0 socket
+        // for a link-local IPv6 address (matching `parse_pairing_target`). Only
+        // the unusable candidate is skipped, so a peer that also advertises a
+        // routable route keeps working.
+        let peer = peer_with_candidates(
+            "mac",
+            vec![PeerCandidate::new(ConnectionInterface::Lan, "fe80::1")],
+        );
+        let error = resolve_candidates(&peer, 19890).unwrap_err();
+        assert!(error.contains("link-local"), "unexpected error: {error}");
+
+        let peer = peer_with_candidates(
+            "mac",
+            vec![
+                PeerCandidate::new(ConnectionInterface::Lan, "fe80::1"),
+                PeerCandidate::new(ConnectionInterface::Lan, "192.168.1.5"),
+            ],
+        );
+        let resolved = resolve_candidates(&peer, 19890).unwrap();
+        assert_eq!(resolved.len(), 1, "the routable candidate must survive");
+        assert_eq!(resolved[0].candidate.address, "192.168.1.5");
+
+        // Routable IPv6 candidates still resolve.
+        let peer = peer_with_candidates(
+            "mac",
+            vec![PeerCandidate::new(ConnectionInterface::Lan, "fd12::1")],
+        );
+        assert_eq!(resolve_candidates(&peer, 19890).unwrap().len(), 1);
+    }
+
+    #[test]
     fn local_lan_ip_prefers_private_ipv4_and_never_returns_unspecified() {
         assert_eq!(select_local_lan_ip([] as [IpAddr; 0]), None);
         assert_eq!(select_local_lan_ip(["0.0.0.0".parse().unwrap()]), None);
@@ -1303,9 +1535,13 @@ mod tests {
             ]),
             Some("192.168.1.30".parse().unwrap())
         );
+        assert_eq!(select_local_lan_ip(["fd12::1".parse().unwrap()]), None);
+        for address in ["fd7a:115c:a1e0::1", "fe80::1", "::1", "100.64.0.1"] {
+            assert_eq!(select_local_lan_ip([address.parse().unwrap()]), None);
+        }
         assert_eq!(
-            select_local_lan_ip(["fd12::1".parse().unwrap()]),
-            Some("fd12::1".parse().unwrap())
+            select_local_lan_ip(["169.254.3.4".parse().unwrap()]),
+            Some("169.254.3.4".parse().unwrap())
         );
     }
 
@@ -1404,5 +1640,52 @@ mod tests {
         assert!(parse_pairing_target("fe80::1%en0")
             .unwrap_err()
             .contains("scope"));
+    }
+
+    #[test]
+    fn physical_interface_outranks_numerically_smaller_virtual_bridge() {
+        let candidates = vec![
+            LocalInterfaceCandidate {
+                name: "bridge101".into(),
+                ip: "10.37.129.2".parse().unwrap(),
+                preferred_physical: false,
+            },
+            LocalInterfaceCandidate {
+                name: "vEthernet (WSL)".into(),
+                ip: "10.0.0.1".parse().unwrap(),
+                preferred_physical: true,
+            },
+            LocalInterfaceCandidate {
+                name: "en0".into(),
+                ip: "192.168.1.42".parse().unwrap(),
+                preferred_physical: true,
+            },
+        ];
+        assert_eq!(
+            select_local_lan_ip_from_interfaces(candidates.clone()),
+            Some("192.168.1.42".parse().unwrap())
+        );
+        assert_eq!(
+            rank_local_lan_ips(candidates, 4),
+            vec![
+                "192.168.1.42".parse::<IpAddr>().unwrap(),
+                "10.0.0.1".parse::<IpAddr>().unwrap(),
+                "10.37.129.2".parse::<IpAddr>().unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn virtual_interface_classifier_recognizes_common_hypervisors_and_tunnels() {
+        assert!(is_virtual_interface_name("bridge100"));
+        assert!(is_virtual_interface_name("vEthernet (WSL)"));
+        assert!(is_virtual_interface_name("VMware Network Adapter VMnet8"));
+        assert!(is_virtual_interface_name("Tailscale"));
+        assert!(is_virtual_interface_name("lo"));
+        assert!(is_virtual_interface_name("lo0"));
+        assert!(!is_virtual_interface_name("Local Area Connection"));
+        assert!(!is_virtual_interface_name("en0"));
+        assert!(!is_virtual_interface_name("Wi-Fi"));
+        assert!(!is_virtual_interface_name("Ethernet"));
     }
 }

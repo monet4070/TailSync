@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "real default Windows WASAPI endpoint, startup silence only, blocked diagnostic writer",
+  "callbacks_stopped": true,
+  "drain_ms": 153.4288,
+  "native_closed": true,
+  "native_stop_ms": 2.8152,
+  "parent_watchdog_ms": 1000
+}

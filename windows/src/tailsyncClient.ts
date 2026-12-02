@@ -7,7 +7,7 @@
 import * as Contract from "./types/localContracts.generated";
 import { invoke } from "./diagnostics/localIpcMetrics";
 import type { PreviewResponseInput } from "./utils/historyPreview";
-import type { SettingsData } from "./types/settings.generated";
+import type { SettingsData, SettingsPatch } from "./types/settings.generated";
 
 // ---------------------------------------------------------------------------
 // Updater (T241 pilot)
@@ -98,6 +98,7 @@ export interface ImageThumbnail {
   thumbnail_b64: string;
   thumbnail_width: number;
   thumbnail_height: number;
+  cache_key?: string;
 }
 
 export type HistoryPageResult = Omit<Contract.HistoryQueryPage, "entries"> & { entries: HistoryEntry[] };
@@ -136,8 +137,8 @@ export type HistoryPageQuery = {
   collection?: HistoryCollection;
 };
 
-export function getImageData(id: number): Promise<ImageThumbnail> {
-  return invoke<ImageThumbnail>("get_image_data", { id });
+export function getImageData(id: number, cacheKey?: string): Promise<ImageThumbnail> {
+  return invoke<ImageThumbnail>("get_image_data", { id, ...(cacheKey ? { cacheKey } : {}) });
 }
 
 /**
@@ -154,6 +155,56 @@ export function getPreview(id: number, batchId?: string | null): Promise<Preview
   });
 }
 
+export async function getDocumentPreview(request: import("./types/localContracts.generated").DocumentRequest, signal?: AbortSignal): Promise<import("./utils/documentPreview").DecodedDocumentFrame> {
+  const decoder = await import("./utils/documentPreview");
+  const cancel = () => { void cancelDocumentPreview(request).catch(() => undefined); };
+  if (signal?.aborted) throw new Error("Document request cancelled");
+  signal?.addEventListener("abort", cancel, { once: true });
+  try {
+    const response = await invoke<PreviewResponseInput>("get_document_preview", { request });
+    if (signal?.aborted) throw new Error("Document request cancelled");
+    const frame = decoder.decodeDocumentFrame(response, request);
+    for (const asset of frame.document.assets) {
+      if (signal?.aborted || await decoder.documentAssetBytes(frame, asset) === null) throw new Error("Document assets unavailable");
+    }
+    if (signal?.aborted) throw new Error("Document request cancelled");
+    const current = await validateDocumentPreview(request, frame.metadata.stamp);
+    if (signal?.aborted) throw new Error("Document request cancelled");
+    if (!current) throw new Error("Document request stale");
+    return frame;
+  } catch (error) { cancel(); throw error; }
+  finally { signal?.removeEventListener("abort", cancel); }
+}
+
+export function validateDocumentPreview(request: import("./types/localContracts.generated").DocumentRequest, stamp: string): Promise<boolean> {
+  return invoke<boolean>("validate_document_preview", { request, stamp });
+}
+
+const pendingDocumentCancels = new Map<string, Contract.DocumentRequest>();
+let runningDocumentCancel: Contract.DocumentRequest | null = null;
+let documentCancelWorker: Promise<void> | null = null;
+
+export function cancelDocumentPreview(request: Contract.DocumentRequest): Promise<void> {
+  if (request.owner !== "history" && request.owner !== "favorites") return Promise.resolve();
+  const pending = pendingDocumentCancels.get(request.owner);
+  if ((!pending || pending.generation < request.generation)
+    && (!runningDocumentCancel || runningDocumentCancel.owner !== request.owner || runningDocumentCancel.generation < request.generation)) {
+    pendingDocumentCancels.set(request.owner, request);
+  }
+  if (documentCancelWorker) return documentCancelWorker;
+  documentCancelWorker = (async () => {
+    while (pendingDocumentCancels.size > 0) {
+      const [owner, current] = pendingDocumentCancels.entries().next().value!;
+      pendingDocumentCancels.delete(owner);
+      runningDocumentCancel = current;
+      try { await invoke<void>("cancel_document_preview", { request: current }); }
+      catch { }
+      finally { runningDocumentCancel = null; }
+    }
+  })().finally(() => { documentCancelWorker = null; });
+  return documentCancelWorker;
+}
+
 export interface PreviewWindowRequest {
   entryId: number;
   batchId?: string | null;
@@ -164,16 +215,20 @@ export interface PreviewWindowSnapshot {
   entryId: number;
   batchId: string | null;
   owner: PreviewWindowOwner;
+  takeFocus: boolean;
+  documentEligible?: boolean;
 }
 
 export function openPreviewWindow(
   entryId: number,
   batchId?: string | null,
   owner: HistoryCollection = "all",
+  takeFocus = true,
 ): Promise<PreviewWindowSnapshot> {
   return invoke<PreviewWindowSnapshot>("open_preview_window", {
     request: {
       entryId,
+      takeFocus,
       batchId: batchId ?? null,
       owner: owner === "favorites" ? "favorites" : "history",
     },
@@ -194,6 +249,26 @@ export function closePreviewWindow(owner?: HistoryCollection): Promise<void> {
 
 export function closeHistoryWindow(): Promise<void> {
   return invoke<void>("close_history_window");
+}
+
+export function openHistoryWindow(): Promise<void> {
+  return invoke<void>("open_history_window");
+}
+
+export function openOnboardingWindow(): Promise<void> {
+  return invoke<void>("open_onboarding_window");
+}
+
+export function dismissOnboarding(): Promise<void> {
+  return invoke<void>("dismiss_onboarding");
+}
+
+export function suppressOnboarding(): Promise<void> {
+  return invoke<void>("suppress_onboarding");
+}
+
+export function onboardingSuppressed(): Promise<boolean> {
+  return invoke<boolean>("onboarding_suppressed");
 }
 
 export function openFavoritesWindow(): Promise<void> {
@@ -238,8 +313,16 @@ export function getHistoryCapabilities(): Promise<HistoryCapabilities> {
   return invoke<HistoryCapabilities>("get_history_capabilities");
 }
 
-export function getHistoryPage(query: HistoryPageQuery): Promise<HistoryPageResult> {
-  return invoke<unknown>("get_history_page", query).then(value => Contract.decodeHistoryQueryPage(value) as HistoryPageResult);
+export async function getHistoryPage(query: HistoryPageQuery, isCurrent: () => boolean = () => true): Promise<HistoryPageResult> {
+  for (let batch = 0; batch < 256; batch += 1) {
+    if (!isCurrent()) throw new DOMException("History query cancelled", "AbortError");
+    const value = await invoke<unknown>("get_history_page", query);
+    if (!isCurrent()) throw new DOMException("History query cancelled", "AbortError");
+    const result = Contract.decodeHistoryQueryPage(value) as HistoryPageResult;
+    if (!result.display_index_pending) return result;
+    await new Promise(resolve => window.setTimeout(resolve, 20));
+  }
+  throw new Error("History display index is still rebuilding; retry to continue");
 }
 
 export function getVersion(): Promise<{ version: number }> {
@@ -262,6 +345,14 @@ export function getSyncWarning(): Promise<SyncWarning | null> {
   return invoke<SyncWarning | null>("get_sync_warning");
 }
 
+/// Confirm that the warning with this id has been shown. The daemon consumes exactly
+/// that warning, so a warning stays readable until a window can actually display it —
+/// a hidden tray window can observe it without taking it away — and a newer warning
+/// having replaced it returns false rather than silently clearing the new one.
+export function ackSyncWarning(id: number): Promise<boolean> {
+  return invoke<boolean>("ack_sync_warning", { id });
+}
+
 export function getFileProgress(): Promise<FileProgress> {
   return invoke<FileProgress>("get_file_progress");
 }
@@ -270,12 +361,39 @@ export function getFileProgress(): Promise<FileProgress> {
 // History — write side (T244)
 // ---------------------------------------------------------------------------
 
-export function restoreEntry(id: number): Promise<void> {
-  return invoke<void>("restore_entry", { id });
+export function restoreEntry(id: number, format?: string, identity?: Contract.HistoryIdentity | null, originalId?: number): Promise<Contract.HistoryRestoreReport | void> {
+  const args: Record<string, unknown> = format ? { id, restoreFormat: format } : { id };
+  if (identity) { args.restoreIdentity = identity; args.restoreOriginalId = originalId ?? id; }
+  return invoke<unknown>("restore_entry", args).then((value) => value == null ? undefined : Contract.decodeHistoryRestoreReport(value));
 }
 
 export function deleteEntry(id: number): Promise<void> {
   return invoke<void>("delete_entry", { id });
+}
+export type ArchiveEntryImagesReport = Contract.ArchiveEntryImagesReport;
+
+export function archiveEntryImages(id: number): Promise<ArchiveEntryImagesReport> {
+  return invoke<unknown>("archive_entry_images", { id }).then(Contract.decodeArchiveEntryImagesReport);
+}
+
+export type SourceContextGrantReport = Contract.SourceContextGrantReport;
+export type SourceContextImportReport = Contract.SourceContextImportReport;
+export type SourceContextRevokeReport = Contract.SourceContextRevokeReport;
+
+export function sourceContextGrantCreate(id: number): Promise<SourceContextGrantReport> {
+  return invoke<unknown>("source_context_grant_create", { id }).then(Contract.decodeSourceContextGrantReport);
+}
+
+export function sourceContextGrantRevoke(grantId: string): Promise<SourceContextRevokeReport> {
+  return invoke<unknown>("source_context_grant_revoke", { grantId }).then(Contract.decodeSourceContextRevokeReport);
+}
+
+export function sourceContextImport(id: number, path: string): Promise<SourceContextImportReport> {
+  return invoke<unknown>("source_context_import", { id, path }).then(Contract.decodeSourceContextImportReport);
+}
+
+export function sourceContextExportTicket(path: string, ticket: string): Promise<void> {
+  return invoke<void>("source_context_export_ticket", { path, ticket });
 }
 
 export function clearHistory(): Promise<void> {
@@ -318,34 +436,20 @@ export type PeersResponse = Omit<Contract.PeersResponse, "self" | "peers" | "dis
   discovery_error?: string | null;
 };
 
-export interface PairingPeerStatus {
-  hostname: string;
-  address: string;
-  fingerprint: string;
-  verification_code: string;
-  local_confirmed: boolean;
-  remote_confirmed: boolean;
-}
+export type PairingPeerStatus = Contract.PairingPeerStatus;
 
-export interface PairingStatus {
-  pairing_enabled: boolean;
-  phase:
-    | "disabled"
-    | "waiting"
-    | "handshaking"
-    | "verification"
-    | "waiting_for_peer"
-    | "finalizing"
-    | "paired"
-    | "cancelled"
-    | "timed_out"
-    | "locked";
-  expires_at?: number | null;
-  remaining_seconds: number;
-  failed_attempts: number;
-  max_failures: number;
-  peer?: PairingPeerStatus | null;
-  error?: string | null;
+export type PendingPairingSummary = Contract.PendingPairingSummary;
+export type PairingStatus = Omit<Contract.PairingStatus, "pending" | "pending_store_unavailable" | "expires_at" | "peer" | "error"> &
+  Partial<Pick<Contract.PairingStatus, "pending" | "pending_store_unavailable" | "expires_at" | "peer" | "error">>;
+
+// Pairing status is decoded through the generated contract so an unknown
+// `failure_kind` is normalized to `unknown` (and a malformed one is rejected)
+// before the UI classifies the failure.
+function invokePairingStatus(
+  command: string,
+  args?: Parameters<typeof invoke>[1],
+): Promise<PairingStatus> {
+  return invoke<unknown>(command, args).then(value => Contract.decodePairingStatus(value) as PairingStatus);
 }
 
 export interface ConnectionTestResult {
@@ -357,8 +461,18 @@ export function getPeers(): Promise<PeersResponse> {
   return invoke<unknown>("get_peers").then(value => Contract.decodePeersResponse(value) as PeersResponse);
 }
 
+export interface ProbePeerResult {
+  hostname: string;
+  address: string;
+  latency_ms?: number | null;
+}
+
 export function refreshPeers(): Promise<PeersResponse> {
   return invoke<unknown>("refresh_peers").then(value => Contract.decodePeersResponse(value) as PeersResponse);
+}
+
+export function probePeerAddress(address: string): Promise<ProbePeerResult> {
+  return invoke<ProbePeerResult>("probe_peer_address", { address });
 }
 
 export function togglePeer(hostname: string, enabled: boolean): Promise<void> {
@@ -374,23 +488,26 @@ export function testConnection(address: string): Promise<ConnectionTestResult> {
 }
 
 export function enablePairing(): Promise<PairingStatus> {
-  return invoke<PairingStatus>("enable_pairing");
+  return invokePairingStatus("enable_pairing");
 }
 
 export function getPairingStatus(): Promise<PairingStatus> {
-  return invoke<PairingStatus>("get_pairing_status");
+  return invokePairingStatus("get_pairing_status");
 }
 
-export function startPairing(address: string): Promise<PairingStatus> {
-  return invoke<PairingStatus>("start_pairing", { address });
+export function startPairing(address: string, lanOnly?: boolean, pairingAttemptId?: string): Promise<PairingStatus> {
+  return invokePairingStatus("start_pairing", lanOnly ? { address, lanOnly, pairingAttemptId } : { address });
 }
 
-export function cancelPairing(): Promise<PairingStatus> {
-  return invoke<PairingStatus>("cancel_pairing");
+export function cancelPairing(pairingAttemptId?: string, pairingSessionId?: number): Promise<PairingStatus> {
+  if (pairingSessionId !== undefined) {
+    return invokePairingStatus("cancel_pairing", { pairingSessionId });
+  }
+  return invokePairingStatus("cancel_pairing", pairingAttemptId ? { pairingAttemptId } : undefined);
 }
 
 export function confirmPairing(): Promise<PairingStatus> {
-  return invoke<PairingStatus>("confirm_pairing");
+  return invokePairingStatus("confirm_pairing");
 }
 
 export interface RemotePairingInvite {
@@ -423,7 +540,7 @@ export function inspectRemotePairingLink(link: string): Promise<RemotePairingInv
 }
 
 export function startRemotePairing(link: string): Promise<PairingStatus> {
-  return invoke<PairingStatus>("start_remote_pairing", { link });
+  return invokePairingStatus("start_remote_pairing", { link });
 }
 
 export function getRemotePairingInviteStatus(): Promise<RemoteInviteStatus> {
@@ -431,7 +548,7 @@ export function getRemotePairingInviteStatus(): Promise<RemoteInviteStatus> {
 }
 
 export function cancelRemotePairingInvite(): Promise<PairingStatus> {
-  return invoke<PairingStatus>("cancel_remote_pairing_invite");
+  return invokePairingStatus("cancel_remote_pairing_invite");
 }
 
 export function takePendingRemotePairingLink(): Promise<string | null> {
@@ -442,8 +559,9 @@ export function takePendingRemotePairingLink(): Promise<string | null> {
 // Settings — write side (T246)
 // ---------------------------------------------------------------------------
 
-export function updateSettings(next: Partial<SettingsData>): Promise<void> {
-  return invoke<void>("update_settings", { settingsJson: JSON.stringify(next) });
+/// Send only the fields this window changed and receive the canonical snapshot.
+export function updateSettings(patch: SettingsPatch): Promise<SettingsData> {
+  return invoke<SettingsData>("update_settings", { settingsJson: JSON.stringify(patch) });
 }
 
 export function setSyncEnabled(enabled: boolean): Promise<void> {
@@ -558,4 +676,8 @@ export function getThemeAssetSlot(themeId: string, digest: string, slot: string)
 }
 export function previewThemeAssetSlot(path: string, digest: string, slot: string): Promise<ArrayBuffer> {
   return invoke<ArrayBuffer>("preview_theme_asset_slot", { path, digest, slot });
+}
+
+export function presentPreviewWindow(revision: number): Promise<void> {
+  return invoke<void>("get_preview_window_request", { readyRevision: revision });
 }

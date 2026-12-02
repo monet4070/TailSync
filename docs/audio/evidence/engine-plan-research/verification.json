@@ -1,0 +1,38 @@
+{
+  "date_client": "2026-11-07",
+  "recorded_utc": "2026-11-07T02:49:54.368038+00:00",
+  "head": "0eaf3c9db83fbda9b275c28b72bb9c7b15cc4d28",
+  "scope": "research and documentation; no audio device, live network media, Windows connection, or installed app modification",
+  "source_sha256": {
+    "shared/tailsync-audio/src/codec.rs": "e5c1eaba1559ba3c37467678a42b4979c9d7dff994ee6cd3fce4c6f3939ffc81",
+    "shared/tailsync-audio/src/jitter.rs": "c05d48ffd1b364a425e339526fec2b6bb550543dde6c4ce11fcd040dd296c033",
+    "shared/tailsync-audio/src/wire.rs": "93a6c41188f15a054e895972539d6d21b730e70f5516eff7c84b3eadc60a34dc",
+    "shared/tailsync-audio/src/worker.rs": "347116cf76ed7a31565b2958e59f9f8b4218b23d1ff756dbe28d24d4a1f20e7a",
+    "shared/tailsync-audio/src/media.rs": "87d54de3e4051a632c42d5ba7b3bc2c9211e496646827dcd8d6df5d13315381a",
+    "shared/tailsync-audio/src/quality.rs": "aaff3148fc26feb1ffcf786f6aa632fdef307965be4270493be9591d4f287e32",
+    "shared/platform-audio.rs": "491c48c399e7e02edd4b74fe71632bf7d56449c982b4132aadf885d664f45dfb",
+    "tools/audio-worker/src/main.rs": "0ef508dda709d3b1132fc4b7cd6d51b4f17c5ba6ced963e68c3c8c2219d045f8",
+    "tools/audio-worker/src/diagnostics.rs": "81b34daafc7be203b891cd587240d500d7eaccdb927f4c7fe4d769ed3d0fe398",
+    "tools/audio-worker/src/native.rs": "97b3856c65ad8d0b7cadc29897b8f7623372e60dde0e2b4e2382d42abfcf8737",
+    "tools/audio-worker/src/native_windows.rs": "ea34e8cfaaca7e5688b140c8a6f3e3f27d7898f3bcb229b7a3f42a5e32c9b159",
+    "macos/audio-native/AudioNative.swift": "fb9d317766bfd4765b23e8bb024a643bafb61da3e0e3c74cb9faf40ca0b7b4c8",
+    "scripts/analyze-audio-runtime.py": "7b27bef813e60b12b30c9e14c70e5444038c6292cac4273d343273665edfa463",
+    "Cargo.lock": "95a2d221f490ba574df8815f01e01e8071722b6f7e6a88d9c658a5ab774f19d2"
+  },
+  "sweep_cases": 48,
+  "rerun_equals_saved": true,
+  "codec_probe_library_path": "target/debug/build/audiopus_sys-23f3d7cf5a3740af/out/lib/libopus.a",
+  "codec_static_sha256": "13c755a4122c82132dbf5c3a358df08a8d1ac8623f4319cae3e535a8b73a2374",
+  "caveats": [
+    "codec version string is libopus unknown; not evidence for installed release library version",
+    "TOC mode classification does not prove FEC recovery quality",
+    "one synthetic signal and local debug static library only"
+  ],
+  "codec_probe_source_sha256": "a97a2a6d0ea0fdd4022c16fd4ec9af04a33d2ff6998994e8928c02f569141ad2",
+  "codec_probe_controls_checked": true,
+  "commands": [
+    "cargo run --offline --locked -q -p tailsync-audio --example buffer_sweep",
+    "clang docs/audio/evidence/engine-plan-research/codec_probe.c -I target/debug/build/audiopus_sys-23f3d7cf5a3740af/out/include target/debug/build/audiopus_sys-23f3d7cf5a3740af/out/lib/libopus.a -lm -o /tmp/tailsync-audio-research-20261107/codec_probe_checked",
+    "/tmp/tailsync-audio-research-20261107/codec_probe_checked"
+  ]
+}

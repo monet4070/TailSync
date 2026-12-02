@@ -38,7 +38,7 @@ impl HistoryDB {
         if !favorite {
             return Err(Box::new(HistoryMutationError::NotFavorite { id }));
         }
-        self.delete_entries_with_batch_policy(&ids, None, false)?;
+        let _freed = self.delete_entries_with_batch_policy(&ids, None, false)?;
         Ok(FavoriteMutation {
             affected_ids: ids,
             favorite: false,
@@ -117,7 +117,11 @@ impl HistoryDB {
         let mut deletable = Vec::with_capacity(ids.len());
         for id in ids {
             let logical_ids = self.logical_item_ids(*id)?;
-            if !self.is_logical_item_favorite(&logical_ids)? {
+            if !logical_ids
+                .iter()
+                .any(|id| self.protected_history.contains(id))
+                && !self.is_logical_item_favorite(&logical_ids)?
+            {
                 deletable.push(*id);
             }
         }

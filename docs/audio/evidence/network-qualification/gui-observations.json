@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-06",
+  "devices": {
+    "macos": "TailSync-network-fixed.app",
+    "windows": "Desktop/TailSync-Network-MVP-Fixed"
+  },
+  "observations": [
+    {
+      "test": "unmeasured route",
+      "result": "send button disabled"
+    },
+    {
+      "test": "Tailscale quality rejected",
+      "result": "late packets; send remains disabled; no native audio started"
+    },
+    {
+      "test": "Iroh direct quality accepted",
+      "ui_metrics": {
+        "loss_percent": 0.0,
+        "jitter_p95_ms_displayed": 5,
+        "rtt_p95_ms_displayed": 12
+      },
+      "result": "send button enabled"
+    },
+    {
+      "test": "30-second expiry",
+      "result": "expired reason displayed; send disabled; no new audio session"
+    },
+    {
+      "test": "Iroh repeat after expiration",
+      "result": "late packets rejected; send disabled"
+    },
+    {
+      "test": "Tailscale repeat",
+      "result": "late packets rejected; send disabled"
+    }
+  ],
+  "method": "Observed native accessibility tree and screenshots through CUA; displayed metrics are rounded and are not acoustic latency.",
+  "authorization": "User completed macOS Keychain authorization and started Windows Fixed package; daemon recovered after Retry; actual paired device UI loaded.",
+  "conclusion": "Final bundle network admission UI verified. No false environment-change rejection after packaging fix. Final bundle GUI audio acceptance/playback not completed: subsequent selected routes failed actual quality limits. No limit was relaxed and no bypass was used."
+}

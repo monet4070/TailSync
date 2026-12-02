@@ -1,0 +1,146 @@
+[
+  {
+    "id": "ms-loopback",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording",
+    "resolved_url": "https://learn.microsoft.com/en-us/windows/win32/coreaudio/loopback-recording",
+    "bytes": 53579,
+    "sha256": "0015488c80fc2675a088424cd1b189fd079fd80ca647c6eeeca7048fc588daba",
+    "status": "ok"
+  },
+  {
+    "id": "ms-low-latency",
+    "url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio",
+    "resolved_url": "https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/low-latency-audio",
+    "bytes": 89226,
+    "sha256": "7febe0afd6f893331f4b8d6bcc9291f2c549cf526e3e42c8cedd8dbcb06dcb55",
+    "status": "ok"
+  },
+  {
+    "id": "ms-event-buffer",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-seteventhandle",
+    "resolved_url": "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-seteventhandle",
+    "bytes": 54176,
+    "sha256": "77e9c6ea1037c8fb5ef7ed973170d2abcf86015c121d4e35aacc99f2340e8e41",
+    "status": "ok"
+  },
+  {
+    "id": "ms-client3",
+    "url": "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient3-initializesharedaudiostream",
+    "resolved_url": "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient3-initializesharedaudiostream",
+    "bytes": 60812,
+    "sha256": "6b4c11741e61cb7e0c4365773442e67acc8fb0cd9125164cf06de2dd133adb5d",
+    "status": "ok"
+  },
+  {
+    "id": "rfc9221",
+    "url": "https://www.rfc-editor.org/rfc/rfc9221.txt",
+    "resolved_url": "https://www.rfc-editor.org/rfc/rfc9221.txt",
+    "bytes": 18624,
+    "sha256": "ee8c04c5228fd120030ba7a8f6725c2ca609da107ad2ba8c44fdd44f73edb3b4",
+    "status": "ok"
+  },
+  {
+    "id": "rfc6716",
+    "url": "https://www.rfc-editor.org/rfc/rfc6716.txt",
+    "resolved_url": "https://www.rfc-editor.org/rfc/rfc6716.txt",
+    "bytes": 977743,
+    "sha256": "41caac5240a4a22661efd0031d5b7aee48f3c0bde3b2cdcee8165932e485f98c",
+    "status": "ok"
+  },
+  {
+    "id": "opus-controls",
+    "url": "https://opus-codec.org/docs/opus_api-1.5/group__opus__encoderctls.html",
+    "resolved_url": "https://opus-codec.org/docs/opus_api-1.5/group__opus__encoderctls.html",
+    "bytes": 80418,
+    "sha256": "e32f285043a7548d7dac79f0585ceb6b46fc9c53d954430dc95dbfb771d0153b",
+    "status": "ok"
+  },
+  {
+    "id": "opus-encoder-source",
+    "url": "https://raw.githubusercontent.com/xiph/opus/v1.5.2/src/opus_encoder.c",
+    "resolved_url": "https://raw.githubusercontent.com/xiph/opus/v1.5.2/src/opus_encoder.c",
+    "bytes": 107512,
+    "sha256": "4f73e414e6e15c6e992c966f66752f4aa0c83fcd1f36c056eeb2848e9956c0ae",
+    "status": "ok"
+  },
+  {
+    "id": "neteq",
+    "url": "https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_coding/neteq/g3doc/index.md?format=TEXT",
+    "resolved_url": "https://webrtc.googlesource.com/src/+/refs/heads/main/modules/audio_coding/neteq/g3doc/index.md?format=TEXT",
+    "bytes": 7764,
+    "sha256": "6b392c650c806c73d6f10ab743892936a830029b4ce92075d132e729f8c48236",
+    "status": "ok"
+  },
+  {
+    "id": "aoo-repo",
+    "url": "https://api.github.com/repos/Spacechild1/aoo",
+    "resolved_url": "https://api.github.com/repos/Spacechild1/aoo",
+    "bytes": 5154,
+    "sha256": "acc4114a7e151fd052222b3a2074b07aa9ff45655f5ea4111a37ed7f0d9f3681",
+    "status": "ok"
+  },
+  {
+    "id": "sonobus-readme",
+    "url": "https://raw.githubusercontent.com/sonosaurus/sonobus/main/README.md",
+    "resolved_url": "https://raw.githubusercontent.com/sonosaurus/sonobus/main/README.md",
+    "bytes": 5627,
+    "sha256": "9a8a589ef68a5fa6fa62464bf33ec71daa1b91c5cefc8d5b1bf21998e534a47d",
+    "status": "ok"
+  },
+  {
+    "id": "sonobus-license",
+    "url": "https://raw.githubusercontent.com/sonosaurus/sonobus/main/LICENSE",
+    "resolved_url": "https://raw.githubusercontent.com/sonosaurus/sonobus/main/LICENSE",
+    "bytes": 35148,
+    "sha256": "bbe31cf3309e730ca8e18a0ff14ba59b30a2659fcc9822d139dfcd06d39c463d",
+    "status": "ok"
+  },
+  {
+    "id": "apple-realtime",
+    "url": "https://developer.apple.com/documentation/audiotoolbox/audio_workgroups/understanding_audio_workgroups",
+    "status": "error",
+    "error": "HTTP Error 404: Not Found"
+  },
+  {
+    "id": "aoo-readme",
+    "url": "https://raw.githubusercontent.com/Spacechild1/aoo/dc2a5be2962ba02d6cebe297f31f2774f34e7bc7/README.md",
+    "status": "ok",
+    "bytes": 6455,
+    "sha256": "ad92e0b88fdc2b90316f0c76ca7e83402bf5e0d4a50828b96164e9bb5c792189"
+  },
+  {
+    "id": "aoo-license",
+    "url": "https://raw.githubusercontent.com/Spacechild1/aoo/dc2a5be2962ba02d6cebe297f31f2774f34e7bc7/LICENSE",
+    "status": "ok",
+    "bytes": 2018,
+    "sha256": "b84ea83695e66f77364a6cdb6641a046f9720f825434ff35fcdf21e35a39e514"
+  },
+  {
+    "id": "aoo-cmake",
+    "url": "https://raw.githubusercontent.com/Spacechild1/aoo/dc2a5be2962ba02d6cebe297f31f2774f34e7bc7/CMakeLists.txt",
+    "status": "ok",
+    "bytes": 15894,
+    "sha256": "6141903ffdc367793a3c842d41394e0745a9b5eee4a167f0b83dbce0df59ca6d"
+  },
+  {
+    "id": "aoo-header",
+    "url": "https://raw.githubusercontent.com/Spacechild1/aoo/dc2a5be2962ba02d6cebe297f31f2774f34e7bc7/include/aoo_sink.h",
+    "status": "ok",
+    "bytes": 9569,
+    "sha256": "10a4cec5fd8740b95ce027a50a1a4f4b7ec1ef50b355a89e83c9a28556a156c7"
+  },
+  {
+    "id": "apple-workgroups",
+    "url": "https://developer.apple.com/tutorials/data/documentation/audiotoolbox/understanding-audio-workgroups.json",
+    "status": "ok",
+    "bytes": 10469,
+    "sha256": "cc8fbbefadbd3651f302bca6a4fbd9812c3052fb61e9aa4968e2e107445f4647"
+  },
+  {
+    "id": "quinn-doc",
+    "url": "https://docs.rs/quinn/0.11.12/quinn/struct.Connection.html",
+    "status": "ok",
+    "bytes": 94988,
+    "sha256": "a60b957a402a941e2081f2120d6a182b5fbc316ac71b36a7fb3b55add66578b4"
+  }
+]

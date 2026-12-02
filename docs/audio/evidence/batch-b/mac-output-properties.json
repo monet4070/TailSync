@@ -1,0 +1,11 @@
+{
+  "device_latency_device_frames" : 60,
+  "io_buffer_device_frames" : 512,
+  "kind" : "read_only_coreaudio_output_properties",
+  "nominal_device_rate" : 48000,
+  "safety_offset_device_frames" : 48,
+  "scope" : "HAL declarations only; not ADC\/DAC measured delay and not the fixed 48kHz app ring units",
+  "stream_latency_device_frames" : [
+    556
+  ]
+}

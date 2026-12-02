@@ -22,6 +22,11 @@
   },
   "description": "Encrypted settings stored alongside the app",
   "properties": {
+    "auto_save_network_images": {
+      "default": false,
+      "description": "Whether newly copied rich content on this device automatically downloads\nand stores referenced public network images. Disabled by default and\nnever triggered by remote peers or existing history entries.",
+      "type": "boolean"
+    },
     "connection_mode": {
       "allOf": [
         {
@@ -53,6 +58,11 @@
     "language": {
       "$ref": "#/definitions/LanguageContract",
       "default": "en"
+    },
+    "lazy_clipboard_enabled": {
+      "default": true,
+      "description": "Whether large text, images and rich clipboard content use delayed rendering\nand fetch on paste. Small plain text (<= 64 KiB) still syncs eagerly;\nfiles use their separate resumable transfer path.",
+      "type": "boolean"
     },
     "notifications_enabled": {
       "default": true,
@@ -116,11 +126,13 @@
     }
   },
   "required": [
+    "auto_save_network_images",
     "connection_mode",
     "enabled_peers",
     "history_limit",
     "history_shortcut",
     "language",
+    "lazy_clipboard_enabled",
     "notifications_enabled",
     "paired_peer_endpoints",
     "progress_bar_enabled",

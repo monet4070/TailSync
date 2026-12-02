@@ -114,17 +114,43 @@ pub(super) async fn run_periodic_maintenance<F, Fut>(
 
 /// Periodically remove expired incoming/outgoing transfer state. The file
 /// walk is blocking I/O and therefore runs outside the async executor.
-pub(super) async fn run_expired_transfer_maintenance(shutdown: watch::Receiver<bool>) {
-    run_periodic_maintenance(
-        shutdown,
-        EXPIRED_TRANSFER_MAINTENANCE_INTERVAL,
-        || async {
-            if let Err(error) = tokio::task::spawn_blocking(sync::cleanup_expired_transfers).await {
-                warn!("Expired-transfer maintenance task failed: {error}");
-            }
-        },
-    )
+pub(super) async fn run_expired_transfer_maintenance(
+    shutdown: watch::Receiver<bool>,
+    database: Arc<Mutex<db::HistoryDB>>,
+) {
+    run_periodic_maintenance(shutdown, EXPIRED_TRANSFER_MAINTENANCE_INTERVAL, move || {
+        let database = database.clone();
+        async move { run_transfer_maintenance_tick(&database).await }
+    })
     .await;
+}
+
+/// Orphan payloads must be older than this before the sweep removes them, so the
+/// sweep cannot race a transfer that is still being written.
+const ORPHAN_SWEEP_GRACE: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// One maintenance tick: drop expired transfer state, then reconcile the external
+/// payload files against the rows that still exist.
+///
+/// A committed row delete is not evidence that its payload left the disk — the
+/// post-commit removal can fail on a busy or read-only file and the row is already
+/// gone — so the sweep is what actually reclaims that space.
+pub(super) async fn run_transfer_maintenance_tick(database: &Arc<Mutex<db::HistoryDB>>) {
+    if let Err(error) = tokio::task::spawn_blocking(sync::cleanup_expired_transfers).await {
+        warn!("Expired-transfer maintenance task failed: {error}");
+    }
+    let database = Arc::clone(database);
+    if let Err(error) = tokio::task::spawn_blocking(move || {
+        let mut history = database.blocking_lock();
+        history.retry_deferred_checkpoint();
+        match history.sweep_orphan_payloads(ORPHAN_SWEEP_GRACE) {
+            Ok(0) => {}
+            Ok(removed) => info!("Swept {removed} orphaned history payloads"),
+            Err(error) => warn!("Orphan payload sweep failed: {error}"),
+        }
+    }).await {
+        warn!("History maintenance task failed: {error}");
+    }
 }
 
 pub(super) async fn send_file_batch_to_peers(
@@ -188,9 +214,19 @@ pub(super) async fn send_file_batch_to_peers(
             if let Some(selection_id) = selection_id {
                 let _ = sync::remove_outgoing_selection(selection_id);
             }
-            let message = error.to_string();
-            warn!("File batch rejected: {message}");
-            notify_file_batch_error(&runtime, &settings, &message).await;
+            // Keep the detailed, path-bearing form in the log; only the
+            // path-free message is allowed to reach the user.
+            warn!("File batch rejected: {error}");
+            match error.file_selection_rejection() {
+                Some(sync::FileSelectionRejection::Symlink) => {
+                    tailsync_core::sync_warning::record_file_selection_symlink();
+                }
+                Some(sync::FileSelectionRejection::Folder) => {
+                    tailsync_core::sync_warning::record_file_selection_folder();
+                }
+                None => {}
+            }
+            notify_file_batch_error(&runtime, &settings, &error.user_message()).await;
             return;
         }
         Err(error) => {
@@ -265,6 +301,9 @@ pub(super) async fn send_file_batch_to_peers(
     });
 
     let no_eligible_peers = peers.is_empty();
+    // File batches stay on the durable 24-hour resumable transfer path so
+    // outgoing manifests are only completed/removed after actual file bytes
+    // are delivered and verified by each peer (ADR-010).
     let (delivered_peers, mut failures) =
         deliver_prepared_batch_to_peers(prepared.clone(), peers, pool.clone()).await;
     if no_eligible_peers {
@@ -353,7 +392,7 @@ pub(super) async fn send_file_batch_to_peers(
     info!("File batch {batch_id_hex} delivered to {delivered} peer(s)");
 }
 
-async fn deliver_prepared_batch_to_peers(
+pub(super) async fn deliver_prepared_batch_to_peers(
     prepared: Arc<sync::PreparedFileBatch>,
     peers: Vec<network::tailscale::PeerInfo>,
     pool: Arc<Mutex<network::ConnectionPool>>,
@@ -385,7 +424,7 @@ async fn deliver_prepared_batch_to_peers(
                 recovery_pool
                     .lock()
                     .await
-                    .disconnect_hostname(&recovery_peer.hostname);
+                    .disconnect_file_transfer(&recovery_peer.hostname);
             }
             (hostname, fingerprint, result)
         });

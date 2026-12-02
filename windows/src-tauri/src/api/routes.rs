@@ -98,6 +98,35 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
         }
     };
     match command {
+        BuiltinCommand::AudioStatus
+        | BuiltinCommand::AudioEvaluate
+        | BuiltinCommand::AudioStart
+        | BuiltinCommand::AudioAccept
+        | BuiltinCommand::AudioStop
+        | BuiltinCommand::AudioVolume
+        | BuiltinCommand::AudioOutput
+        | BuiltinCommand::AudioReports
+        | BuiltinCommand::AudioExportReport => {
+            match crate::audio::dispatch(
+                &req.cmd,
+                req.audio.unwrap_or_else(|| serde_json::json!({})),
+                state.identity.clone(),
+                state.settings.clone(),
+            )
+            .await
+            {
+                Ok(data) => Response {
+                    ok: true,
+                    data: Some(data),
+                    error: None,
+                },
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(error.to_string()),
+                },
+            }
+        }
         BuiltinCommand::Ping => Response {
             ok: true,
             data: None,
@@ -184,12 +213,21 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
 
         BuiltinCommand::RestoreFileBatch => {
             let result = match req.batch_id.as_deref() {
-                Some(batch_id) => crate::commands::materialize_file_batch_paths(
-                    state.db.clone(),
-                    batch_id.to_string(),
-                )
-                .await
-                .and_then(|paths| crate::clipboard_file::write_clipboard_files(&paths)),
+                Some(batch_id) => {
+                    match crate::commands::materialize_file_batch_paths(
+                        state.db.clone(),
+                        batch_id.to_string(),
+                    )
+                    .await
+                    {
+                        Ok(paths) => {
+                            let mut engine = state.sync_engine.lock().await;
+                            engine.supersede_file_clipboard();
+                            crate::clipboard_file::write_clipboard_files(&paths)
+                        }
+                        Err(error) => Err(error),
+                    }
+                }
                 None => Err("missing batch_id".to_string()),
             };
             if result.is_ok() {
@@ -216,8 +254,21 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
 
         BuiltinCommand::GetSyncWarning => Response {
             ok: true,
-            data: serde_json::to_value(tailsync_core::sync_warning::take()).ok(),
+            data: serde_json::to_value(tailsync_core::sync_warning::peek()).ok(),
             error: None,
+        },
+
+        BuiltinCommand::AckSyncWarning => match req.ack_warning_id {
+            Some(id) => Response {
+                ok: true,
+                data: serde_json::to_value(tailsync_core::sync_warning::ack(id)).ok(),
+                error: None,
+            },
+            None => Response {
+                ok: false,
+                data: None,
+                error: Some("ack_sync_warning requires ack_warning_id".to_string()),
+            },
         },
 
         BuiltinCommand::GetHistoryCapabilities => Response {
@@ -271,21 +322,32 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
 
         BuiltinCommand::StartPairing => {
             let address = req.address.as_deref().unwrap_or_default().trim();
-            if address.is_empty() {
+            if address.is_empty() && req.lan_only != Some(true) {
                 return Response {
                     ok: false,
                     data: None,
                     error: Some("missing peer address".into()),
                 };
             }
-            match network::start_pairing(
-                state.pairing.clone(),
-                state.identity.clone(),
-                state.settings.clone(),
-                address,
-            )
-            .await
-            {
+            let start_pairing = if req.lan_only == Some(true) {
+                network::start_manual_lan_pairing_classified(
+                    state.pairing.clone(),
+                    state.identity.clone(),
+                    state.settings.clone(),
+                    address,
+                    req.pairing_attempt_id,
+                )
+                .await
+            } else {
+                network::start_pairing_classified(
+                    state.pairing.clone(),
+                    state.identity.clone(),
+                    state.settings.clone(),
+                    address,
+                )
+                .await
+            };
+            match start_pairing {
                 Ok(()) => Response {
                     ok: true,
                     data: Some(
@@ -298,7 +360,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     data: Some(
                         serde_json::to_value(state.pairing.status().await).unwrap_or_default(),
                     ),
-                    error: Some(error),
+                    error: Some(error.to_string()),
                 },
             }
         }
@@ -321,11 +383,27 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
             },
         },
 
-        BuiltinCommand::CancelPairing => Response {
-            ok: true,
-            data: Some(serde_json::to_value(state.pairing.cancel().await).unwrap_or_default()),
-            error: None,
-        },
+        BuiltinCommand::CancelPairing => {
+            let result = if let Some(session_id) = req.pairing_session_id {
+                Ok(state.pairing.cancel_session(session_id).await)
+            } else if let Some(id) = req.pairing_attempt_id {
+                state.pairing.cancel_manual_handshake(&id).await
+            } else {
+                Ok(state.pairing.cancel().await)
+            };
+            match result {
+                Ok(status) => Response {
+                    ok: true,
+                    data: Some(serde_json::to_value(status).unwrap_or_default()),
+                    error: None,
+                },
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(error.to_string()),
+                },
+            }
+        }
 
         BuiltinCommand::CreateRemotePairingInvite => match network::create_remote_pairing_invite(
             state.pairing.clone(),
@@ -436,14 +514,17 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     error: Some("missing id".into()),
                 };
             };
-            let result = tailsync_runtime::history::HistoryOperations::image_payload_async(
+            let result = tailsync_runtime::history_display::image_payload_checked_async(
                 state.db.clone(),
                 id,
+                req.cache_key,
+                crate::clipboard_composite::native_analyzer(),
+                tailsync_core::cancellation::Cancellation::default(),
             )
             .await;
             match result {
-                Ok(data) => {
-                    let image = match crate::protocol::PackedImage::try_from(data.as_slice()) {
+                Ok(mut data) => {
+                    let image = match crate::protocol::PackedImage::try_from(data.data.as_slice()) {
                         Ok(image) => image,
                         Err(error) => {
                             return Response {
@@ -458,7 +539,8 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                     // The full-size RGBA (up to 32 MiB) is now dead; release it
                     // before base64-encoding the ~100 KB thumbnail so the large
                     // buffer and the encoded copy never coexist.
-                    drop(data);
+                    let cache_key = data.cache_key.clone();
+                    data.data = Vec::new();
                     use base64::Engine;
                     let b64 = base64::engine::general_purpose::STANDARD.encode(&thumb);
                     Response {
@@ -467,6 +549,7 @@ pub(super) async fn handle_cmd(req: Request, state: &ApiState) -> Response {
                             "width": tw,
                             "height": th,
                             "rgba_b64": b64,
+                            "cache_key": cache_key,
                         })),
                         error: None,
                     }

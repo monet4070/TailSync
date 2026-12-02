@@ -1,0 +1,31 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.65s
+     Running unittests src/lib.rs (target/debug/deps/tailsync_audio-06519951ec84d660)
+
+running 2 tests
+test jitter::tests::initial_burst_starts_recent_audio_without_active_stream_resyncs ... FAILED
+test jitter::tests::initial_backlog_does_not_keep_postponing_startup_deadline ... FAILED
+
+failures:
+
+---- jitter::tests::initial_burst_starts_recent_audio_without_active_stream_resyncs stdout ----
+
+thread 'jitter::tests::initial_burst_starts_recent_audio_without_active_stream_resyncs' (5663361) panicked at shared/tailsync-audio/src/jitter.rs:196:9:
+assertion `left == right` failed
+  left: 4
+ right: 0
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- jitter::tests::initial_backlog_does_not_keep_postponing_startup_deadline stdout ----
+
+thread 'jitter::tests::initial_backlog_does_not_keep_postponing_startup_deadline' (5663360) panicked at shared/tailsync-audio/src/jitter.rs:209:61:
+called `Option::unwrap()` on a `None` value
+
+
+failures:
+    jitter::tests::initial_backlog_does_not_keep_postponing_startup_deadline
+    jitter::tests::initial_burst_starts_recent_audio_without_active_stream_resyncs
+
+test result: FAILED. 0 passed; 2 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p tailsync-audio --lib`

@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "kind": "channel_bias_calibration",
+  "status": "SYNTHETIC_ONLY",
+  "issues": [],
+  "metadata": {
+    "schema": 1,
+    "origin": "synthetic",
+    "capture_chain_id": "synthetic-two-channel-v1",
+    "capture_device": "generated samples; no physical device",
+    "reference_point": "synthetic output stand-in",
+    "wiring": "common-index two-channel arrays in one WAV",
+    "clock_topology": "single_device_shared_clock",
+    "common_clock_confirmed": true,
+    "dsp_disabled_confirmed": true,
+    "sample_rate": 48000,
+    "channel_map": [
+      1,
+      2
+    ],
+    "routing": "same_output_split_to_two_inputs"
+  },
+  "sample_rate": 48000,
+  "channel_map": [
+    1,
+    2
+  ],
+  "rules": {
+    "version": 1,
+    "match_min_correlation": 0.65,
+    "ambiguity_min_ratio": 1.35,
+    "peak_exclusion_ms": 2.0,
+    "active_reference_rms": 0.0001,
+    "silence_ratio": 0.1,
+    "similarity_min_correlation": 0.3,
+    "analysis_window_ms": 20.0,
+    "hop_ms": 10.0,
+    "minimum_calibration_matches": 20,
+    "minimum_valid_ratio": 0.9,
+    "maximum_calibration_spread_ms": 2.0,
+    "maximum_calibration_drift_ppm": 10.0
+  },
+  "recording_sha256": "37a03d0805816e46efe98c15e19a8fae08ee51e8361d2c6809d1a9ef914f82eb",
+  "signal_manifest_sha256": "88bbe5a9008c94c1131456d1b345f1a3ab1494459eb353e296a8276f92dfe446",
+  "signal_family": "numpy-pcg64-bandlimited-v1",
+  "valid_pairs": 40,
+  "expected_pairs": 40,
+  "valid_ratio": 1.0,
+  "bias_ms": 1.2500000224566368,
+  "spread_p95_ms": 2.695670142105477e-07,
+  "bias_drift_ppm": 2.0688280941212016e-06,
+  "uncertainty_budget_ms": 0.020833602900347543,
+  "uncertainty_note": "Observed p95 channel-bias residual plus one capture sample; not a statistical confidence bound or DAC/ADC absolute latency.",
+  "raw_delay_ms": {
+    "count": 40,
+    "p50": 1.2500000224566368,
+    "p95": 1.250000255153039,
+    "p99": 1.2500003794375272,
+    "maximum": 1.250000423429204,
+    "minimum": 1.2499997538689058
+  },
+  "pairs_preview": [
+    {
+      "id": 0,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 57829.99999772795,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.086200667086005,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 57889.999992082754,
+        "correlation": 0.999999956247237,
+        "ambiguity_ratio": 7.086186664562751,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998823917242
+    },
+    {
+      "id": 1,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 92815.99998967355,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.107470825391058,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 92875.99999904915,
+        "correlation": 0.99999994698345,
+        "ambiguity_ratio": 8.10731447861853,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001953249011
+    },
+    {
+      "id": 2,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 126878.99998586792,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.097908299676927,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 126938.99998564328,
+        "correlation": 0.9999999628884533,
+        "ambiguity_ratio": 6.097930404602205,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499999953200434
+    },
+    {
+      "id": 3,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 158842.99999802967,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.05121030012521,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 158903.00000427666,
+        "correlation": 0.9999999655762577,
+        "ambiguity_ratio": 7.382774601919998,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001301456602
+    }
+  ]
+}

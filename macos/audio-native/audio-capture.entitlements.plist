@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+    <!-- CoreAudio's process-tap input pipeline requires this with Hardened Runtime.
+         The adapter opens only a process tap, never a microphone device. -->
+    <key>com.apple.security.device.audio-input</key><true/>
+</dict></plist>

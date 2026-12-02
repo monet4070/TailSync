@@ -1,13 +1,13 @@
 [package]
 name = "tailsync"
-version = "2.3.1"
+version = "2.3.2"
 description = "Encrypted cross-platform clipboard sync over LAN or Tailscale"
 authors = ["monet"]
 edition = "2021"
 license = "MIT"
 
 [package.metadata.bundle]
-identifier = "com.tailsync.app"
+identifier = "com.tailsync.desktop"
 publisher = "TailSync"
 
 [lib]
@@ -18,6 +18,8 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+tailsync-audio = { path = "../../shared/tailsync-audio" }
+anyhow = "1"
 tailsync-core = { path = "../../shared/rust-core" }
 tailsync-runtime = { path = "../../shared/tailsync-runtime" }
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
@@ -52,15 +54,17 @@ tauri-plugin-autostart = "2.5.1"
 tailsync-runtime = { path = "../../shared/tailsync-runtime", features = ["test-support"] }
 tailsync-core = { path = "../../shared/rust-core", features = ["test-support"] }
 
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+windows-sys = { version = "0.61", features = ["Win32_System_RemoteDesktop", "Win32_System_StationsAndDesktops"] }
+
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-app-kit = { version = "0.3", features = ["NSPasteboard"] }
 flate2 = "1"
 tar = "0.4"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-tauri-winrt-notification = "0.7.3"
-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "UI_Notifications", "Data_Xml_Dom", "Foundation"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_DataExchange", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 zip = { version = "8", default-features = false, features = ["deflate"] }
 
 [features]
@@ -68,9 +72,14 @@ default = ["custom-protocol", "protocol-file-sliding-window", "protocol-image-co
 custom-protocol = ["tauri/custom-protocol"]
 protocol-file-sliding-window = ["tailsync-core/protocol-file-sliding-window"]
 protocol-image-compressed-chunks = ["tailsync-core/protocol-image-compressed-chunks"]
+protocol-composite-clipboard = ["tailsync-core/protocol-composite-clipboard"]
 
 [profile.release]
 strip = "symbols"
 lto = "thin"
 codegen-units = 1
 opt-level = "s"
+
+# Keep host proc-macro dylibs loadable on current macOS dyld. Product binaries still strip symbols.
+[profile.release.build-override]
+strip = "none"

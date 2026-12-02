@@ -1,17 +1,37 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
-use std::sync::OnceLock;
+use std::sync::{Mutex as StdMutex, OnceLock};
 use tokio::net::UdpSocket;
 use tokio::time::{timeout, Duration, Instant};
 
 use super::tailscale::{LocalInfo, PeerInfo};
 use super::{ConnectionInterface, PeerCandidate, PeerStatus, TCP_PORT};
+use tailsync_core::peer::directory::{
+    is_virtual_interface_name, rank_local_lan_ips, LocalInterfaceCandidate,
+};
 use tailsync_core::peer::discovery_admission::DiscoveryAdmission;
+use tailsync_core::peer::lan_hints::{
+    parse_manual_lan_probe_ip, LanHintStore, ManualLanProbeError, MAX_HINTS_PER_PEER,
+};
 
 const DISCOVERY_PORT: u16 = 19889;
 const DISCOVERY_REQUEST: &[u8] = b"TAILSYNC_DISCOVER_V1";
 const DISCOVERY_WINDOW: Duration = Duration::from_millis(650);
+const MANUAL_PROBE_WINDOW: Duration = Duration::from_millis(1000);
+
+static LAN_HINTS: OnceLock<StdMutex<LanHintStore>> = OnceLock::new();
+
+fn lan_hints() -> &'static StdMutex<LanHintStore> {
+    LAN_HINTS.get_or_init(|| StdMutex::new(LanHintStore::new()))
+}
+
+pub(super) fn clear_lan_hints() {
+    lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clear();
+}
 
 #[derive(Debug, Serialize, Deserialize)]
 struct DiscoveryResponse {
@@ -60,25 +80,82 @@ pub fn local_hostname() -> String {
         .clone()
 }
 
-fn local_ip() -> String {
-    // Derive the advertised LAN address from the machine's own interfaces.
-    // A default-route probe (connecting a UDP socket to a public address)
-    // reports a VPN/tunnel address when a proxy or full-tunnel is active, and
-    // `0.0.0.0` when there is no default route.
-    let addresses = if_addrs::get_if_addrs()
+fn is_physical_macos_interface(name: &str) -> bool {
+    name.starts_with("en")
+        && name.len() > 2
+        && name[2..]
+            .chars()
+            .all(|character| character.is_ascii_digit())
+        && !is_virtual_interface_name(name)
+}
+
+/// Ranked local LAN IPv4 addresses (physical Wi-Fi/Ethernet first, virtual
+/// bridges last), bounded for in-band authenticated handshake advertisement.
+pub fn local_lan_ips() -> Vec<String> {
+    let candidates = if_addrs::get_if_addrs()
         .map(|interfaces| {
             interfaces
                 .into_iter()
                 .filter(|interface| {
                     interface.is_oper_up() && !interface.is_loopback() && !interface.is_p2p
                 })
-                .map(|interface| interface.ip())
+                .map(|interface| LocalInterfaceCandidate {
+                    preferred_physical: is_physical_macos_interface(&interface.name),
+                    ip: interface.ip(),
+                    name: interface.name,
+                })
                 .collect::<Vec<_>>()
         })
         .unwrap_or_default();
-    tailsync_core::peer::directory::select_local_lan_ip(addresses)
+    rank_local_lan_ips(candidates, MAX_HINTS_PER_PEER)
+        .into_iter()
         .map(|ip| ip.to_string())
-        .unwrap_or_default()
+        .collect()
+}
+
+pub fn local_ip() -> String {
+    // Derive the advertised LAN address from the machine's own interfaces.
+    // A default-route probe (connecting a UDP socket to a public address)
+    // reports a VPN/tunnel address when a proxy or full-tunnel is active, and
+    // `0.0.0.0` when there is no default route.
+    local_lan_ips().into_iter().next().unwrap_or_default()
+}
+
+pub fn record_authenticated_lan_hints(hostname: &str, advertised: &[String]) -> bool {
+    let local_ips = local_addresses();
+    lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .record_authenticated(hostname, advertised, &local_ips)
+}
+
+pub fn clear_peer_lan_hints(hostname: &str) {
+    lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clear_peer(hostname);
+}
+
+pub fn authenticated_lan_hints(hostname: &str) -> Vec<Ipv4Addr> {
+    let local_ips = local_addresses();
+    lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .peer_hints(hostname)
+        .into_iter()
+        .filter(|ip| !local_ips.contains(&IpAddr::V4(*ip)))
+        .collect()
+}
+
+fn all_lan_hint_targets() -> Vec<SocketAddr> {
+    let local_ips = local_addresses();
+    lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .all_probe_targets(&local_ips, std::time::SystemTime::now())
+        .into_iter()
+        .map(|ip| SocketAddr::from((ip, DISCOVERY_PORT)))
+        .collect()
 }
 
 fn local_addresses() -> HashSet<IpAddr> {
@@ -102,6 +179,7 @@ fn is_remote_response(
         && response.version == 1
         && response.tcp_port == TCP_PORT
         && response.hostname != hostname
+        && !response.hostname.trim().is_empty()
         && !local_ips.contains(&source_ip)
 }
 
@@ -120,12 +198,17 @@ fn lan_broadcast_targets() -> Vec<SocketAddr> {
             }
         }
     }
+    for hint in all_lan_hint_targets() {
+        targets.insert(hint);
+    }
     targets.into_iter().collect()
 }
 
-async fn probe_targets(
+async fn probe_targets_with_window(
     targets: Vec<SocketAddr>,
     interface: ConnectionInterface,
+    window: Duration,
+    unicast_only: bool,
 ) -> Result<Vec<PeerInfo>, String> {
     let socket = UdpSocket::bind("0.0.0.0:0")
         .await
@@ -136,7 +219,7 @@ async fn probe_targets(
     let started = Instant::now();
     let mut sent = 0usize;
     let mut last_error = None;
-    for target in targets {
+    for target in &targets {
         match socket.send_to(DISCOVERY_REQUEST, target).await {
             Ok(_) => sent += 1,
             Err(error) => last_error = Some(error),
@@ -153,7 +236,7 @@ async fn probe_targets(
 
     let hostname = local_hostname();
     let local_ips = local_addresses();
-    let deadline = Instant::now() + DISCOVERY_WINDOW;
+    let deadline = Instant::now() + window;
     let mut buffer = [0u8; 1024];
     let mut seen = HashSet::<(String, IpAddr)>::new();
     let mut peers = Vec::new();
@@ -167,6 +250,9 @@ async fn probe_targets(
         let Ok(Ok((length, source))) = received else {
             break;
         };
+        if unicast_only && !targets.contains(&source) {
+            continue;
+        }
         let Ok(response) = serde_json::from_slice::<DiscoveryResponse>(&buffer[..length]) else {
             continue;
         };
@@ -199,6 +285,9 @@ async fn probe_targets(
             current_address: None,
             status: PeerStatus::Online,
         });
+        if unicast_only && targets.len() == 1 {
+            break;
+        }
     }
 
     peers.sort_by(|a, b| a.hostname.cmp(&b.hostname));
@@ -206,15 +295,77 @@ async fn probe_targets(
 }
 
 pub async fn discover() -> Result<(LocalInfo, Vec<PeerInfo>), String> {
-    let peers = probe_targets(lan_broadcast_targets(), ConnectionInterface::Lan).await?;
+    let peers = probe_targets_with_window(
+        lan_broadcast_targets(),
+        ConnectionInterface::Lan,
+        DISCOVERY_WINDOW,
+        false,
+    )
+    .await?;
+    let local_address = local_ip();
+    let candidates = local_address
+        .parse::<IpAddr>()
+        .ok()
+        .filter(|address| !address.is_unspecified())
+        .map(|_| PeerCandidate::new(ConnectionInterface::Lan, local_address.clone()))
+        .into_iter()
+        .collect();
     Ok((
         LocalInfo {
             hostname: local_hostname(),
-            tailscale_ip: local_ip(),
-            candidates: Vec::new(),
+            tailscale_ip: local_address,
+            candidates,
         },
         peers,
     ))
+}
+
+pub fn validate_manual_lan_address(address: &str, mode: &str) -> Result<Ipv4Addr, String> {
+    let ip = parse_manual_lan_probe_ip(address, mode)?;
+    if local_addresses().contains(&IpAddr::V4(ip)) {
+        return Err("Cannot use this device's own LAN address".to_string());
+    }
+    Ok(ip)
+}
+
+pub async fn probe_lan_address(
+    address: &str,
+    settings: &tokio::sync::Mutex<crate::crypto::Settings>,
+) -> Result<PeerInfo, ManualLanProbeError> {
+    let (ip, mode, generation) = {
+        let settings = settings.lock().await;
+        let mode = settings.connection_mode.clone();
+        let ip = validate_manual_lan_address(address, &mode)
+            .map_err(ManualLanProbeError::InvalidArgument)?;
+        let generation = lan_hints()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .generation();
+        (ip, mode, generation)
+    };
+    let target = SocketAddr::from((ip, DISCOVERY_PORT));
+    let peers = probe_targets_with_window(
+        vec![target],
+        ConnectionInterface::Lan,
+        MANUAL_PROBE_WINDOW,
+        true,
+    )
+    .await
+    .map_err(ManualLanProbeError::Unavailable)?;
+    let Some(peer) = peers.into_iter().next() else {
+        return Err(ManualLanProbeError::NoResponse(ip));
+    };
+    let settings = settings.lock().await;
+    let mut hints = lan_hints()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    if settings.connection_mode != mode || hints.generation() != generation {
+        return Err(ManualLanProbeError::Unavailable(
+            "Connection mode changed during LAN discovery".to_string(),
+        ));
+    }
+    hints.record_manual_target(ip, std::time::SystemTime::now());
+    Ok(peer)
 }
 
 pub async fn probe_addresses(
@@ -232,7 +383,7 @@ pub async fn probe_addresses(
     if targets.is_empty() {
         return Ok(Vec::new());
     }
-    probe_targets(targets, interface).await
+    probe_targets_with_window(targets, interface, DISCOVERY_WINDOW, true).await
 }
 
 pub async fn start_responder() {
@@ -296,6 +447,40 @@ mod tests {
     use super::{is_remote_response, DiscoveryResponse};
     use std::collections::HashSet;
 
+    #[test]
+    fn lan_discovery_response_fields_are_pinned() {
+        // Part of the accepted anonymous-visible set; the LAN answer is readable by
+        // anyone on the link before any handshake. See
+        // docs/security/anonymous-visible-fields.md.
+        let response = DiscoveryResponse {
+            app: "tailsync".into(),
+            version: 1,
+            hostname: "host".into(),
+            tcp_port: 19890,
+            iroh_endpoint_id: Some("endpoint-id".into()),
+            iroh_rtt: true,
+        };
+        let value = serde_json::to_value(&response).unwrap();
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "app",
+                "hostname",
+                "iroh_endpoint_id",
+                "iroh_rtt",
+                "tcp_port",
+                "version"
+            ]
+        );
+    }
+
     fn response(hostname: &str) -> DiscoveryResponse {
         DiscoveryResponse {
             app: "tailsync".into(),
@@ -329,5 +514,51 @@ mod tests {
             "macbook",
             &local_ips,
         ));
+    }
+
+    #[test]
+    fn authenticated_lan_hints_enter_and_leave_lan_discovery_targets() {
+        use super::{
+            authenticated_lan_hints, clear_peer_lan_hints, lan_broadcast_targets,
+            record_authenticated_lan_hints, DISCOVERY_PORT,
+        };
+        use std::net::{Ipv4Addr, SocketAddr};
+
+        let host = "hint-test-peer-unique";
+        clear_peer_lan_hints(host);
+        assert!(record_authenticated_lan_hints(
+            host,
+            &["10.250.251.12".to_string(), "8.8.8.8".to_string()],
+        ));
+        assert_eq!(
+            authenticated_lan_hints(host),
+            vec![Ipv4Addr::new(10, 250, 251, 12)]
+        );
+        let target = SocketAddr::from((Ipv4Addr::new(10, 250, 251, 12), DISCOVERY_PORT));
+        assert!(lan_broadcast_targets().contains(&target));
+
+        clear_peer_lan_hints(host);
+        assert!(authenticated_lan_hints(host).is_empty());
+        assert!(!lan_broadcast_targets().contains(&target));
+    }
+
+    #[tokio::test]
+    async fn manual_probe_rejects_invalid_and_disallowed_modes_before_network_io() {
+        use super::{probe_lan_address, ManualLanProbeError};
+        for (mode, address) in [
+            ("iroh_only", "10.29.25.5"),
+            ("auto", "8.8.8.8"),
+            ("lan_only", "100.108.255.2"),
+            ("auto", "127.0.0.1"),
+        ] {
+            let settings = tokio::sync::Mutex::new(crate::crypto::Settings {
+                connection_mode: mode.into(),
+                ..Default::default()
+            });
+            assert!(matches!(
+                probe_lan_address(address, &settings).await,
+                Err(ManualLanProbeError::InvalidArgument(_))
+            ));
+        }
     }
 }

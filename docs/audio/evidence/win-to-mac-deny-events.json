@@ -1,0 +1,162 @@
+[
+  {
+    "device": "macos",
+    "elapsed": 0.09,
+    "event": "identity",
+    "hostname": "audio-probe-macos",
+    "public_key": "6PGkKvMZ5pwX7T6xb2Fr9PIY3erXM2fmYcRUlEKrBGw="
+  },
+  {
+    "device": "windows",
+    "elapsed": 0.127,
+    "event": "identity",
+    "hostname": "audio-probe-windows",
+    "public_key": "NZ8IV1F6NaO0blC2uQTZRy3wciPxBT2kDTDuI3odsWI="
+  },
+  {
+    "device": "macos",
+    "elapsed": 0.127,
+    "event": "listening"
+  },
+  {
+    "device": "macos",
+    "elapsed": 0.129,
+    "audio": {
+      "available": true,
+      "peer": null,
+      "phase": "idle",
+      "reason": null,
+      "role": null,
+      "session": null,
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  },
+  {
+    "device": "windows",
+    "elapsed": 0.146,
+    "audio": {
+      "available": true,
+      "peer": "audio-probe-macos",
+      "phase": "connecting",
+      "reason": null,
+      "role": "send",
+      "session": [
+        72,
+        104,
+        185,
+        152,
+        9,
+        87,
+        60,
+        144,
+        66,
+        173,
+        6,
+        70,
+        186,
+        83,
+        117,
+        21
+      ],
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  },
+  {
+    "device": "macos",
+    "elapsed": 0.63,
+    "audio": {
+      "available": true,
+      "peer": "audio-probe-windows",
+      "phase": "awaiting_acceptance",
+      "reason": null,
+      "role": "receive",
+      "session": [
+        72,
+        104,
+        185,
+        152,
+        9,
+        87,
+        60,
+        144,
+        66,
+        173,
+        6,
+        70,
+        186,
+        83,
+        117,
+        21
+      ],
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  },
+  {
+    "device": "windows",
+    "elapsed": 0.643,
+    "audio": {
+      "available": true,
+      "peer": "audio-probe-macos",
+      "phase": "awaiting_remote_acceptance",
+      "reason": null,
+      "role": "send",
+      "session": [
+        72,
+        104,
+        185,
+        152,
+        9,
+        87,
+        60,
+        144,
+        66,
+        173,
+        6,
+        70,
+        186,
+        83,
+        117,
+        21
+      ],
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  },
+  {
+    "device": "macos",
+    "elapsed": 1.13,
+    "audio": {
+      "available": true,
+      "peer": null,
+      "phase": "idle",
+      "reason": "audio request declined",
+      "role": null,
+      "session": null,
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  },
+  {
+    "device": "windows",
+    "elapsed": 1.15,
+    "audio": {
+      "available": true,
+      "peer": null,
+      "phase": "idle",
+      "reason": "IO error: early eof while reading encrypted record length",
+      "role": null,
+      "session": null,
+      "stats": null,
+      "volume": 1.0
+    },
+    "event": "status"
+  }
+]

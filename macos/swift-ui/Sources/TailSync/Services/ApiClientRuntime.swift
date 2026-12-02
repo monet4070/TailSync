@@ -19,7 +19,6 @@ extension ApiClient {
     guard let data = response["data"],
       let encoded = try? JSONSerialization.data(withJSONObject: data),
       let capabilities = try? JSONDecoder().decode(LocalCapabilities.self, from: encoded),
-      capabilities.schemaVersion == 1,
       (capabilities.wireVersion == 4 || capabilities.wireVersion == 5),
       !capabilities.platform.isEmpty,
       capabilities.maxPreviewBytes == UInt64(HistoryPreviewData.maxBytes),
@@ -51,6 +50,8 @@ extension ApiClient {
       let id: UInt64
       let level: String
       let message: String
+      let code: String?
+      let arrival: ContractClipboardArrival?
     }
 
     let revision: UInt64
@@ -60,6 +61,10 @@ extension ApiClient {
     let syncEnabled: Bool
     let status: DaemonStatus
     let notifications: [Notification]
+    /// Oldest notification id the daemon can still serve, and the daemon's process
+    /// identity. Zero means the daemon predates these fields.
+    let notificationEarliestAvailableId: UInt64
+    let serviceInstance: UInt64
   }
 
   /// Wait for a daemon-side state change instead of polling each subsystem.
@@ -91,17 +96,9 @@ extension ApiClient {
       let statusData = data["status"] as? [String: Any]
     else { return nil }
 
-    let notifications: [RuntimeSnapshot.Notification] =
-      (data["notifications"] as? [[String: Any]] ?? []).compactMap { value in
-        guard let id = (value["id"] as? NSNumber)?.uint64Value,
-          let message = value["message"] as? String
-        else { return nil }
-        return RuntimeSnapshot.Notification(
-          id: id,
-          level: value["level"] as? String ?? "error",
-          message: message
-        )
-      }
+    let notifications = contract.notifications.map {
+      RuntimeSnapshot.Notification(id: $0.id, level: $0.level, message: $0.message, code: $0.code, arrival: $0.arrival)
+    }
 
     return RuntimeSnapshot(
       revision: nextRevision,
@@ -110,7 +107,12 @@ extension ApiClient {
       storage: Self.decodeStorageStatus(data["storage"]),
       syncEnabled: data["sync_enabled"] as? Bool ?? true,
       status: Self.decodeDaemonStatus(statusData),
-      notifications: notifications
+      notifications: notifications,
+      // Read from the decoded contract: these are required fields, so an app and a
+      // daemon are upgraded together, exactly like every other non-nullable snapshot
+      // field. A fallback here would be dead code and would misrepresent the contract.
+      notificationEarliestAvailableId: contract.notification_earliest_available_id,
+      serviceInstance: contract.service_instance
     )
   }
 
@@ -155,11 +157,14 @@ extension ApiClient {
   }
 
   func ping() async -> Bool {
-    guard let response = try? await request(["cmd": "ping"]) else { return false }
+    guard let response = try? await request(["cmd": "ping"], waitForDaemonStartup: false) else {
+      return false
+    }
     return response["ok"] as? Bool == true
   }
 
   struct SyncWarning {
+    let id: UInt64
     let kind: String
     let peer: String
   }
@@ -168,11 +173,14 @@ extension ApiClient {
     guard let response = try? await request(["cmd": "get_sync_warning"]),
       response["ok"] as? Bool == true,
       let data = response["data"] as? [String: Any],
+      let id = data["id"] as? UInt64,
       let kind = data["kind"] as? String,
       let peer = data["peer"] as? String
     else { return nil }
-    return SyncWarning(kind: kind, peer: peer)
+    return SyncWarning(id: id, kind: kind, peer: peer)
   }
+
+  func acknowledgeSyncWarning(_ id: UInt64) async { _ = try? await request(["cmd": "ack_sync_warning", "ack_warning_id": id]) }
 
   struct UpdateInfo: Decodable {
     let current_version: String
@@ -226,7 +234,9 @@ extension ApiClient {
   }
 
   func requestShutdown() async -> Bool {
-    guard let response = try? await request(["cmd": "quit"]) else { return false }
+    guard let response = try? await request(["cmd": "quit"], waitForDaemonStartup: false) else {
+      return false
+    }
     return response["ok"] as? Bool == true
   }
 
@@ -271,4 +281,5 @@ extension ContractLocalCapabilities {
   var supportsBinaryPreview: Bool { supports_binary_preview }
   var supportsRuntimeSnapshot: Bool { supports_runtime_snapshot }
   var supportsStableErrors: Bool { supports_stable_errors }
+  var supportsDocumentPreview: Bool { document_preview_version == 1 }
 }

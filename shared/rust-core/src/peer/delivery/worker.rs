@@ -6,6 +6,7 @@ use tokio::time::{timeout, Duration};
 use tracing::Instrument;
 
 use crate::peer::types::{ActiveRoute, ConnectionInterface, ResolvedCandidate};
+use crate::secure::{ConnectionFailure, ConnectionFailureKind};
 
 use super::*;
 
@@ -34,6 +35,7 @@ pub struct WorkerConfig {
     /// Most recent discovery routes from the pool. Read only when starting a
     /// new connection so a route update cannot interrupt an active transfer.
     pub candidate_updates: Option<watch::Receiver<Vec<ResolvedCandidate>>>,
+    pub upgrade_lan_on_heartbeat: bool,
 }
 
 impl Default for WorkerConfig {
@@ -47,6 +49,7 @@ impl Default for WorkerConfig {
             delivery: DeliveryConfig::DEFAULT,
             retry_wakeup: Arc::new(Notify::new()),
             candidate_updates: None,
+            upgrade_lan_on_heartbeat: false,
         }
     }
 }
@@ -70,6 +73,21 @@ pub trait ConnectionAdapter: Send + Sync {
         candidates: &[ResolvedCandidate],
     ) -> Result<(Self::Connection, ResolvedCandidate), String>;
 
+    /// Typed connect used by the worker so protocol diagnostics are driven by
+    /// the failure *kind* instead of the flattened text. The default bridges
+    /// the legacy string `connect` conservatively as
+    /// [`ConnectionFailureKind::Unknown`] without scanning the message; real
+    /// adapters override it to preserve the structural classification.
+    async fn connect_classified(
+        &self,
+        hostname: &str,
+        candidates: &[ResolvedCandidate],
+    ) -> Result<(Self::Connection, ResolvedCandidate), ConnectionFailure> {
+        self.connect(hostname, candidates)
+            .await
+            .map_err(ConnectionFailure::unknown)
+    }
+
     /// Record an authenticated session for the route (forces `connected`).
     fn register_session(
         &self,
@@ -82,13 +100,32 @@ pub trait ConnectionAdapter: Send + Sync {
     fn record_protocol_error(&self, hostname: &str, error: &str);
     fn clear_protocol_error(&self, hostname: &str);
 
-    /// Refresh remembered Iroh candidates; returns true when a new preferred
-    /// route was learned (the worker then reselects the path).
+    /// Incorporate routes learned by an authenticated connection.
     async fn refresh_candidates(
         &self,
         hostname: &str,
         candidates: &mut Vec<ResolvedCandidate>,
     ) -> bool;
+
+    async fn heartbeat_payload(
+        &self,
+        _stream: &mut Self::Connection,
+        _interface: ConnectionInterface,
+    ) -> Vec<u8> {
+        Vec::new()
+    }
+
+    async fn record_heartbeat_payload(
+        &self,
+        _stream: &mut Self::Connection,
+        _interface: ConnectionInterface,
+        _payload: &[u8],
+    ) {
+    }
+
+    async fn lan_upgrade_candidates(&self, _hostname: &str) -> Vec<ResolvedCandidate> {
+        Vec::new()
+    }
 }
 
 async fn wait_for_shutdown(shutdown: &mut watch::Receiver<bool>) {
@@ -187,8 +224,15 @@ fn maintain_offline_queue(
     hostname: &str,
     ttl: Duration,
 ) {
-    if pending.is_some() {
-        return;
+    if let Some(frame) = pending.take() {
+        if !frame.is_expired(ttl) {
+            *pending = Some(frame);
+            return;
+        }
+        // A failed connect never reaches the connected delivery path. Expire
+        // its pending frame here as well, releasing its payload and admission
+        // before draining stale work from the queues.
+        complete_expired_frame(frame, hostname);
     }
     loop {
         let queued = match priority_rx.try_recv() {
@@ -221,13 +265,15 @@ fn maintain_offline_queue(
 pub async fn run_connection_worker<A: ConnectionAdapter>(
     adapter: &A,
     config: &WorkerConfig,
-    mut candidates: Vec<ResolvedCandidate>,
+    initial_candidates: Vec<ResolvedCandidate>,
     hostname: String,
     mut priority_rx: mpsc::Receiver<QueuedFrame>,
     mut bulk_rx: mpsc::Receiver<QueuedFrame>,
     mut shutdown: watch::Receiver<bool>,
 ) {
-    let Some(preferred_target) = candidates.first().map(|candidate| candidate.target.clone())
+    let Some(preferred_target) = initial_candidates
+        .first()
+        .map(|candidate| candidate.target.clone())
     else {
         log::warn!("Connection task for {hostname} started without a route");
         return;
@@ -238,12 +284,12 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
     let mut connection_attempt = 0usize;
     'connection: loop {
         connection_attempt = connection_attempt.saturating_add(1);
-        if let Some(updates) = &config.candidate_updates {
-            let latest = updates.borrow().clone();
-            if !latest.is_empty() {
-                candidates = latest;
-            }
-        }
+        let mut candidates = config
+            .candidate_updates
+            .as_ref()
+            .map(|updates| updates.borrow().clone())
+            .filter(|latest| !latest.is_empty())
+            .unwrap_or_else(|| initial_candidates.clone());
         maintain_offline_queue(
             &mut priority_rx,
             &mut bulk_rx,
@@ -264,7 +310,7 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
                 config.refresh_timeout
             );
         }
-        let (connection_id, connection_result) = {
+        let (mut connection_id, connection_result) = {
             let connection_id = crate::observability::connection_id();
             let span = tracing::info_span!(
                 "connection.attempt",
@@ -272,7 +318,9 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
                 peer = %hostname,
                 attempt = connection_attempt,
             );
-            let connection = adapter.connect(&hostname, &candidates).instrument(span);
+            let connection = adapter
+                .connect_classified(&hostname, &candidates)
+                .instrument(span);
             tokio::pin!(connection);
             let result = tokio::select! {
                 biased;
@@ -283,14 +331,14 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
             };
             (connection_id, result)
         };
-        let (mut stream, route) = match connection_result {
+        let (mut stream, mut route) = match connection_result {
             Ok(result) => {
                 adapter.clear_protocol_error(&hostname);
                 result
             }
             Err(error) => {
-                if error.contains("Incompatible TailSync protocol:") {
-                    adapter.record_protocol_error(&hostname, &error);
+                if error.kind() == ConnectionFailureKind::ProtocolIncompatible {
+                    adapter.record_protocol_error(&hostname, error.message());
                 }
                 log::warn!(
                     "Pool connect to {} ({}) failed connection_id={}: {} — retrying in {:?}",
@@ -324,21 +372,30 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
             session_id = ?stream.session_id(),
             "delivery session ready"
         );
-        let learned_iroh = timeout(
+        let attempted = candidates.clone();
+        let learned_route = timeout(
             config.refresh_timeout,
             adapter.refresh_candidates(&hostname, &mut candidates),
         )
         .await
         .unwrap_or(false);
-        if learned_iroh
-            && candidates
-                .iter()
-                .any(|candidate| candidate.candidate.priority < route.candidate.priority)
-        {
+        let learned_preferred = |interface| {
+            learned_route
+                && candidates.iter().any(|candidate| {
+                    candidate.candidate.interface == interface
+                        && candidate.candidate.priority < route.candidate.priority
+                        && !attempted
+                            .iter()
+                            .any(|previous| previous.target == candidate.target)
+                })
+        };
+        let newly_learned_lan =
+            config.upgrade_lan_on_heartbeat && learned_preferred(ConnectionInterface::Lan);
+        if !newly_learned_lan && learned_preferred(ConnectionInterface::Iroh) {
             log::debug!("Learned a preferred Iroh route for {hostname}; reselecting path");
             continue;
         }
-        let target = route.target.clone();
+        let mut target = route.target.clone();
         let active = ActiveRoute {
             interface: route.candidate.interface,
             address: route.candidate.address.clone(),
@@ -350,13 +407,14 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
             active.interface.as_str(),
             active.latency
         );
-        let _session_lease = adapter.register_session(
+        let mut session_lease = adapter.register_session(
             &hostname,
             active.interface,
             &route.candidate.address,
             active.latency,
         );
 
+        let mut heartbeat_due = newly_learned_lan;
         let mut last_heartbeat = tokio::time::Instant::now();
 
         // A write can fail after the frame has been removed from the queue.
@@ -410,7 +468,7 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
                     }
                 }
                 Err(error) if !error.is_retryable() => {
-                    record_permanent_delivery_warning(&hostname, &error);
+                    record_permanent_delivery_warning(&hostname, frame.queued.command(), &error);
                     log::warn!("Dropping event rejected by remote peer: {error}");
                     log::debug!("Rejected event route: {target}");
                     let window_failed = frame.queued.file_window.is_some();
@@ -435,31 +493,76 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
 
         // Inner loop: read from channel, write to wire
         loop {
-            if last_heartbeat.elapsed() >= config.heartbeat_interval {
-                let Ok(hb) = Frame::try_new(Command::Heartbeat, 0, next_sequence, vec![]) else {
-                    log::error!("Could not construct a heartbeat frame");
-                    return;
-                };
+            if heartbeat_due || last_heartbeat.elapsed() >= config.heartbeat_interval {
+                heartbeat_due = false;
+                let sequence = next_sequence;
                 next_sequence = next_sequence.wrapping_add(1).max(1);
+                let interface = route.candidate.interface;
                 let heartbeat_ok = tokio::select! {
                     biased;
                     _ = wait_for_shutdown(&mut shutdown) => {
                         return;
                     },
                     result = async {
+                        let payload = timeout(config.refresh_timeout, adapter.heartbeat_payload(&mut stream, interface))
+                            .await.unwrap_or_default();
+                        let Ok(hb) = Frame::try_new(Command::Heartbeat, 0, sequence, payload) else {
+                            return false;
+                        };
                         if stream.write_frame(&hb).await.is_err() {
                             return false;
                         }
-                        matches!(
-                            timeout(config.heartbeat_ack_timeout, stream.read_frame()).await,
-                            Ok(Ok(Frame { command: Command::HeartbeatAck, sequence, .. }))
-                                if sequence == hb.sequence
-                        )
+                        let Ok(Ok(ack)) = timeout(config.heartbeat_ack_timeout, stream.read_frame()).await else {
+                            return false;
+                        };
+                        if ack.command != Command::HeartbeatAck || ack.sequence != sequence {
+                            return false;
+                        }
+                        if !ack.payload.is_empty() {
+                            let _ = timeout(config.refresh_timeout, adapter.record_heartbeat_payload(&mut stream, interface, &ack.payload)).await;
+                        }
+                        true
                     } => result,
                 };
                 if !heartbeat_ok {
                     log::debug!("Pool heartbeat to {} failed — reconnecting", target);
                     break;
+                }
+                let upgrade_eligible =
+                    config.upgrade_lan_on_heartbeat && interface != ConnectionInterface::Lan;
+                let mut work_arrived = std::pin::pin!(config.retry_wakeup.notified());
+                if upgrade_eligible && work_arrived.as_mut().enable() {
+                    work_arrived.set(config.retry_wakeup.notified());
+                    work_arrived.as_mut().enable();
+                }
+                if upgrade_eligible && priority_rx.is_empty() && bulk_rx.is_empty() {
+                    let upgrade_id = crate::observability::connection_id();
+                    let upgrade = tokio::select! {
+                        biased;
+                        _ = wait_for_shutdown(&mut shutdown) => return,
+                        _ = &mut work_arrived => None,
+                        result = timeout(config.refresh_timeout, async {
+                            let lan_candidates = adapter.lan_upgrade_candidates(&hostname).await;
+                            if lan_candidates.is_empty() {
+                                return None;
+                            }
+                            adapter.connect_classified(&hostname, &lan_candidates).await.ok()
+                        }.instrument(tracing::info_span!(
+                            "connection.lan_upgrade", connection_id = %upgrade_id, peer = %hostname,
+                        ))) => result.ok().flatten(),
+                    };
+                    if let Some((upgraded_stream, upgraded_route)) = upgrade {
+                        connection_id = upgrade_id;
+                        stream = upgraded_stream;
+                        route = upgraded_route;
+                        target = route.target.clone();
+                        session_lease = adapter.register_session(
+                            &hostname,
+                            route.candidate.interface,
+                            &route.candidate.address,
+                            route.candidate.latency.unwrap_or_default(),
+                        );
+                    }
                 }
                 last_heartbeat = tokio::time::Instant::now();
             }
@@ -529,7 +632,11 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
                             }
                         }
                         Err(error) if !error.is_retryable() => {
-                            record_permanent_delivery_warning(&hostname, &error);
+                            record_permanent_delivery_warning(
+                                &hostname,
+                                frame.queued.command(),
+                                &error,
+                            );
                             log::warn!("Dropping event rejected by remote peer: {error}");
                             log::debug!("Rejected event route: {target}");
                             let window_failed = frame.queued.file_window.is_some();
@@ -562,6 +669,120 @@ pub async fn run_connection_worker<A: ConnectionAdapter>(
                 }
             }
         }
+        drop(session_lease);
         // Outer loop: reconnect and try again
+    }
+}
+
+#[cfg(test)]
+mod offline_queue_tests {
+    use super::*;
+
+    fn expired_frame(command: Command, content: &[u8], ttl: Duration) -> QueuedFrame {
+        let mut frame = QueuedFrame::new(command, content.to_vec()).unwrap();
+        frame.enqueued_at = Instant::now() - ttl - Duration::from_secs(1);
+        frame
+    }
+
+    #[test]
+    fn expired_offline_pending_reclaims_disk_and_advances_queued_work() {
+        let _pipeline = crate::composite::budgets::pipeline_budget_test_lock();
+        let ledger = crate::composite::budgets::global();
+        let ttl = Duration::from_secs(300);
+        let mut queued = expired_frame(
+            Command::CompositePayload,
+            &vec![b'x'; 17 * 1024 * 1024],
+            ttl,
+        );
+        let Payload::Disk(body) = &queued.payload else {
+            panic!("outbox body was not spooled")
+        };
+        let path = body.path().to_path_buf();
+        assert!(path.exists());
+        let (completion_tx, mut completion_rx) = oneshot::channel();
+        queued.completion = Some(completion_tx);
+        let mut pending = Some(PendingFrame::new_for_peer(queued, 1, "peer"));
+        assert!(
+            ledger.reserve_pipeline(240 * 1024 * 1024).is_ok(),
+            "offline payload must not reserve local capture memory"
+        );
+
+        let (priority_tx, mut priority_rx) = mpsc::channel(4);
+        let (bulk_tx, mut bulk_rx) = mpsc::channel(4);
+        priority_tx
+            .try_send(expired_frame(Command::TextPayload, b"stale priority", ttl))
+            .unwrap();
+        bulk_tx
+            .try_send(expired_frame(Command::TextPayload, b"stale bulk", ttl))
+            .unwrap();
+        bulk_tx
+            .try_send(QueuedFrame::new(Command::TextPayload, b"fresh".to_vec()).unwrap())
+            .unwrap();
+        let mut sequence = 65;
+
+        maintain_offline_queue(
+            &mut priority_rx,
+            &mut bulk_rx,
+            &mut pending,
+            &mut sequence,
+            "peer",
+            ttl,
+        );
+
+        assert!(
+            matches!(completion_rx.try_recv(), Ok(Err(DeliveryError::Timeout(_)))),
+            "expiry must complete without a successful reconnection"
+        );
+        assert!(!path.exists(), "expired encrypted body must be removed");
+        assert_eq!(ledger.snapshot().pipeline_reserved, 0);
+        assert!(ledger.reserve_pipeline(240 * 1024 * 1024).is_ok());
+        let next = pending.unwrap();
+        assert_eq!(
+            EventEnvelope::decode(&next.queued.payload().unwrap())
+                .unwrap()
+                .content,
+            b"fresh"
+        );
+        assert!(priority_rx.try_recv().is_err());
+        assert!(bulk_rx.try_recv().is_err());
+    }
+
+    #[test]
+    fn live_offline_pending_keeps_its_place_and_completion() {
+        let ttl = Duration::from_secs(300);
+        let (completion_tx, mut completion_rx) = oneshot::channel();
+        let mut queued = QueuedFrame::new(Command::TextPayload, b"first".to_vec()).unwrap();
+        queued.completion = Some(completion_tx);
+        let mut pending = Some(PendingFrame::new_for_peer(queued, 7, "peer"));
+        let (priority_tx, mut priority_rx) = mpsc::channel(4);
+        let (_bulk_tx, mut bulk_rx) = mpsc::channel(4);
+        priority_tx
+            .try_send(QueuedFrame::new(Command::TextPayload, b"second".to_vec()).unwrap())
+            .unwrap();
+        let mut sequence = 8;
+
+        maintain_offline_queue(
+            &mut priority_rx,
+            &mut bulk_rx,
+            &mut pending,
+            &mut sequence,
+            "peer",
+            ttl,
+        );
+
+        let first = pending.unwrap();
+        assert_eq!(first.sequence, 7);
+        assert_eq!(
+            EventEnvelope::decode(&first.queued.payload().unwrap())
+                .unwrap()
+                .content,
+            b"first"
+        );
+        assert_eq!(sequence, 8);
+        assert_eq!(priority_rx.len(), 1);
+        assert!(matches!(
+            completion_rx.try_recv(),
+            Err(oneshot::error::TryRecvError::Empty)
+        ));
     }
 }

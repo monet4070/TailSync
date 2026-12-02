@@ -1,0 +1,286 @@
+{
+  "date": "2026-11-07",
+  "status": "Y1_OUTPUT_EXPERIMENT_COMPLETE_NOT_PRODUCTIZED",
+  "scope": "Windows real shared output, generated zeros only; no capture/media network/music/listening",
+  "tests": {
+    "windows_normal": {
+      "passed": 11,
+      "ignored": 2
+    },
+    "windows_experimental": {
+      "passed": 13,
+      "ignored": 2
+    },
+    "kernel_event_tests": 2,
+    "explicit_event_native_stop": {
+      "callbacks_stopped": true,
+      "drain_ms": 160.0576,
+      "native_closed": true,
+      "native_stop_ms": 18.5373,
+      "parent_watchdog_ms": 1000
+    },
+    "explicit_event_output_selection_and_missing_device": "PASS",
+    "additional_profile_smoke": {
+      "latency": {
+        "callbacks": 501,
+        "callbacks_stopped": true,
+        "device_buffer_frames": 1056,
+        "device_default_period_100ns": 100000,
+        "device_empty": 0,
+        "device_minimum_period_100ns": 30000,
+        "device_mix_rate": 48000,
+        "event_signals": 500,
+        "event_timeouts": 0,
+        "io_iterations": 501,
+        "max_callback_gap_us": 16548,
+        "max_callback_samples": 2112,
+        "native_thread_cpu_us": 0,
+        "native_thread_wall_us": 5377054,
+        "process_cpu_us": 0,
+        "profile": {
+          "jitter_capacity_frames": 8,
+          "max_callback_frames": 1440,
+          "mode": "latency",
+          "network_wait_ms": 20,
+          "pcm_target_ms": 20,
+          "version": 1
+        },
+        "rendered_samples": 479040,
+        "requested_seconds": 5,
+        "schema": 1,
+        "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+        "stop_us": 26768,
+        "timeline": [
+          {
+            "callbacks": 101,
+            "device_empty": 0,
+            "elapsed_ms": 1001,
+            "io_iterations": 101,
+            "rendered_samples": 95040,
+            "underruns": 0
+          },
+          {
+            "callbacks": 202,
+            "device_empty": 0,
+            "elapsed_ms": 2006,
+            "io_iterations": 202,
+            "rendered_samples": 192000,
+            "underruns": 0
+          },
+          {
+            "callbacks": 302,
+            "device_empty": 0,
+            "elapsed_ms": 3006,
+            "io_iterations": 302,
+            "rendered_samples": 288000,
+            "underruns": 0
+          },
+          {
+            "callbacks": 402,
+            "device_empty": 0,
+            "elapsed_ms": 4011,
+            "io_iterations": 402,
+            "rendered_samples": 384000,
+            "underruns": 0
+          }
+        ],
+        "underruns": 0,
+        "unsupported_callback_samples": 0,
+        "wake": "event",
+        "wall_us": 5002289
+      },
+      "continuity": {
+        "callbacks": 501,
+        "callbacks_stopped": true,
+        "device_buffer_frames": 1056,
+        "device_default_period_100ns": 100000,
+        "device_empty": 0,
+        "device_minimum_period_100ns": 30000,
+        "device_mix_rate": 48000,
+        "event_signals": 500,
+        "event_timeouts": 0,
+        "io_iterations": 501,
+        "max_callback_gap_us": 15446,
+        "max_callback_samples": 2112,
+        "native_thread_cpu_us": 0,
+        "native_thread_wall_us": 5357053,
+        "process_cpu_us": 0,
+        "profile": {
+          "jitter_capacity_frames": 16,
+          "max_callback_frames": 2048,
+          "mode": "continuity",
+          "network_wait_ms": 80,
+          "pcm_target_ms": 40,
+          "version": 1
+        },
+        "rendered_samples": 479040,
+        "requested_seconds": 5,
+        "schema": 1,
+        "scope": "silent real Windows output, no capture/codec/network; experimental build only",
+        "stop_us": 18600,
+        "timeline": [
+          {
+            "callbacks": 101,
+            "device_empty": 0,
+            "elapsed_ms": 1003,
+            "io_iterations": 101,
+            "rendered_samples": 95040,
+            "underruns": 0
+          },
+          {
+            "callbacks": 202,
+            "device_empty": 0,
+            "elapsed_ms": 2006,
+            "io_iterations": 202,
+            "rendered_samples": 192000,
+            "underruns": 0
+          },
+          {
+            "callbacks": 302,
+            "device_empty": 0,
+            "elapsed_ms": 3011,
+            "io_iterations": 302,
+            "rendered_samples": 288000,
+            "underruns": 0
+          },
+          {
+            "callbacks": 402,
+            "device_empty": 0,
+            "elapsed_ms": 4015,
+            "io_iterations": 403,
+            "rendered_samples": 384000,
+            "underruns": 0
+          }
+        ],
+        "underruns": 0,
+        "unsupported_callback_samples": 0,
+        "wake": "event",
+        "wall_us": 5001277
+      }
+    },
+    "mac_normal": {
+      "passed": 11,
+      "ignored": 2
+    },
+    "strict_clippy": [
+      "Windows normal",
+      "Windows event feature",
+      "Mac normal",
+      "Mac feature compile"
+    ],
+    "analyzer_tests": 3,
+    "cross_platform_contracts": "PASS",
+    "wpf_packaging_guard": {
+      "scope": "exact WPF packaging guard under StrictMode; normal and legacy C accepted, experimental build rejected",
+      "status": "PASS",
+      "cases": [
+        {
+          "file": "normal-self-check.out",
+          "accepted": true
+        },
+        {
+          "file": "event-self-check.out",
+          "accepted": false
+        },
+        {
+          "file": "self-check.out",
+          "accepted": true
+        }
+      ]
+    }
+  },
+  "trial_count": 6,
+  "seconds_each": 30,
+  "initial_warmup_seconds_each": 5,
+  "order_frozen_before_runs": [
+    "poll",
+    "event",
+    "event",
+    "poll",
+    "poll",
+    "event"
+  ],
+  "analysis_limits": "See results.json; exploratory diagnostic guards, not product performance acceptance",
+  "decision": "RETAIN_ISOLATED_OUTPUT_PROTOTYPE",
+  "cpu_improvement_established": false,
+  "product_default_changed": false,
+  "installed_packages_modified": false,
+  "sealed_c_packages_modified": false,
+  "preserved_windows_packages": {
+    "status": "PASS",
+    "daily_files_verified": 528,
+    "sealed_c_files_verified": 552
+  },
+  "build_features": {
+    "normal_rejects_experiment_cli": true,
+    "experiment": {
+      "channels": 2,
+      "codec": "opus",
+      "diagnostics_schema": 2,
+      "native_abi": 2,
+      "network_preflight": true,
+      "opus_version": "libopus unknown",
+      "profile_version": 1,
+      "protocol": 3,
+      "rate": 48000,
+      "test_support": false,
+      "transports": [
+        "lan",
+        "tailscale",
+        "iroh"
+      ],
+      "wasapi_event_experiment": true
+    },
+    "normal": {
+      "channels": 2,
+      "codec": "opus",
+      "diagnostics_schema": 2,
+      "native_abi": 2,
+      "network_preflight": true,
+      "opus_version": "libopus unknown",
+      "profile_version": 1,
+      "protocol": 3,
+      "rate": 48000,
+      "test_support": false,
+      "transports": [
+        "lan",
+        "tailscale",
+        "iroh"
+      ],
+      "wasapi_event_experiment": false
+    }
+  },
+  "binaries": [
+    {
+      "sha256": "202b196acd8a19b78607d2e51978880594076dc450555b7669047104f1803d94",
+      "name": "event-worker.exe",
+      "bytes": 11892224
+    },
+    {
+      "sha256": "e29e72976b2ef45ece4ae231aa3ff92089aeae6acb2782395f47887751bef90c",
+      "name": "normal-worker.exe",
+      "bytes": 11862528
+    }
+  ],
+  "evidence_archive_sha256": "068cc6592b1be01f4062d9e394bef914f0dc2da722e380ded13f4ea3e17b845f",
+  "built_source_manifest_sha256": "14b8d65d9d67d6dcf62728b7cc93a98367b4b0483900136d5c45d3219c19977e",
+  "source_sha256": {
+    "tools/audio-worker/Cargo.toml": "6feb8b94a620043760dfce9337eaa2a845ec1c726cf11906f7cae143854b2151",
+    "tools/audio-worker/src/native.rs": "251e4dabe74c7be0bde41aa44bc04cae9f8f09c0b1ced715cba6956f13dc5648",
+    "tools/audio-worker/src/native_windows.rs": "38111d84abac8e33e8ae4f38be66fb875f943077d0829ca2ff423d0835abcbac",
+    "tools/audio-worker/src/main.rs": "d12c9f861ef8b8dcbb233141b98455c61b1b9950a1d5fa4189b4a071a99bd278",
+    "tools/audio-worker/src/wasapi_experiment.rs": "406f5450e989e15c9d184cc1a38a788f95b48fafd24070116d93051aceac2fa8",
+    "scripts/build-audio-macos.sh": "a9fd57b81d002dee39cc8396a3f2b3a6929297a3f512707f9829b244f50aa4df",
+    "windows/native-ui/build-wpf.ps1": "be5fbc59fb02f89080e8b97ed249e4ed422f4cbc5a94d5c7536b9324d358790f",
+    "scripts/summarize-wasapi-experiment.py": "7c8e52ef6cdd5a6b98223a13c807eb755b1d8d26b0b68732168b01cdd9688985"
+  },
+  "artifact_directory": "artifacts/audio-mvp/y1-wasapi-20261107",
+  "deferred": [
+    "loopback capture event semantics and silent timeline",
+    "music/codec/network load",
+    "physical endpoint changes and OS combinations",
+    "power/context-switch measurements",
+    "G2 common-clock capture and G4 listening/real media/resource acceptance"
+  ],
+  "engineering_person_hours": null
+}

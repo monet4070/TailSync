@@ -1,0 +1,6 @@
+{
+  "profile": "Audio",
+  "outcome": "No usable ETL; save controller stalled; attempt not used as audio diagnosis evidence",
+  "cleanup": "Own trace controller closed; native QueryAllTraces returned success with no matching own WPR session; final wpr -status reported WPR is not recording",
+  "pcm_saved": false
+}

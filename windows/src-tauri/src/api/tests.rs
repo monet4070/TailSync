@@ -75,7 +75,7 @@ fn runtime_notification_buffer_is_bounded_and_cursored() {
         buffer.push("error", format!("failure {index}"));
     }
 
-    assert_eq!(buffer.entries.len(), MAX_RUNTIME_NOTIFICATIONS);
+    assert_eq!(buffer.since(0).len(), MAX_RUNTIME_NOTIFICATIONS);
     assert!(buffer
         .since(first)
         .iter()
@@ -433,3 +433,5 @@ fn automatic_snapshot_connects_only_the_exact_authenticated_route() {
     assert_eq!(tailscale["status"].as_str(), Some("discovered"));
     assert_eq!(tailscale["connected"].as_bool(), Some(false));
 }
+
+include!("../../../../shared/platform-progress-measurement-tests.rs");

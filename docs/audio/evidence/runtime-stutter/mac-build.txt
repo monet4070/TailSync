@@ -1,0 +1,3 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+   Compiling tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `release` profile [optimized] target(s) in 12.36s

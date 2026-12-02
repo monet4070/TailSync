@@ -1,0 +1,85 @@
+{
+  "status": "PASS",
+  "scope": "synthetic native PCM, real isolated host/worker/control",
+  "results": [
+    {
+      "case": "compatibility",
+      "mode": "compatibility",
+      "old_peer": false,
+      "requested_equals_active_both_sides": true,
+      "decoded_nonzero_source": true,
+      "initial_volume": 0.0,
+      "maximum_render_peak": 0,
+      "rendered_callbacks": 136,
+      "stop_completed": true
+    },
+    {
+      "case": "latency",
+      "mode": "latency",
+      "old_peer": false,
+      "requested_equals_active_both_sides": true,
+      "decoded_nonzero_source": true,
+      "initial_volume": 0.0,
+      "maximum_render_peak": 0,
+      "rendered_callbacks": 136,
+      "stop_completed": true
+    },
+    {
+      "case": "continuity",
+      "mode": "continuity",
+      "old_peer": false,
+      "requested_equals_active_both_sides": true,
+      "decoded_nonzero_source": true,
+      "initial_volume": 0.0,
+      "maximum_render_peak": 0,
+      "rendered_callbacks": 135,
+      "stop_completed": true
+    },
+    {
+      "case": "legacy-baseline",
+      "mode": "compatibility",
+      "old_peer": true,
+      "requested_equals_active_both_sides": true,
+      "decoded_nonzero_source": true,
+      "initial_volume": 0.0,
+      "maximum_render_peak": 0,
+      "rendered_callbacks": 133,
+      "stop_completed": true
+    },
+    {
+      "case": "legacy-new-mode-rejected",
+      "mode": "latency",
+      "old_peer": true,
+      "unsupported_mode_rejected_before_audio": true
+    },
+    {
+      "case": "large-callback-rejected",
+      "mode": "latency",
+      "rejection": "callback exceeds",
+      "no_profile_fallback": true
+    },
+    {
+      "case": "old-worker-rejected",
+      "mode": "latency",
+      "rejection": "worker protocol",
+      "no_profile_fallback": true
+    },
+    {
+      "case": "old-native-rejected",
+      "mode": "latency",
+      "rejection": "native audio component version",
+      "no_profile_fallback": true
+    },
+    {
+      "case": "attenuated-first-frame",
+      "mode": "latency",
+      "old_peer": false,
+      "requested_equals_active_both_sides": true,
+      "decoded_nonzero_source": true,
+      "initial_volume": 0.25,
+      "maximum_render_peak": 0.145978466,
+      "rendered_callbacks": 137,
+      "stop_completed": true
+    }
+  ]
+}

@@ -22,6 +22,10 @@ pub async fn clear_peer_cache() {
     refresh().invalidate(super::health::clear_peer_health);
 }
 
+pub fn wake_peer_refresh() {
+    refresh().request();
+}
+
 pub async fn cached_discover_peers(mode: &str) -> Result<Discovery, String> {
     if let Some(cached) = refresh().cached(mode) {
         return Ok(cached);
@@ -122,4 +126,9 @@ pub async fn peer_health_monitor(
             PEER_CACHE_REFRESH_INTERVAL,
         )
         .await;
+}
+
+#[cfg(test)]
+mod peer_cache_guards {
+    include!("../../../../shared/platform-peer-cache-tests.rs");
 }

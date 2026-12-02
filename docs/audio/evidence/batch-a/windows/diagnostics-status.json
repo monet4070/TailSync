@@ -1,0 +1,6 @@
+{
+  "active": null,
+  "cleanup": "remove tailsync-audio-diag-*.jsonl after export; no PCM recorded",
+  "config": "C:\\Users\\local-user\\AppData\\Local\\TailSync/audio-diagnostics.json",
+  "directory": "C:\\Users\\local-user\\AppData\\Local\\Temp\\"
+}

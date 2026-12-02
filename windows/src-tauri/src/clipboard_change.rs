@@ -21,15 +21,12 @@ impl ClipboardChangeDetector {
         250
     }
 
-    pub fn changed(&mut self) -> bool {
-        use objc2_app_kit::NSPasteboard;
-
-        let current = NSPasteboard::generalPasteboard().changeCount();
-        if current == self.last_change_count {
-            return false;
-        }
-        self.last_change_count = current;
-        true
+    pub fn observed_revision(&self) -> Option<i64> {
+        let current = objc2_app_kit::NSPasteboard::generalPasteboard().changeCount();
+        (current != self.last_change_count).then_some(current as i64)
+    }
+    pub fn acknowledge(&mut self, revision: i64) {
+        self.last_change_count = revision as isize;
     }
 
     pub fn reports_native_change_events(&self) -> bool {
@@ -60,6 +57,36 @@ fn write_receipt() -> &'static std::sync::Mutex<Option<WriteReceipt>> {
 #[cfg(target_os = "windows")]
 fn clipboard_sequence() -> u32 {
     unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() }
+}
+
+#[cfg(target_os = "windows")]
+pub fn lazy_marker_at_revision(revision: i64) -> Option<bool> {
+    use windows_sys::Win32::System::DataExchange::{
+        IsClipboardFormatAvailable, RegisterClipboardFormatW,
+    };
+
+    static FORMAT: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    let format = if let Some(&format) = FORMAT.get() {
+        format
+    } else {
+        let name: Vec<u16> = tailsync_core::protocol::lazy::LAZY_OFFER_CONTROL_FORMAT
+            .encode_utf16()
+            .chain(std::iter::once(0))
+            .collect();
+        let format = unsafe { RegisterClipboardFormatW(name.as_ptr()) };
+        if format == 0 {
+            return None;
+        }
+        let _ = FORMAT.set(format);
+        format
+    };
+    let marked = unsafe { IsClipboardFormatAvailable(format) } != 0;
+    marker_for_observation(revision, clipboard_sequence(), marked)
+}
+
+#[cfg(any(target_os = "windows", test))]
+fn marker_for_observation(revision: i64, after: u32, marked: bool) -> Option<bool> {
+    (after != 0 && i64::from(after) == revision).then_some(marked)
 }
 
 /// Record the OS clipboard sequence produced by a programmatic text write.
@@ -142,24 +169,17 @@ impl ClipboardChangeDetector {
         250
     }
 
-    pub fn changed(&mut self) -> bool {
-        let current =
-            unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
-        sequence_number_changed(&mut self.last_sequence_number, current)
+    pub fn observed_revision(&self) -> Option<i64> {
+        let current = clipboard_sequence();
+        (current != 0 && current != self.last_sequence_number).then_some(current as i64)
+    }
+    pub fn acknowledge(&mut self, revision: i64) {
+        self.last_sequence_number = revision as u32;
     }
 
     pub fn reports_native_change_events(&self) -> bool {
         true
     }
-}
-
-#[cfg(target_os = "windows")]
-fn sequence_number_changed(last: &mut u32, current: u32) -> bool {
-    if current == 0 || current == *last {
-        return false;
-    }
-    *last = current;
-    true
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -179,6 +199,11 @@ impl ClipboardChangeDetector {
         200
     }
 
+    pub fn observed_revision(&self) -> Option<i64> {
+        None
+    }
+    pub fn acknowledge(&mut self, _: i64) {}
+
     pub fn changed(&mut self) -> bool {
         true
     }
@@ -188,29 +213,21 @@ impl ClipboardChangeDetector {
     }
 }
 
-#[cfg(all(test, target_os = "windows"))]
+#[cfg(test)]
 mod tests {
-    use super::sequence_number_changed;
+    use super::marker_for_observation;
 
     #[test]
-    fn unchanged_sequence_is_not_a_clipboard_event() {
-        let mut last = 42;
-        assert!(!sequence_number_changed(&mut last, 42));
-        assert_eq!(last, 42);
+    fn stable_lazy_marker_is_authoritative_even_after_render_changes_sequence() {
+        assert_eq!(marker_for_observation(42, 42, true), Some(true));
+        assert_eq!(marker_for_observation(43, 43, true), Some(true));
     }
 
     #[test]
-    fn new_sequence_is_consumed_once() {
-        let mut last = 42;
-        assert!(sequence_number_changed(&mut last, 43));
-        assert_eq!(last, 43);
-        assert!(!sequence_number_changed(&mut last, 43));
-    }
-
-    #[test]
-    fn unavailable_sequence_does_not_create_a_false_event() {
-        let mut last = 42;
-        assert!(!sequence_number_changed(&mut last, 0));
-        assert_eq!(last, 42);
+    fn only_a_stable_unmarked_observation_can_be_read() {
+        assert_eq!(marker_for_observation(43, 43, false), Some(false));
+        assert_eq!(marker_for_observation(42, 43, false), None);
+        assert_eq!(marker_for_observation(42, 43, true), None);
+        assert_eq!(marker_for_observation(42, 0, false), None);
     }
 }

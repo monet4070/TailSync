@@ -4,10 +4,11 @@ param(
     [string]$OutputDirectory = 'release',
     [string]$BuildDirectory = 'target-package',
     [string]$CertificateThumbprint = $env:TAILSYNC_WINDOWS_CERTIFICATE_THUMBPRINT,
-    [string]$TimestampUrl = 'https://timestamp.digicert.com',
+    [string]$TimestampUrl = 'http://timestamp.digicert.com',
     [switch]$InstallDependencies,
     [switch]$SkipChecks,
     [switch]$SkipSmokeTest,
+    [switch]$CompositeClipboard,
     [switch]$Release,
     [ValidateSet('community', 'trusted')]
     [string]$ReleaseTier = 'community'
@@ -40,6 +41,26 @@ function Resolve-OutputPath {
     return [System.IO.Path]::GetFullPath((Join-Path $BasePath $RequestedPath))
 }
 
+function Resolve-WindowsSignTool {
+    if (![string]::IsNullOrWhiteSpace($env:TAURI_WINDOWS_SIGNTOOL_PATH)) {
+        return (Get-Item -LiteralPath $env:TAURI_WINDOWS_SIGNTOOL_PATH).FullName
+    }
+    $command = Get-Command 'signtool.exe' -CommandType Application -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($null -ne $command) { return $command.Source }
+
+    $kitsRoot = Get-ItemPropertyValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows Kits\Installed Roots' `
+        -Name 'KitsRoot10' -ErrorAction SilentlyContinue
+    if ($kitsRoot) {
+        $architecture = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+        $sdkTool = Get-ChildItem -Path (Join-Path $kitsRoot "bin\*\$architecture\signtool.exe") -File |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+        if ($null -ne $sdkTool) { return $sdkTool.FullName }
+    }
+    throw 'Windows SDK SignTool is required. Set TAURI_WINDOWS_SIGNTOOL_PATH if it is installed in a custom location.'
+}
+
 function Get-ArtifactSignatureStatus {
     param(
         [Parameter(Mandatory)] [System.IO.FileInfo]$File,
@@ -48,6 +69,17 @@ function Get-ArtifactSignatureStatus {
 
     try {
         $signature = Get-AuthenticodeSignature -LiteralPath $File.FullName
+        if ($Required) {
+            if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
+                throw "Authenticode verification returned $($signature.Status)."
+            }
+            if ($signature.SignatureType -ne 'Authenticode' -or
+                $signature.SignerCertificate.Thumbprint -ne $CertificateThumbprint -or
+                $signature.SignerCertificate.Subject -eq $signature.SignerCertificate.Issuer -or
+                $null -eq $signature.TimeStamperCertificate) {
+                throw 'Expected an embedded signature from the configured non-self-signed certificate and a trusted timestamp.'
+            }
+        }
         $status = $signature.PSObject.Properties['Status']
         if ($null -eq $status) {
             throw 'Authenticode status is unavailable in this PowerShell host.'
@@ -56,7 +88,7 @@ function Get-ArtifactSignatureStatus {
     }
     catch {
         if ($Required) {
-            throw "Unable to inspect the Authenticode signature for $($File.Name): $($_.Exception.Message)"
+            throw "Trusted signature check failed for $($File.Name): $($_.Exception.Message)"
         }
         return 'Unavailable'
     }
@@ -144,6 +176,7 @@ if ($env:OS -ne 'Windows_NT') {
     throw 'This packaging script must run on Windows.'
 }
 
+$trustedSigning = $Release -and $ReleaseTier -eq 'trusted'
 if ($Release) {
     foreach ($requiredValue in @(
         @{ Name = 'TAURI_SIGNING_PRIVATE_KEY'; Value = $env:TAURI_SIGNING_PRIVATE_KEY }
@@ -152,9 +185,9 @@ if ($Release) {
             throw "$($requiredValue.Name) is required for every published release."
         }
     }
-    if ($ReleaseTier -eq 'trusted' -and [string]::IsNullOrWhiteSpace($CertificateThumbprint)) {
-        throw 'TAILSYNC_WINDOWS_CERTIFICATE_THUMBPRINT is required for a trusted release.'
-    }
+}
+if ($trustedSigning -and $CertificateThumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
+    throw 'A 40-digit TAILSYNC_WINDOWS_CERTIFICATE_THUMBPRINT is required for a trusted release.'
 }
 
 $scriptRoot = Split-Path -Parent $PSCommandPath
@@ -298,10 +331,15 @@ try {
         Write-Host 'Building frontend assets required by the Tauri context...'
         Invoke-Checked -FilePath 'npm' -Arguments @('run', 'build')
 
+        Write-Host 'Running shared history and database upgrade tests...'
+        $coreTestArguments = @('test', '--locked', '--manifest-path', $sharedManifest, '--lib', 'db::tests::')
+        if ($CompositeClipboard) { $coreTestArguments += @('--features', 'protocol-composite-clipboard') }
+        Invoke-Checked -FilePath 'cargo' -Arguments $coreTestArguments
+
         Write-Host 'Running Windows Rust tests...'
-        Invoke-Checked -FilePath 'cargo' -Arguments @(
-            'test', '--locked', '--manifest-path', $manifestPath, '--lib'
-        )
+        $testArguments = @('test', '--locked', '--manifest-path', $manifestPath, '--lib')
+        if ($CompositeClipboard) { $testArguments += @('--features', 'protocol-composite-clipboard') }
+        Invoke-Checked -FilePath 'cargo' -Arguments $testArguments
     }
 
     New-Item -ItemType Directory -Path $releaseDirectory -Force | Out-Null
@@ -309,28 +347,53 @@ try {
 
     $previousTargetDirectory = $env:CARGO_TARGET_DIR
     $previousCi = $env:CI
+    $previousSignTool = $env:TAURI_WINDOWS_SIGNTOOL_PATH
+    $bundleConfigPath = $null
     try {
         $env:CARGO_TARGET_DIR = $targetDirectory
         $env:CI = 'true'
+        Write-Host 'Building the clipboard helper sidecar...'
+        & (Join-Path $scriptRoot 'build-composite-helper.ps1') -Target $Target
         Write-Host 'Building the release binary and NSIS installer...'
         $buildArguments = @('build', '--target', $Target, '--bundles', 'nsis', '--ci')
-        if ($Release -and $ReleaseTier -eq 'trusted') {
-            $releaseConfig = [ordered]@{
-                bundle = [ordered]@{
-                    windows = [ordered]@{
-                        certificateThumbprint = $CertificateThumbprint
-                        digestAlgorithm = 'sha256'
-                        timestampUrl = $TimestampUrl
-                    }
-                }
-            } | ConvertTo-Json -Depth 5 -Compress
-            $buildArguments += @('--config', $releaseConfig)
+        if ($CompositeClipboard) {
+            $buildArguments += @('--features', 'protocol-composite-clipboard')
+        }
+        $configuration = [ordered]@{
+            bundle = [ordered]@{
+                externalBin = @('binaries/tailsync-clipboard-helper')
+            }
+        }
+        if ($trustedSigning) {
+            $signTool = Resolve-WindowsSignTool
+            $env:TAURI_WINDOWS_SIGNTOOL_PATH = $signTool
+            $configuration.bundle.windows = [ordered]@{
+                certificateThumbprint = $CertificateThumbprint
+                digestAlgorithm = 'sha256'
+                timestampUrl = $TimestampUrl
+                tsp = $true
+            }
         } else {
             $buildArguments += '--no-sign'
+        }
+        if ($configuration.bundle.Count -gt 0) {
+            # Passing JSON through tauri.cmd strips its quotes in Windows
+            # PowerShell. Use a file so both hosts receive the same config.
+            $bundleConfigPath = Join-Path $targetDirectory 'tailsync-bundle-config.json'
+            [System.IO.File]::WriteAllText(
+                $bundleConfigPath,
+                ($configuration | ConvertTo-Json -Depth 5),
+                [System.Text.UTF8Encoding]::new($false)
+            )
+            $buildArguments += @('--config', $bundleConfigPath)
         }
         Invoke-Checked -FilePath $tauriCli -Arguments $buildArguments
     }
     finally {
+        $env:TAURI_WINDOWS_SIGNTOOL_PATH = $previousSignTool
+        if ($null -ne $bundleConfigPath) {
+            Remove-Item -LiteralPath $bundleConfigPath -Force -ErrorAction SilentlyContinue
+        }
         if ($null -eq $previousTargetDirectory) {
             Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue
         } else {
@@ -362,19 +425,30 @@ try {
     Copy-Item -LiteralPath $portableSource -Destination $portablePath -Force
     Copy-Item -LiteralPath $installerSource.FullName -Destination $installerPath -Force
 
+    $helperSource = if ($trustedSigning) {
+        Join-Path $tauriRoot "binaries\tailsync-clipboard-helper-$Target.exe"
+    } else {
+        Join-Path $targetRelease 'tailsync-clipboard-helper.exe'
+    }
+    if (!(Test-Path -LiteralPath $helperSource -PathType Leaf)) {
+        throw "Tauri did not produce the clipboard sidecar: $helperSource"
+    }
+    $helperPortablePath = Join-Path $releaseDirectory 'tailsync-clipboard-helper.exe'
+    Copy-Item -LiteralPath $helperSource -Destination $helperPortablePath -Force
+    if ($trustedSigning) {
+        Invoke-Checked -FilePath $signTool -Arguments @(
+            'sign', '/fd', 'SHA256', '/sha1', $CertificateThumbprint, '/d', $productName,
+            '/tr', $TimestampUrl, '/td', 'SHA256', $portablePath
+        )
+    }
+
     $portableFile = Get-Item -LiteralPath $portablePath
     $installerFile = Get-Item -LiteralPath $installerPath
-    if ($Release -and $ReleaseTier -eq 'trusted') {
-        foreach ($signedFile in @($portableFile, $installerFile)) {
-            $signature = Get-AuthenticodeSignature -LiteralPath $signedFile.FullName
-            if ($signature.Status -ne [System.Management.Automation.SignatureStatus]::Valid) {
-                throw "Trusted release artifact is not Authenticode-valid: $($signedFile.Name) ($($signature.Status))"
-            }
-        }
-    }
+    $helperPortableFile = Get-Item -LiteralPath $helperPortablePath
     $artifacts = @(
         (New-ArtifactRecord -Kind 'portable' -File $portableFile),
-        (New-ArtifactRecord -Kind 'nsis-installer' -File $installerFile)
+        (New-ArtifactRecord -Kind 'nsis-installer' -File $installerFile),
+        (New-ArtifactRecord -Kind 'clipboard-helper' -File $helperPortableFile)
     )
     $updaterPath = $null
     $updaterSignaturePath = $null
@@ -478,6 +552,7 @@ try {
         product = $productName
         version = $version
         target = $Target
+        compositeClipboard = [bool]$CompositeClipboard
         releaseTier = if ($Release) { $ReleaseTier } else { 'development' }
         builtAtUtc = [DateTime]::UtcNow.ToString('o')
         sourceCommit = $commit
@@ -501,12 +576,53 @@ try {
         $secondaryProcess = $null
         try {
             $env:TAILSYNC_DATA_DIR = $smokeRoot
+            Write-Host 'Checking the packaged clipboard helper...'
+            Invoke-Checked -FilePath $portablePath -Arguments @('--tailsync-clipboard-helper-check')
+            # S6-P0-1: assert the legacy local API port is free before launch, so a
+            # listener observed later can be attributed to TailSync and not to an
+            # unrelated process on the runner.
+            $legacyApiPort = 19889
+            # Never let an unavailable or erroring cmdlet silently disable this
+            # gate: fall back to netstat in that case rather than returning an
+            # empty listener set.
+            try {
+                if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+                    $preExistingListeners = @(Get-NetTCPConnection -State Listen -LocalPort $legacyApiPort -ErrorAction Stop)
+                } else {
+                    $preExistingListeners = @(netstat -ano -p tcp | Select-String 'LISTENING' | Select-String ":$legacyApiPort\s")
+                }
+            } catch {
+                $preExistingListeners = @(netstat -ano -p tcp | Select-String 'LISTENING' | Select-String ":$legacyApiPort\s")
+            }
+            if ($preExistingListeners.Count -gt 0) {
+                throw "TCP port $legacyApiPort is already in use before the packaged smoke test; cannot attribute a listener to TailSync."
+            }
             $process = Start-Process -FilePath $portablePath -WindowStyle Hidden -PassThru
             Start-Sleep -Seconds 4
             $process.Refresh()
             if ($process.HasExited) {
                 throw "Packaged executable exited during smoke test with code $($process.ExitCode)."
             }
+
+            # S6-P0-1: the packaged Windows app must not start the legacy JSON TCP
+            # API; Windows UI traffic goes over Tauri invoke/event IPC.
+            try {
+                if (Get-Command Get-NetTCPConnection -ErrorAction SilentlyContinue) {
+                    $tailSyncListeners = @(Get-NetTCPConnection -State Listen -ErrorAction Stop |
+                        Where-Object { $_.LocalPort -eq $legacyApiPort -and $_.OwningProcess -eq $process.Id })
+                } else {
+                    $tailSyncListeners = @(netstat -ano -p tcp | Select-String 'LISTENING' |
+                        Select-String ":$legacyApiPort\s" | Select-String "\s$($process.Id)$")
+                }
+            } catch {
+                $tailSyncListeners = @(netstat -ano -p tcp | Select-String 'LISTENING' |
+                    Select-String ":$legacyApiPort\s" | Select-String "\s$($process.Id)$")
+            }
+            if ($tailSyncListeners.Count -gt 0) {
+                throw "Packaged TailSync is listening on the legacy local API port 127.0.0.1:$legacyApiPort; the Windows app must use Tauri invoke/event IPC instead."
+            }
+
+            Write-Host 'REMEDIATION_GATE_PASS S6-P0-1'
 
             Write-Host 'Exercising packaged single-instance remote-pairing deep link...'
             $smokeLink = New-SmokeRemotePairingLink

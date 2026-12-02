@@ -1,0 +1,397 @@
+{
+  "source": "../latency-modes/buffer-sweep.json",
+  "current_rerun_equal": true,
+  "scope": "synthetic_jitter_buffer_sweep_not_live_network_or_acoustic_latency",
+  "rows": [
+    {
+      "scenario": "clean_0_to_4ms_variation",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "clean_0_to_4ms_variation",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "clean_0_to_4ms_variation",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "clean_0_to_4ms_variation",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "clean_0_to_4ms_variation",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_20ms_every_second",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_20ms_every_second",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_20ms_every_second",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_20ms_every_second",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_20ms_every_second",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_40ms_every_second",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_40ms_every_second",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_40ms_every_second",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_40ms_every_second",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_40ms_every_second",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_70ms_every_second",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_70ms_every_second",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_70ms_every_second",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_70ms_every_second",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 360,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "three_packet_tail_plus_70ms_every_second",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    },
+    {
+      "scenario": "one_percent_actual_loss",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 120,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 120,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "one_percent_actual_loss",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 120,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 120,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "one_percent_actual_loss",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 120,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 120,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "one_percent_actual_loss",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 120,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 120,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "one_percent_actual_loss",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 120,
+      "scheduler_skipped": 0,
+      "injected_network_drops": 120,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    },
+    {
+      "scenario": "worker_stall_35ms_every_second",
+      "startup_ms": 20,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 389,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 30.0,
+        "p95": 30.0,
+        "p99": 30.0
+      }
+    },
+    {
+      "scenario": "worker_stall_35ms_every_second",
+      "startup_ms": 30,
+      "capacity_frames": 8,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 389,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 40.0,
+        "p95": 40.0,
+        "p99": 40.0
+      }
+    },
+    {
+      "scenario": "worker_stall_35ms_every_second",
+      "startup_ms": 40,
+      "capacity_frames": 9,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 389,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 50.0,
+        "p95": 50.0,
+        "p99": 50.0
+      }
+    },
+    {
+      "scenario": "worker_stall_35ms_every_second",
+      "startup_ms": 60,
+      "capacity_frames": 11,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 389,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 70.0,
+        "p95": 70.0,
+        "p99": 70.0
+      }
+    },
+    {
+      "scenario": "worker_stall_35ms_every_second",
+      "startup_ms": 80,
+      "capacity_frames": 13,
+      "missing_at_playout": 0,
+      "scheduler_skipped": 389,
+      "injected_network_drops": 0,
+      "generated_to_jitter_output_ms_delivered_only": {
+        "p50": 90.0,
+        "p95": 90.0,
+        "p99": 90.0
+      }
+    }
+  ]
+}

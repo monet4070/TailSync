@@ -1,0 +1,30 @@
+{
+  "checks": [
+    {
+      "unchanged": true,
+      "path": "tailsync-audio-worker.exe"
+    },
+    {
+      "unchanged": true,
+      "path": "TailSync.Backend.exe"
+    },
+    {
+      "unchanged": true,
+      "path": "TailSync.Wpf.dll"
+    },
+    {
+      "unchanged": true,
+      "path": "TailSync.Wpf.exe"
+    }
+  ],
+  "running": [
+    {
+      "Id": 10192,
+      "Path": "C:\\Users\\local-user\\Desktop\\TailSync-Audio-Window-20261107\\TailSync.Backend.exe"
+    },
+    {
+      "Id": 25384,
+      "Path": "C:\\Users\\local-user\\Desktop\\TailSync-Audio-Window-20261107\\TailSync.Wpf.exe"
+    }
+  ]
+}

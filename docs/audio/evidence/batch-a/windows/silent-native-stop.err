@@ -1,0 +1,3 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running unittests src\main.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\deps\tailsync_audio_worker-f73d46b1dabd42e2.exe)
+audio diagnostics end: drained=false dropped=1428 io_error=false limited=false

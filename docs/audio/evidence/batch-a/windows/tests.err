@@ -1,0 +1,5 @@
+   Compiling tailsync-audio-worker v0.1.0 (C:\Users\local-user\TailSync-Audio-Batch-A-20261107\source\tools\audio-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.63s
+     Running unittests src\lib.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\deps\tailsync_audio-67723dc3356943e4.exe)
+     Running unittests src\main.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\deps\tailsync_audio_worker-f73d46b1dabd42e2.exe)
+   Doc-tests tailsync_audio

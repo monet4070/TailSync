@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "scope": "real Windows silent native output plus blocked diagnostic writer; no network/capture",
+  "callbacks_stopped": true,
+  "drain_ms": 160.2132,
+  "native_closed": true,
+  "native_stop_ms": 28.283099999999997,
+  "parent_watchdog_ms": 1000
+}

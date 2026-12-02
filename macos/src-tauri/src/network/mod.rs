@@ -22,6 +22,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 /// Default TCP port for TailSync
 pub const TCP_PORT: u16 = 19890;
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(10);
+const IROH_CONNECTION_TIMEOUT: Duration = Duration::from_secs(30);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 /// Max queued frames per peer before backpressure kicks in
@@ -74,13 +75,45 @@ pub use health::{
     active_routes_snapshot, apply_peer_health, record_address_test_failure,
     record_address_test_success,
 };
+pub(crate) use iroh::endpoint as audio_control_iroh_endpoint;
 pub use iroh::refresh_for_mode as refresh_iroh_for_mode;
+pub use iroh::request_network_recovery as request_iroh_network_recovery;
 mod server;
 pub use iroh::start_server as start_iroh_server;
 
 fn mode_allows_iroh(mode: &str) -> bool {
     tailsync_core::peer::types::ConnectionMode::parse(mode)
         .is_some_and(|mode| mode.allows(tailsync_core::peer::types::ConnectionInterface::Iroh))
+}
+
+fn local_lan_ips_for_mode(mode: &str) -> Vec<String> {
+    if mode_allows_lan(mode) {
+        lan::local_lan_ips()
+    } else {
+        Vec::new()
+    }
+}
+
+fn mode_allows_lan(mode: &str) -> bool {
+    tailsync_core::peer::types::ConnectionMode::parse(mode)
+        .is_some_and(|mode| mode.allows(tailsync_core::peer::types::ConnectionInterface::Lan))
+}
+
+fn record_peer_lan_update(settings: &crypto::Settings, hostname: &str, hints: &[String]) {
+    if mode_allows_lan(&settings.connection_mode) {
+        if lan::record_authenticated_lan_hints(hostname, hints) {
+            wake_peer_refresh();
+        }
+    } else if hints.is_empty() {
+        lan::clear_peer_lan_hints(hostname);
+    }
+}
+
+pub async fn clear_peer_cache_for_mode(mode: &str) {
+    if !mode_allows_lan(mode) {
+        lan::clear_lan_hints();
+    }
+    clear_peer_cache().await;
 }
 
 pub fn local_iroh_endpoint_id(mode: &str) -> Option<String> {
@@ -91,12 +124,18 @@ pub fn local_iroh_endpoint_id(mode: &str) -> Option<String> {
 pub use server::start_server;
 #[cfg(test)]
 use server::ConnectionLimiter;
+#[cfg(test)]
+pub(crate) use server::{
+    admit_incoming_file_batch, BatchAdmission, ADMISSION_LOCK_COVERAGE_VIOLATIONS,
+};
 use server::{local_peer_identity, source_matches_mode};
 mod pool;
+pub(crate) use pool::probe_lazy_fetch_route;
 use pool::wait_for_shutdown;
 pub use pool::{
-    acquire_peer_file_batch, prewarm_connections, queue_peer_batch_frame, queue_peer_file_frame,
-    queue_peer_file_window, queue_peer_frame, queue_peer_shared_event, ConnectionPool, SharedEvent,
+    acquire_peer_file_batch, fetch_lazy_offer_with_deadline, prewarm_connections,
+    queue_peer_batch_frame, queue_peer_file_frame, queue_peer_file_window, queue_peer_frame,
+    queue_peer_shared_event, ConnectionPool, SharedEvent,
 };
 #[cfg(test)]
 use pool::{
@@ -109,7 +148,8 @@ mod peer_cache;
 #[cfg(test)]
 pub(crate) use peer_cache::store_peer_cache;
 pub use peer_cache::{
-    cached_discover_peers, clear_peer_cache, peer_cache_refresh_loop, request_peer_refresh_and_wait,
+    cached_discover_peers, clear_peer_cache, peer_cache_refresh_loop,
+    request_peer_refresh_and_wait, wake_peer_refresh,
 };
 pub use tailsync_core::peer::directory::{
     infer_interface, merge_discovery_results, merge_lan_discovery_results, mode_interface,
@@ -292,217 +332,7 @@ pub async fn start_discovery_responder(
 // so clipboard bursts don't pay the handshake cost on every send.
 // ═══════════════════════════════════════════════════════════════════
 
-pub async fn start_pairing(
-    pairing: Arc<PairingManager>,
-    identity: Arc<DeviceIdentity>,
-    settings: Arc<Mutex<crypto::Settings>>,
-    address: &str,
-) -> Result<(), String> {
-    let target = tailsync_core::peer::directory::parse_pairing_target(address)?;
-    let mode = settings.lock().await.connection_mode.clone();
-    if let Err(message) = tailsync_core::peer::directory::validate_pairing_target(&target, &mode) {
-        pairing.record_non_ban_failure(message.clone()).await;
-        return Err(message);
-    }
-    pairing
-        .begin_handshake()
-        .await
-        .map_err(|error| error.to_string())?;
-
-    let mut window = pairing.subscribe_window();
-    let operation = timeout(HANDSHAKE_TIMEOUT, async {
-        match &target {
-            PairingTarget::Tcp(ip) => {
-                let stream = TcpStream::connect(SocketAddr::new(*ip, TCP_PORT))
-                    .await
-                    .map_err(|error| error.to_string())?;
-                let accepted =
-                    secure::connect_pairing(stream, &identity, local_peer_identity(&mode))
-                        .await
-                        .map_err(|error| error.to_string())?;
-                Ok((accepted, ip.to_string(), infer_interface(&ip.to_string())?))
-            }
-            PairingTarget::Iroh(endpoint_id) => {
-                let endpoint = iroh::endpoint().await?;
-                let stream = endpoint.connect(endpoint_id).await?;
-                let accepted =
-                    secure::connect_pairing(stream, &identity, local_peer_identity(&mode))
-                        .await
-                        .map_err(|error| error.to_string())?;
-                let claimed = accepted
-                    .peer_identity
-                    .iroh_endpoint_id
-                    .as_deref()
-                    .ok_or("Peer did not bind its Noise identity to an Iroh endpoint")?;
-                if tailsync_core::iroh_transport::canonical_endpoint_id(claimed)? != *endpoint_id {
-                    return Err("Peer Iroh endpoint does not match its Noise identity".to_string());
-                }
-                iroh::remember_rtt_capability(endpoint_id);
-                Ok((accepted, endpoint_id.clone(), ConnectionInterface::Iroh))
-            }
-        }
-    });
-    tokio::pin!(operation);
-    let (accepted, pairing_address, pairing_interface) = loop {
-        tokio::select! {
-            result = &mut operation => {
-                break match result {
-                    Ok(Ok(accepted)) => accepted,
-                    Ok(Err(error)) => {
-                        let message = format!("Pairing handshake failed: {error}");
-                        pairing.record_non_ban_failure(message.clone()).await;
-                        return Err(message);
-                    }
-                    Err(_) => {
-                        let message = "Pairing handshake timed out".to_string();
-                        pairing.record_non_ban_failure(message.clone()).await;
-                        return Err(message);
-                    }
-                };
-            }
-            changed = window.changed() => {
-                if changed.is_err() || !*window.borrow() {
-                    return Err("Pairing window was closed".to_string());
-                }
-            }
-        }
-    };
-
-    pairing
-        .install_session(PendingPairing {
-            connection: accepted.connection,
-            hostname: accepted.peer_identity.hostname,
-            remote_public_key: accepted.remote_public_key,
-            handshake_hash: accepted.handshake_hash,
-            address: pairing_address,
-            interface: pairing_interface.as_str().to_string(),
-            remote_invite: None,
-            direction: PairingDirection::Outbound,
-        })
-        .await
-        .map_err(|error| error.to_string())
-}
-
-/// Create a self-contained, one-time invite. The endpoint is started here so
-/// the displayed ID is backed by the live listener even when the server was
-/// just switched to an Iroh-capable mode.
-pub async fn create_remote_pairing_invite(
-    pairing: Arc<PairingManager>,
-    settings: Arc<Mutex<crypto::Settings>>,
-    invites: Arc<RemotePairingInviteManager>,
-) -> Result<RemotePairingInvite, String> {
-    let mode = settings.lock().await.connection_mode.clone();
-    if !mode_allows_iroh(&mode) {
-        return Err("Remote Iroh pairing is unavailable in the selected connection mode".into());
-    }
-    let endpoint = iroh::endpoint().await?;
-    let invite = invites
-        .create_from_endpoint_id(&endpoint.endpoint_id(), DEFAULT_INVITE_TTL)
-        .map_err(|error| error.to_string())?;
-    pairing.enable().await;
-    Ok(invite)
-}
-
-/// Consume a remote invite on the new device, then enter the existing Noise
-/// XX verification flow. The invite only authorizes reaching this pairing
-/// handshake; it never replaces the fingerprint/code confirmation step.
-pub async fn start_remote_pairing(
-    pairing: Arc<PairingManager>,
-    identity: Arc<DeviceIdentity>,
-    settings: Arc<Mutex<crypto::Settings>>,
-    link: &str,
-) -> Result<(), String> {
-    let invite = RemotePairingInvite::parse(link).map_err(|error| error.to_string())?;
-    let mode = settings.lock().await.connection_mode.clone();
-    if !mode_allows_iroh(&mode) {
-        return Err("Remote Iroh pairing is unavailable in the selected connection mode".into());
-    }
-    pairing.enable().await;
-    pairing
-        .begin_handshake()
-        .await
-        .map_err(|error| error.to_string())?;
-
-    let mut window = pairing.subscribe_window();
-    let operation = async {
-        let endpoint = iroh::endpoint().await?;
-        let mut stream = timeout(
-            REMOTE_INVITE_CONNECT_TIMEOUT,
-            endpoint.connect_invite(&invite.endpoint_id_string()),
-        )
-        .await
-        .map_err(|_| "Remote Iroh invite connection timed out".to_string())??;
-        let hello = invite.hello().encode();
-        timeout(REMOTE_INVITE_PREFACE_TIMEOUT, stream.write_all(&hello))
-            .await
-            .map_err(|_| "Remote Iroh invite preface timed out".to_string())?
-            .map_err(|error| error.to_string())?;
-        timeout(REMOTE_INVITE_PREFACE_TIMEOUT, stream.flush())
-            .await
-            .map_err(|_| "Remote Iroh invite preface timed out".to_string())?
-            .map_err(|error| error.to_string())?;
-        let mut ack = [0_u8; 1];
-        timeout(REMOTE_INVITE_PREFACE_TIMEOUT, stream.read_exact(&mut ack))
-            .await
-            .map_err(|_| "Remote Iroh invite acknowledgement timed out".to_string())?
-            .map_err(|error| error.to_string())?;
-        if ack[0] != tailsync_core::pairing::invite::INVITE_ACK_ACCEPTED {
-            return Err(
-                "The remote pairing invite was rejected or is no longer available".to_string(),
-            );
-        }
-        let accepted = secure::connect_pairing(stream, &identity, local_peer_identity(&mode))
-            .await
-            .map_err(|error| error.to_string())?;
-        let claimed = accepted
-            .peer_identity
-            .iroh_endpoint_id
-            .as_deref()
-            .ok_or("Peer did not bind its Noise identity to an Iroh endpoint")?;
-        if tailsync_core::iroh_transport::canonical_endpoint_id(claimed)?
-            != invite.endpoint_id_string()
-        {
-            return Err("Peer Iroh endpoint does not match the invite".to_string());
-        }
-        iroh::remember_rtt_capability(&invite.endpoint_id_string());
-        Ok::<_, String>((accepted, invite.endpoint_id_string()))
-    };
-    tokio::pin!(operation);
-    let (accepted, pairing_address) = loop {
-        tokio::select! {
-            result = &mut operation => {
-                break match result {
-                    Ok(accepted) => accepted,
-                    Err(error) => {
-                        let message = format!("Remote pairing failed: {error}");
-                        pairing.record_non_ban_failure(message.clone()).await;
-                        return Err(message);
-                    }
-                };
-            }
-            changed = window.changed() => {
-                if changed.is_err() || !*window.borrow() {
-                    return Err("Pairing window was closed".to_string());
-                }
-            }
-        }
-    };
-
-    pairing
-        .install_session(PendingPairing {
-            connection: accepted.connection,
-            hostname: accepted.peer_identity.hostname,
-            remote_public_key: accepted.remote_public_key,
-            handshake_hash: accepted.handshake_hash,
-            address: pairing_address,
-            interface: ConnectionInterface::Iroh.as_str().to_string(),
-            remote_invite: None,
-            direction: PairingDirection::Outbound,
-        })
-        .await
-        .map_err(|error| error.to_string())
-}
-
+include!("../../../../shared/platform-pairing.rs");
 pub use tailsync_core::peer::types::RouteLatency;
 
 /// Measure the latency of a discovered TailSync route. The path is "tcp" for
@@ -511,6 +341,14 @@ pub use tailsync_core::peer::types::RouteLatency;
 pub async fn test_connection(address: &str) -> Result<RouteLatency, String> {
     let started = tokio::time::Instant::now();
     if let Ok(ip) = address.parse::<IpAddr>() {
+        // A link-local IPv6 route cannot be dialed without an interface scope
+        // id, so report that instead of attempting a scope-0 socket.
+        if matches!(ip, IpAddr::V6(v6) if v6.is_unicast_link_local()) {
+            return Err(
+                "link-local IPv6 requires an interface scope, which this client cannot supply"
+                    .to_string(),
+            );
+        }
         let addr = SocketAddr::new(ip, TCP_PORT);
         return match timeout(Duration::from_secs(3), TcpStream::connect(addr)).await {
             Ok(Ok(_)) => Ok(RouteLatency {

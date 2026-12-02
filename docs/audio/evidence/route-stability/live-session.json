@@ -1,0 +1,21 @@
+{
+  "started_utc": "2026-11-06T07:19:57Z",
+  "mac_gui": "active observed via CUA",
+  "mac_workers": [
+    51252
+  ],
+  "second_observation": {
+    "utc": "2026-11-06T07:21:36Z",
+    "mac_gui": "still active observed via CUA",
+    "mac_worker_pid": 51252,
+    "windows_worker_pid": 51572,
+    "same_workers": true,
+    "second_test_tone": "played at original low level after at least 72 seconds active"
+  },
+  "user_feedback": {
+    "time_utc": "2026-11-06T07:29:33Z",
+    "feedback": "User is streaming music and hears intermittent brief stutters; did not hear separate low-volume test tone.",
+    "scope": "Continue evaluating actual music; continuous connection alone is not a listening-quality pass."
+  },
+  "interpretation": "Active GUI and unchanged workers beyond the 30-second cache lifetime passed; user reports brief music stutter. Listening quality is not marked passed."
+}

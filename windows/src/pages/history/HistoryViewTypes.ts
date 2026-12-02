@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { LucideIcon } from "lucide-react";
 import type {
   FileProgress,
@@ -21,6 +21,7 @@ export interface FilterOption {
 }
 
 export interface HistoryHeaderProps {
+  searchRef: RefObject<HTMLInputElement | null>;
   t: Translate;
   windowAlwaysOnTop: boolean;
   windowAlwaysOnTopPending: boolean;
@@ -49,6 +50,8 @@ export interface HistoryHeaderProps {
 }
 
 export interface HistoryListProps {
+  shortcutNumbers: ReadonlyMap<number, number>;
+  shortcutsActive: boolean;
   t: Translate;
   entries: HistoryEntry[];
   calendarNow: Date;
@@ -57,11 +60,16 @@ export interface HistoryListProps {
   selectedId: number | null;
   focusedId: number | null;
   pageAnimationRevision: number;
-  thumbnails: Map<number, ThumbnailData>;
-  loadThumbnail: (id: number) => void;
+  thumbnails: Map<string, ThumbnailData>;
+  loadThumbnail: (cacheKey: string, id: number) => void;
   setFocusedId: Dispatch<SetStateAction<number | null>>;
   setExpandedBatches: Dispatch<SetStateAction<Set<string>>>;
-  handleRestore: (id: number) => Promise<void>;
+  handleRestore: (id: number, format?: string) => Promise<void>;
+  handleArchiveImages: (id: number) => Promise<void>;
+  handleAuthorizeSource: (id: number) => Promise<void>;
+  handleImportSourcePacket: (id: number) => Promise<void>;
+  handleRevokeSource: () => Promise<void>;
+  canRevokeSource: boolean;
   handleRestoreBatch: (batchId: string) => Promise<void>;
   handleDelete: (id: number) => Promise<void>;
   handleFavoriteChange: (entry: HistoryEntry) => Promise<void>;
@@ -70,6 +78,8 @@ export interface HistoryListProps {
 }
 
 export interface HistoryMainContentProps {
+  shortcutNumbers: ReadonlyMap<number, number>;
+  shortcutsActive: boolean;
   t: Translate;
   themeAssetSlots?: Record<string, boolean> | null;
   loading: boolean;
@@ -81,11 +91,16 @@ export interface HistoryMainContentProps {
   selectedId: number | null;
   focusedId: number | null;
   pageAnimationRevision: number;
-  thumbnails: Map<number, ThumbnailData>;
-  loadThumbnail: (id: number) => void;
+  thumbnails: Map<string, ThumbnailData>;
+  loadThumbnail: (cacheKey: string, id: number) => void;
   setFocusedId: Dispatch<SetStateAction<number | null>>;
   setExpandedBatches: Dispatch<SetStateAction<Set<string>>>;
-  handleRestore: (id: number) => Promise<void>;
+  handleRestore: (id: number, format?: string) => Promise<void>;
+  handleArchiveImages: (id: number) => Promise<void>;
+  handleAuthorizeSource: (id: number) => Promise<void>;
+  handleImportSourcePacket: (id: number) => Promise<void>;
+  handleRevokeSource: () => Promise<void>;
+  canRevokeSource: boolean;
   handleRestoreBatch: (batchId: string) => Promise<void>;
   handleDelete: (id: number) => Promise<void>;
   handleFavoriteChange: (entry: HistoryEntry) => Promise<void>;
@@ -102,7 +117,8 @@ export interface HistoryFooterProps {
   page: number;
   totalEntries: number | null;
   totalPages: number;
-  setPage: Dispatch<SetStateAction<number>>;
+  turnPage: (direction: number) => void;
+  pageBusy: boolean;
   progressBarEnabled: boolean;
   fileProgress: FileProgress | null;
   handleCancelFileBatch: (batchId: string) => Promise<void>;
@@ -114,4 +130,5 @@ export interface HistoryFooterProps {
   historyNotice: HistoryNotice | null;
   clearHistoryNotice: () => void;
   retryHistory: () => void;
+  retryRestore?: () => void;
 }

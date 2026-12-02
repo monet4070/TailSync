@@ -3,17 +3,25 @@
     "json": {
       "history": [
         "get_history",
+        "get_history_page",
         "get_preview_data",
+        "validate_document_preview",
+        "cancel_document_preview",
         "delete_entry",
         "set_history_favorite",
         "delete_favorite_entry",
         "clear_history",
         "clear_all",
-        "restore_entry"
+        "restore_entry",
+        "archive_entry_images",
+        "source_context_grant_create",
+        "source_context_grant_revoke",
+        "source_context_import"
       ],
       "peers": [
         "get_peers",
         "refresh_peers",
+        "probe_peer_address",
         "toggle_peer",
         "trust_peer",
         "forget_peer",
@@ -58,6 +66,7 @@
         "get_storage_status",
         "get_version",
         "get_sync_warning",
+        "ack_sync_warning",
         "get_history_capabilities",
         "get_migration_diagnostics",
         "get_status",
@@ -76,11 +85,21 @@
         "import_chunk",
         "finish_import",
         "migrate_entry",
-        "quit"
+        "quit",
+        "audio_status",
+        "audio_evaluate",
+        "audio_start",
+        "audio_accept",
+        "audio_stop",
+        "audio_volume",
+        "audio_output",
+        "audio_reports",
+        "audio_export_report"
       ]
     },
     "binary": [
-      "get_preview_binary"
+      "get_preview_binary",
+      "get_document_preview"
     ],
     "tauri": [
       "commands::get_history",
@@ -95,6 +114,7 @@
       "commands::restore_entry",
       "commands::get_peers",
       "commands::refresh_peers",
+      "commands::probe_peer_address",
       "commands::toggle_peer",
       "commands::trust_peer",
       "commands::forget_peer",
@@ -106,6 +126,9 @@
       "commands::get_settings",
       "commands::update_settings",
       "commands::get_image_data",
+      "commands::get_document_preview",
+      "commands::validate_document_preview",
+      "commands::cancel_document_preview",
       "commands::validate_theme",
       "commands::install_theme",
       "commands::update_theme",
@@ -127,23 +150,30 @@
       "commands::restore_file_batch",
       "commands::get_version",
       "commands::get_local_capabilities",
-      "commands::get_sync_warning"
+      "commands::get_sync_warning",
+      "commands::ack_sync_warning"
     ]
   },
   "windows": {
     "json": {
       "history": [
         "get_history",
+        "get_history_page",
         "delete_entry",
         "set_history_favorite",
         "delete_favorite_entry",
         "clear_history",
         "clear_all",
-        "restore_entry"
+        "restore_entry",
+        "archive_entry_images",
+        "source_context_grant_create",
+        "source_context_grant_revoke",
+        "source_context_import"
       ],
       "peers": [
         "get_peers",
         "refresh_peers",
+        "probe_peer_address",
         "toggle_peer",
         "trust_peer",
         "forget_peer",
@@ -173,6 +203,7 @@
         "get_storage_status",
         "get_version",
         "get_sync_warning",
+        "ack_sync_warning",
         "get_history_capabilities",
         "get_migration_diagnostics",
         "get_status",
@@ -191,7 +222,16 @@
         "import_chunk",
         "finish_import",
         "migrate_entry",
-        "quit"
+        "quit",
+        "audio_status",
+        "audio_evaluate",
+        "audio_start",
+        "audio_accept",
+        "audio_stop",
+        "audio_volume",
+        "audio_output",
+        "audio_reports",
+        "audio_export_report"
       ]
     },
     "binary": [],
@@ -206,8 +246,14 @@
       "commands::delete_favorite_entry",
       "commands::clear_history",
       "commands::restore_entry",
+      "commands::archive_entry_images",
+      "commands::source_context_grant_create",
+      "commands::source_context_grant_revoke",
+      "commands::source_context_import",
+      "commands::source_context_export_ticket",
       "commands::get_peers",
       "commands::refresh_peers",
+      "commands::probe_peer_address",
       "commands::test_connection",
       "commands::toggle_peer",
       "commands::get_sync_state",
@@ -246,6 +292,9 @@
       "preview_window::sync_preview_window_minimized",
       "commands::get_image_data",
       "commands::get_preview",
+      "commands::get_document_preview",
+      "commands::validate_document_preview",
+      "commands::cancel_document_preview",
       "commands::validate_theme",
       "commands::install_theme",
       "commands::update_theme",
@@ -269,9 +318,14 @@
       "commands::get_local_capabilities",
       "commands::wait_runtime_snapshot",
       "commands::get_sync_warning",
+      "commands::ack_sync_warning",
       "commands::get_update_status",
       "commands::check_for_update",
-      "commands::install_update"
+      "commands::install_update",
+      "onboarding::open_onboarding_window",
+      "onboarding::dismiss_onboarding",
+      "onboarding::suppress_onboarding",
+      "onboarding::onboarding_suppressed"
     ]
   }
 }

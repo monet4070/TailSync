@@ -18,6 +18,19 @@ test("site changes run only the site frontend job", () => {
   assert.deepEqual(enabled(plan), ["frontend_site"]);
 });
 
+test("ledger gates and their executor require execution on both native jobs", () => {
+  for (const file of [
+    'docs/remediation-ledger/entries/S1-P1-5.json',
+    'scripts/check-remediation-ledger.mjs',
+    'scripts/remediation-test-results.mjs',
+    'scripts/run-remediation-tests.mjs',
+  ]) {
+    assert.deepEqual(enabled(planCiScope([file])), [
+      'rust_windows', 'rust_macos', 'scripts', 'shared_resolution',
+    ], file);
+  }
+});
+
 test("Windows frontend changes run frontend and contract checks", () => {
   const plan = planCiScope([
     "windows/src/pages/Settings.tsx",
@@ -154,4 +167,21 @@ test("explicit full verification overrides targeted paths", () => {
   const plan = planCiScope(["README.md"], { forceFull: true });
   assert.equal(plan.mode, "full");
   assert.deepEqual(enabled(plan), CI_JOBS);
+});
+
+
+test("shared UI content and Markdown changes verify both UIs and native contracts", () => {
+  for (const path of ["shared/onboarding/guide.json", "shared/onboarding/generate-swift.mjs", "shared/markdown-preview/parser.mjs", "shared/markdown-preview/article.css"]) {
+    assert.deepEqual(enabled(planCiScope([path])), [
+      "frontend_windows", "rust_windows", "rust_macos", "shared_resolution",
+    ]);
+  }
+});
+
+test("offline Markdown generators and resource-only changes verify the generated assets", () => {
+  for (const path of ["windows/scripts/build-markdown-assets.mjs", "macos/swift-ui/Sources/TailSync/Resources/Markdown/engine.js"]) {
+    assert.deepEqual(enabled(planCiScope([path])), [
+      "frontend_windows", "rust_macos", "scripts", "shared_resolution",
+    ]);
+  }
 });

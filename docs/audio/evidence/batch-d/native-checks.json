@@ -1,0 +1,209 @@
+{
+  "status": "AUTOMATED_NATIVE_SMOKE_PASS_MANUAL_ACCEPTANCE_PENDING",
+  "scope": "Real silent output only. Approximately 50 ms zero-PCM reserve; does not exercise production network/codec/resampler occupancy loop.",
+  "macos": {
+    "architecture": "arm64",
+    "os_version": "27.0.1",
+    "modes": [
+      {
+        "callbacks": 251,
+        "capture": false,
+        "device_buffer_frames": null,
+        "device_default_period_100ns": null,
+        "device_minimum_period_100ns": null,
+        "device_mix_rate": null,
+        "device_padding_frames": null,
+        "energy": 0.0,
+        "max_callback_gap_us": 10751,
+        "max_callback_samples": 1024,
+        "profile": {
+          "jitter_capacity_frames": 8,
+          "max_callback_frames": 3840,
+          "mode": "compatibility",
+          "network_wait_ms": 30,
+          "pcm_target_ms": 20,
+          "version": 1
+        },
+        "rendered_samples": 257024,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      },
+      {
+        "callbacks": 249,
+        "capture": false,
+        "device_buffer_frames": null,
+        "device_default_period_100ns": null,
+        "device_minimum_period_100ns": null,
+        "device_mix_rate": null,
+        "device_padding_frames": null,
+        "energy": 0.0,
+        "max_callback_gap_us": 10914,
+        "max_callback_samples": 1024,
+        "profile": {
+          "jitter_capacity_frames": 8,
+          "max_callback_frames": 1440,
+          "mode": "latency",
+          "network_wait_ms": 20,
+          "pcm_target_ms": 20,
+          "version": 1
+        },
+        "rendered_samples": 254976,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      },
+      {
+        "callbacks": 250,
+        "capture": false,
+        "device_buffer_frames": null,
+        "device_default_period_100ns": null,
+        "device_minimum_period_100ns": null,
+        "device_mix_rate": null,
+        "device_padding_frames": null,
+        "energy": 0.0,
+        "max_callback_gap_us": 10744,
+        "max_callback_samples": 1024,
+        "profile": {
+          "jitter_capacity_frames": 16,
+          "max_callback_frames": 2048,
+          "mode": "continuity",
+          "network_wait_ms": 80,
+          "pcm_target_ms": 40,
+          "version": 1
+        },
+        "rendered_samples": 256000,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      }
+    ],
+    "worker_lifecycle": {
+      "status": "PASS",
+      "checks": [
+        "prepared_without_starting_capture",
+        "parent_eof_ends_worker",
+        "oversized_ipc_is_rejected_without_unbounded_allocation",
+        "worker_can_be_killed_independently"
+      ]
+    },
+    "host_worker_prepare": "PASS",
+    "native_recovery_fixture": "PASS; fake endpoint transitions and bounded retries",
+    "diagnostic_stop": {
+      "callbacks_stopped": true,
+      "drain_ms": 155.065958,
+      "native_closed": true,
+      "native_stop_ms": 1.796916,
+      "parent_watchdog_ms": 1000,
+      "scope": "production Rust native lifecycle with fake C adapter and blocked writer; no physical device",
+      "status": "PASS",
+      "process_watchdog_ms": 5000
+    }
+  },
+  "windows": {
+    "architecture": "x64",
+    "modes": [
+      {
+        "callbacks": 253,
+        "capture": false,
+        "device_buffer_frames": 1056,
+        "device_default_period_100ns": 100000,
+        "device_minimum_period_100ns": 30000,
+        "device_mix_rate": 48000,
+        "device_padding_frames": 1056,
+        "energy": 0.0,
+        "max_callback_gap_us": 16156,
+        "max_callback_samples": 2112,
+        "profile": {
+          "jitter_capacity_frames": 8,
+          "max_callback_frames": 3840,
+          "mode": "compatibility",
+          "network_wait_ms": 30,
+          "pcm_target_ms": 20,
+          "version": 1
+        },
+        "rendered_samples": 241920,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      },
+      {
+        "callbacks": 254,
+        "capture": false,
+        "device_buffer_frames": 1056,
+        "device_default_period_100ns": 100000,
+        "device_minimum_period_100ns": 30000,
+        "device_mix_rate": 48000,
+        "device_padding_frames": 1056,
+        "energy": 0.0,
+        "max_callback_gap_us": 15055,
+        "max_callback_samples": 2112,
+        "profile": {
+          "jitter_capacity_frames": 8,
+          "max_callback_frames": 1440,
+          "mode": "latency",
+          "network_wait_ms": 20,
+          "pcm_target_ms": 20,
+          "version": 1
+        },
+        "rendered_samples": 242880,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      },
+      {
+        "callbacks": 254,
+        "capture": false,
+        "device_buffer_frames": 1056,
+        "device_default_period_100ns": 100000,
+        "device_minimum_period_100ns": 30000,
+        "device_mix_rate": 48000,
+        "device_padding_frames": 1056,
+        "energy": 0.0,
+        "max_callback_gap_us": 14623,
+        "max_callback_samples": 2112,
+        "profile": {
+          "jitter_capacity_frames": 16,
+          "max_callback_frames": 2048,
+          "mode": "continuity",
+          "network_wait_ms": 80,
+          "pcm_target_ms": 40,
+          "version": 1
+        },
+        "rendered_samples": 242880,
+        "sample_rate": 48000.0,
+        "samples": 0,
+        "scope": "silent output or explicit capture probe; not an acoustic measurement",
+        "underruns": 0,
+        "unsupported_callback_samples": 0
+      }
+    ],
+    "host_worker_prepare": "PASS; physical Mac peer only selects interface, no packets sent",
+    "native_diagnostic_stop": {
+      "callbacks_stopped": true,
+      "drain_ms": 160.2132,
+      "native_closed": true,
+      "native_stop_ms": 28.283099999999997,
+      "parent_watchdog_ms": 1000
+    }
+  },
+  "not_accepted": [
+    "acoustic latency",
+    "listening continuity",
+    "capture permissions/device transitions",
+    "cross-device GUI media",
+    "route matrix",
+    "resource/diagnostic overhead A/B",
+    "long soak"
+  ]
+}

@@ -28,6 +28,12 @@ const ROOT_RUST_INPUTS = new Set([
   "rust-toolchain.toml",
 ]);
 
+const REMEDIATION_EXECUTION_INPUTS = new Set([
+  'scripts/check-remediation-ledger.mjs',
+  'scripts/remediation-test-results.mjs',
+  'scripts/run-remediation-tests.mjs',
+]);
+
 const VERSION_POLICY_PATHS = new Set([
   "README.md",
   "README.zh-CN.md",
@@ -90,6 +96,12 @@ function classify(file, jobs, categories) {
     categories.add("version-policy");
   }
 
+  if (REMEDIATION_EXECUTION_INPUTS.has(file) || file.startsWith('docs/remediation-ledger/')) {
+    enable(jobs, 'rust_windows', 'rust_macos', 'scripts', 'shared_resolution');
+    categories.add('remediation-execution');
+    return true;
+  }
+
   if (file.startsWith("site/") || file.startsWith("deploy/")) {
     enable(jobs, "frontend_site");
     categories.add("site");
@@ -100,6 +112,13 @@ function classify(file, jobs, categories) {
     // The script gate checks checked-in version markers and related facts.
     enable(jobs, "scripts");
     categories.add("documentation");
+    return true;
+  }
+
+  if (file === "windows/scripts/build-markdown-assets.mjs" ||
+      file.startsWith("macos/swift-ui/Sources/TailSync/Resources/Markdown/")) {
+    enable(jobs, "frontend_windows", "rust_macos", "scripts", "shared_resolution");
+    categories.add("markdown-assets");
     return true;
   }
 
@@ -158,7 +177,7 @@ function classify(file, jobs, categories) {
     return true;
   }
 
-  if (file.startsWith("shared/schema/")) {
+  if (file.startsWith("shared/schema/") || file.startsWith("shared/onboarding/") || file.startsWith("shared/markdown-preview/")) {
     enable(
       jobs,
       "frontend_windows",

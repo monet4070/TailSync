@@ -1,0 +1,787 @@
+{
+  "baseline": {
+    "macos": {
+      "start": {
+        "event": "start",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "send",
+        "startup_ms": 30,
+        "unix_ms": 1793953184120,
+        "us": 3455469
+      },
+      "seconds": 179.502504,
+      "events": 52772,
+      "last_stats": {
+        "capture_peak": 0.35506993532180786,
+        "capture_samples": 16896000,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "late": 0,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 0,
+        "received": 0,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 10870,
+        "max_callback_samples": 1024,
+        "device_buffer_frames": 0,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 16898048,
+        "rendered_samples": 0,
+        "requested_samples": 0,
+        "min_playback_samples": 18446744073709551615
+      },
+      "tick_gap_ms": {
+        "p50": 5.025,
+        "p95": 5.801,
+        "p99": 6.308,
+        "max": 56.262
+      },
+      "pcm_ms": {
+        "p50": 0.0,
+        "p95": 10.666666666666666,
+        "p99": 10.666666666666666,
+        "max": 53.333333333333336
+      },
+      "tx_gap_ms": {
+        "p50": 9.983,
+        "p95": 15.074,
+        "p99": 15.675,
+        "max": 56.116
+      },
+      "rx_gap_ms": null,
+      "missing_plays": [],
+      "all_missing_plays": 0,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 5.024,
+        "p95": 5.802,
+        "p99": 6.306,
+        "max": 56.262
+      }
+    },
+    "windows": {
+      "start": {
+        "event": "start",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "receive",
+        "startup_ms": 30,
+        "unix_ms": 1793953182865,
+        "us": 337134
+      },
+      "seconds": 179.504044,
+      "events": 71030,
+      "last_stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.37281081080436707,
+        "decoded_samples": 16891200,
+        "duplicates": 0,
+        "late": 5,
+        "lost": 5,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 5,
+        "received": 17595,
+        "rendered_samples": 16823040,
+        "resyncs": 0,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 18728,
+        "max_callback_samples": 2112,
+        "device_buffer_frames": 1056,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 0,
+        "rendered_samples": 16889280,
+        "requested_samples": 16889280,
+        "min_playback_samples": 1920
+      },
+      "tick_gap_ms": {
+        "p50": 5.014,
+        "p95": 6.014,
+        "p99": 6.275,
+        "max": 7.298
+      },
+      "pcm_ms": {
+        "p50": 21.958333333333332,
+        "p95": 29.791666666666668,
+        "p99": 33.145833333333336,
+        "max": 38.5625
+      },
+      "tx_gap_ms": null,
+      "rx_gap_ms": {
+        "p50": 10.014,
+        "p95": 15.585,
+        "p99": 17.715,
+        "max": 61.699
+      },
+      "missing_plays": [
+        {
+          "us": 28923522,
+          "seq": 2538,
+          "pcm_frames": 924
+        },
+        {
+          "us": 28933547,
+          "seq": 2539,
+          "pcm_frames": 924
+        },
+        {
+          "us": 145237573,
+          "seq": 14168,
+          "pcm_frames": 919
+        },
+        {
+          "us": 145247609,
+          "seq": 14169,
+          "pcm_frames": 919
+        },
+        {
+          "us": 148918029,
+          "seq": 14536,
+          "pcm_frames": 933
+        }
+      ],
+      "all_missing_plays": 5,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 5.014,
+        "p95": 6.014,
+        "p99": 6.283,
+        "max": 7.298
+      }
+    },
+    "window_seconds_from_first_packet": 176,
+    "notes": "Start-up counters included; steady tick distribution excludes first 3 seconds. Clipped before intentional stopping. Cross-device timestamp offsets are not acoustic or one-way latency."
+  },
+  "legacy": {
+    "macos": {
+      "start": {
+        "event": "start",
+        "executor": "CurrentThread",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "send",
+        "startup_ms": 30,
+        "unix_ms": 1793955740314,
+        "us": 2272482
+      },
+      "seconds": 182.313793,
+      "events": 54342,
+      "last_stats": {
+        "capture_peak": 0.3289778232574463,
+        "capture_samples": 17280000,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "late": 0,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 0,
+        "received": 0,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 10950,
+        "max_callback_samples": 1024,
+        "device_buffer_frames": 0,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 17282048,
+        "rendered_samples": 0,
+        "requested_samples": 0,
+        "min_playback_samples": 18446744073709551615
+      },
+      "tick_gap_ms": {
+        "p50": 5.031,
+        "p95": 5.831,
+        "p99": 6.286,
+        "max": 24.193
+      },
+      "pcm_ms": {
+        "p50": 0.0,
+        "p95": 10.666666666666666,
+        "p99": 10.666666666666666,
+        "max": 21.333333333333332
+      },
+      "tx_gap_ms": {
+        "p50": 9.961,
+        "p95": 15.212,
+        "p99": 15.729,
+        "max": 28.196
+      },
+      "rx_gap_ms": null,
+      "missing_plays": [],
+      "all_missing_plays": 0,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 5.031,
+        "p95": 5.834,
+        "p99": 6.286,
+        "max": 24.193
+      },
+      "gaps_over_10ms": [
+        {
+          "us": 7684286,
+          "gap_ms": 10.027,
+          "thread_cpu_ms": 6.882
+        },
+        {
+          "us": 29165063,
+          "gap_ms": 11.025,
+          "thread_cpu_ms": 7.008
+        },
+        {
+          "us": 29254059,
+          "gap_ms": 15.245,
+          "thread_cpu_ms": 14.989
+        },
+        {
+          "us": 49934685,
+          "gap_ms": 10.693,
+          "thread_cpu_ms": 8.761
+        },
+        {
+          "us": 50517116,
+          "gap_ms": 18.167,
+          "thread_cpu_ms": 0.041
+        },
+        {
+          "us": 73690486,
+          "gap_ms": 11.861,
+          "thread_cpu_ms": 9.221
+        },
+        {
+          "us": 73738731,
+          "gap_ms": 10.337,
+          "thread_cpu_ms": 9.643
+        },
+        {
+          "us": 98928877,
+          "gap_ms": 10.106,
+          "thread_cpu_ms": 8.226
+        },
+        {
+          "us": 173985975,
+          "gap_ms": 17.148,
+          "thread_cpu_ms": 0.144
+        },
+        {
+          "us": 181552832,
+          "gap_ms": 24.193,
+          "thread_cpu_ms": 21.34
+        }
+      ]
+    },
+    "windows": {
+      "start": {
+        "event": "start",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "receive",
+        "startup_ms": 30,
+        "unix_ms": 1793955740280,
+        "us": 302183
+      },
+      "seconds": 182.318509,
+      "events": 72401,
+      "last_stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.3559284210205078,
+        "decoded_samples": 17275200,
+        "duplicates": 0,
+        "late": 0,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 5,
+        "received": 18000,
+        "rendered_samples": 17220480,
+        "resyncs": 0,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 18011,
+        "max_callback_samples": 2112,
+        "device_buffer_frames": 1056,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 0,
+        "rendered_samples": 17272320,
+        "requested_samples": 17272320,
+        "min_playback_samples": 1896
+      },
+      "tick_gap_ms": {
+        "p50": 5.018,
+        "p95": 6.024,
+        "p99": 6.369,
+        "max": 7.468
+      },
+      "pcm_ms": {
+        "p50": 20.895833333333332,
+        "p95": 30.1875,
+        "p99": 36.6875,
+        "max": 42.416666666666664
+      },
+      "tx_gap_ms": null,
+      "rx_gap_ms": {
+        "p50": 10.013,
+        "p95": 15.325,
+        "p99": 16.594,
+        "max": 28.646
+      },
+      "missing_plays": [],
+      "all_missing_plays": 0,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 5.018,
+        "p95": 6.024,
+        "p99": 6.364,
+        "max": 7.468
+      }
+    },
+    "window_seconds_from_first_packet": 180,
+    "notes": "Start-up counters included; steady tick distribution excludes first 3 seconds. Clipped before intentional stopping. Cross-device timestamp offsets are not acoustic or one-way latency."
+  },
+  "isolated": {
+    "macos": {
+      "start": {
+        "event": "start",
+        "executor": "MultiThread",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "send",
+        "startup_ms": 30,
+        "unix_ms": 1793956025894,
+        "us": 101406
+      },
+      "seconds": 300.126631,
+      "events": 90587,
+      "last_stats": {
+        "capture_peak": 0.3013725280761719,
+        "capture_samples": 28800000,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "late": 0,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 0,
+        "received": 0,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 10838,
+        "max_callback_samples": 1024,
+        "device_buffer_frames": 0,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 28802048,
+        "rendered_samples": 0,
+        "requested_samples": 0,
+        "min_playback_samples": 18446744073709551615
+      },
+      "tick_gap_ms": {
+        "p50": 4.986,
+        "p95": 5.948,
+        "p99": 6.243,
+        "max": 26.48
+      },
+      "pcm_ms": {
+        "p50": 0.0,
+        "p95": 10.666666666666666,
+        "p99": 10.666666666666666,
+        "max": 21.333333333333332
+      },
+      "tx_gap_ms": {
+        "p50": 10.053,
+        "p95": 15.139,
+        "p99": 15.774,
+        "max": 26.197
+      },
+      "rx_gap_ms": null,
+      "missing_plays": [],
+      "all_missing_plays": 0,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 4.986,
+        "p95": 5.948,
+        "p99": 6.242,
+        "max": 26.48
+      },
+      "gaps_over_10ms": [
+        {
+          "us": 9893609,
+          "gap_ms": 11.818,
+          "thread_cpu_ms": 0.022
+        },
+        {
+          "us": 93843650,
+          "gap_ms": 10.876,
+          "thread_cpu_ms": 0.352
+        },
+        {
+          "us": 100464765,
+          "gap_ms": 17.002,
+          "thread_cpu_ms": 0.307
+        },
+        {
+          "us": 108765502,
+          "gap_ms": 18.187,
+          "thread_cpu_ms": 0.695
+        },
+        {
+          "us": 127867592,
+          "gap_ms": 15.383,
+          "thread_cpu_ms": 0.277
+        },
+        {
+          "us": 166685386,
+          "gap_ms": 12.428,
+          "thread_cpu_ms": 0.013
+        },
+        {
+          "us": 194237354,
+          "gap_ms": 14.523,
+          "thread_cpu_ms": 0.021
+        },
+        {
+          "us": 237904420,
+          "gap_ms": 11.652,
+          "thread_cpu_ms": 0.037
+        },
+        {
+          "us": 240144439,
+          "gap_ms": 11.46,
+          "thread_cpu_ms": 0.039
+        },
+        {
+          "us": 240418845,
+          "gap_ms": 26.48,
+          "thread_cpu_ms": 0.548
+        },
+        {
+          "us": 257265335,
+          "gap_ms": 11.434,
+          "thread_cpu_ms": 0.037
+        },
+        {
+          "us": 261388573,
+          "gap_ms": 16.205,
+          "thread_cpu_ms": 0.021
+        }
+      ]
+    },
+    "windows": {
+      "start": {
+        "event": "start",
+        "max_drain": 3,
+        "native_rate": 48000.0,
+        "pcm_capacity": 7680,
+        "role": "receive",
+        "startup_ms": 30,
+        "unix_ms": 1793956028056,
+        "us": 316002
+      },
+      "seconds": 300.312133,
+      "events": 120015,
+      "last_stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.3225427567958832,
+        "decoded_samples": 28796160,
+        "duplicates": 0,
+        "late": 14,
+        "lost": 15,
+        "malformed": 0,
+        "overflow": 2,
+        "queue_frames": 6,
+        "received": 30003,
+        "rendered_samples": 28774080,
+        "resyncs": 2,
+        "scheduler_skipped": 0,
+        "underruns": 0
+      },
+      "native": {
+        "native_underruns": 0,
+        "native_overflow": 0,
+        "device_empty": 0,
+        "last_device_empty_us": 0,
+        "max_callback_gap_us": 18454,
+        "max_callback_samples": 2112,
+        "device_buffer_frames": 1056,
+        "capture_discontinuities": 0,
+        "synthetic_silence_samples": 0,
+        "capture_samples": 0,
+        "rendered_samples": 28793280,
+        "requested_samples": 28793280,
+        "min_playback_samples": 1898
+      },
+      "tick_gap_ms": {
+        "p50": 5.018,
+        "p95": 6.021,
+        "p99": 6.348,
+        "max": 8.521
+      },
+      "pcm_ms": {
+        "p50": 22.4375,
+        "p95": 28.958333333333332,
+        "p99": 31.020833333333332,
+        "max": 39.083333333333336
+      },
+      "tx_gap_ms": null,
+      "rx_gap_ms": {
+        "p50": 10.015,
+        "p95": 15.326,
+        "p99": 16.876,
+        "max": 117.15
+      },
+      "missing_plays": [
+        {
+          "us": 12157184,
+          "seq": 1197,
+          "pcm_frames": 956
+        },
+        {
+          "us": 12166955,
+          "seq": 1198,
+          "pcm_frames": 955
+        },
+        {
+          "us": 263346187,
+          "seq": 26316,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263357084,
+          "seq": 26317,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263366367,
+          "seq": 26318,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263376635,
+          "seq": 26319,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263386179,
+          "seq": 26320,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263396845,
+          "seq": 26321,
+          "pcm_frames": 968
+        },
+        {
+          "us": 263406624,
+          "seq": 26322,
+          "pcm_frames": 968
+        },
+        {
+          "us": 270347316,
+          "seq": 27016,
+          "pcm_frames": 1019
+        },
+        {
+          "us": 270361393,
+          "seq": 27017,
+          "pcm_frames": 539
+        },
+        {
+          "us": 270367468,
+          "seq": 27018,
+          "pcm_frames": 1019
+        },
+        {
+          "us": 270377033,
+          "seq": 27019,
+          "pcm_frames": 1020
+        },
+        {
+          "us": 270387085,
+          "seq": 27020,
+          "pcm_frames": 1020
+        },
+        {
+          "us": 270401146,
+          "seq": 27021,
+          "pcm_frames": 1020
+        }
+      ],
+      "all_missing_plays": 15,
+      "skipped_plays": [],
+      "diagnostics_end": null,
+      "steady_tick_gap_ms": {
+        "p50": 5.018,
+        "p95": 6.021,
+        "p99": 6.344,
+        "max": 8.521
+      }
+    },
+    "window_seconds_from_first_packet": 300,
+    "notes": "Start-up counters included; steady tick distribution excludes first 3 seconds. Clipped before intentional stopping. Cross-device timestamp offsets are not acoustic or one-way latency."
+  },
+  "transport_bursts": [
+    {
+      "sequence": 26317,
+      "last_preceding_delivered_sequence": 26315,
+      "submitted_but_not_seen_in_receiver_log": [
+        26316
+      ],
+      "tx_elapsed_between_same_sequences_ms": 20.032,
+      "rx_elapsed_between_same_sequences_ms": 117.15,
+      "note": "App submission is enqueueing into QUIC, not wire transmission. No OS packet trace was recorded."
+    },
+    {
+      "sequence": 27016,
+      "last_preceding_delivered_sequence": 27015,
+      "submitted_but_not_seen_in_receiver_log": [],
+      "tx_elapsed_between_same_sequences_ms": 10.989,
+      "rx_elapsed_between_same_sequences_ms": 112.276,
+      "note": "App submission is enqueueing into QUIC, not wire transmission. No OS packet trace was recorded."
+    }
+  ],
+  "notices": [
+    "No music PCM saved.",
+    "No subjective stutter was reported in the compared groups. Counters do not prove audibility.",
+    "No packet monitor was started. Windows pktmon status/filters were read only; Mac BPF lacked permission.",
+    "External Mac sampling began after the first sealed baseline window; sampling interval and its disconnection are excluded.",
+    "Temporary legacy executor override was used for matched-binary A/B and removed from final source.",
+    "User stopped two-device testing; Windows sender raw log for reverse direction remains on Windows and has not been retrieved."
+  ],
+  "reverse_receiver": {
+    "start": {
+      "event": "start",
+      "executor": "MultiThread",
+      "max_drain": 3,
+      "native_rate": 48000.0,
+      "pcm_capacity": 7680,
+      "role": "receive",
+      "startup_ms": 30,
+      "unix_ms": 1793956430819,
+      "us": 425806
+    },
+    "seconds": 180.876961,
+    "events": 72536,
+    "last_stats": {
+      "capture_peak": 0.0,
+      "capture_samples": 0,
+      "decode_errors": 0,
+      "decoded_peak": 0.1758795976638794,
+      "decoded_samples": 17321280,
+      "duplicates": 0,
+      "late": 0,
+      "lost": 0,
+      "malformed": 0,
+      "overflow": 4,
+      "queue_frames": 4,
+      "received": 18079,
+      "rendered_samples": 17222656,
+      "resyncs": 4,
+      "scheduler_skipped": 0,
+      "underruns": 0
+    },
+    "native": {
+      "native_underruns": 0,
+      "native_overflow": 0,
+      "device_empty": 0,
+      "last_device_empty_us": 0,
+      "max_callback_gap_us": 10962,
+      "max_callback_samples": 1024,
+      "device_buffer_frames": 0,
+      "capture_discontinuities": 0,
+      "synthetic_silence_samples": 0,
+      "capture_samples": 0,
+      "rendered_samples": 17317888,
+      "requested_samples": 17317888,
+      "min_playback_samples": 1224
+    },
+    "tick_gap_ms": {
+      "p50": 4.86,
+      "p95": 5.906,
+      "p99": 5.99,
+      "max": 25.163
+    },
+    "pcm_ms": {
+      "p50": 22.4375,
+      "p95": 29.8125,
+      "p99": 32.625,
+      "max": 39.166666666666664
+    },
+    "tx_gap_ms": null,
+    "rx_gap_ms": {
+      "p50": 9.872,
+      "p95": 15.391,
+      "p99": 17.18,
+      "max": 31.067
+    },
+    "missing_plays": [],
+    "all_missing_plays": 0,
+    "skipped_plays": [],
+    "diagnostics_end": null
+  }
+}

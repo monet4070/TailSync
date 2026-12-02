@@ -6,7 +6,9 @@
 
 use serde::{de::Error as _, Deserialize, Deserializer, Serialize};
 
-pub const LOCAL_CONTRACT_SCHEMA_VERSION: u32 = 1;
+use tailsync_core::pairing::{PairingFailure, PairingFailureKind};
+
+pub const LOCAL_CONTRACT_SCHEMA_VERSION: u32 = 2;
 pub const LOCAL_PREVIEW_MAX_BYTES: u64 = 64 * 1024 * 1024;
 pub const STABLE_ERROR_SCHEMA_VERSION: u32 = 1;
 
@@ -22,8 +24,60 @@ pub enum StableErrorCode {
     StorageUnavailable,
     Unauthorized,
     ProtocolIncompatible,
+    PublishPartial,
+    PublishUnknown,
+    PublishSuperseded,
+    NativeOnly,
+    OriginalsIncomplete,
+    ResourcesIncomplete,
+    NoSingleImage,
+    FormatUnavailable,
+    UnsupportedFormat,
+    PairingIdentityMismatch,
+    PairingWindowClosed,
+    PairingTimedOut,
+    PairingConnectionClosed,
+    PairingBusy,
+    PairingCancelled,
     #[serde(other)]
     InternalError,
+}
+
+impl StableErrorCode {
+    pub fn from_manual_lan_probe(
+        error: &tailsync_core::peer::lan_hints::ManualLanProbeError,
+    ) -> Self {
+        use tailsync_core::peer::lan_hints::ManualLanProbeError;
+        match error {
+            ManualLanProbeError::InvalidArgument(_) => Self::InvalidArgument,
+            ManualLanProbeError::NoResponse(_) => Self::NotFound,
+            ManualLanProbeError::Unavailable(_) => Self::TemporarilyBusy,
+        }
+    }
+
+    /// Fixed category for a finite pairing failure kind.
+    ///
+    /// Only the enum variant is read; the human-readable message is never
+    /// consulted, so rewriting the display text cannot move the category.
+    /// Kinds that carry no finer structural source stay `internal_error`
+    /// instead of guessing a network or retry policy: `Transport` also covers
+    /// persisted `PairingError::Transport` text, and an unclassified failure
+    /// must not claim to be a connectivity problem.
+    pub const fn from_pairing_failure_kind(kind: PairingFailureKind) -> Self {
+        match kind {
+            PairingFailureKind::ProtocolIncompatible => Self::ProtocolIncompatible,
+            PairingFailureKind::InvalidArgument => Self::InvalidArgument,
+            PairingFailureKind::IdentityMismatch => Self::PairingIdentityMismatch,
+            PairingFailureKind::WindowClosed => Self::PairingWindowClosed,
+            PairingFailureKind::TimedOut => Self::PairingTimedOut,
+            PairingFailureKind::ConnectionClosed => Self::PairingConnectionClosed,
+            PairingFailureKind::Busy => Self::PairingBusy,
+            PairingFailureKind::Cancelled => Self::PairingCancelled,
+            PairingFailureKind::InvalidAdvertisement
+            | PairingFailureKind::Transport
+            | PairingFailureKind::Unknown => Self::InternalError,
+        }
+    }
 }
 
 /// Coarse, non-sensitive context for localizing an error. These values never
@@ -75,6 +129,21 @@ impl<'de> Deserialize<'de> for StableErrorEnvelope {
             "storage_unavailable" => StableErrorCode::StorageUnavailable,
             "unauthorized" => StableErrorCode::Unauthorized,
             "protocol_incompatible" => StableErrorCode::ProtocolIncompatible,
+            "publish_partial" => StableErrorCode::PublishPartial,
+            "publish_unknown" => StableErrorCode::PublishUnknown,
+            "publish_superseded" => StableErrorCode::PublishSuperseded,
+            "native_only" => StableErrorCode::NativeOnly,
+            "originals_incomplete" => StableErrorCode::OriginalsIncomplete,
+            "resources_incomplete" => StableErrorCode::ResourcesIncomplete,
+            "no_single_image" => StableErrorCode::NoSingleImage,
+            "format_unavailable" => StableErrorCode::FormatUnavailable,
+            "unsupported_format" => StableErrorCode::UnsupportedFormat,
+            "pairing_identity_mismatch" => StableErrorCode::PairingIdentityMismatch,
+            "pairing_window_closed" => StableErrorCode::PairingWindowClosed,
+            "pairing_timed_out" => StableErrorCode::PairingTimedOut,
+            "pairing_connection_closed" => StableErrorCode::PairingConnectionClosed,
+            "pairing_busy" => StableErrorCode::PairingBusy,
+            "pairing_cancelled" => StableErrorCode::PairingCancelled,
             "internal_error" => StableErrorCode::InternalError,
             _ => return Ok(Self::new(StableErrorCode::InternalError)),
         };
@@ -114,6 +183,81 @@ impl StableErrorEnvelope {
                 "error.protocol_incompatible",
                 StableErrorDetailClass::Protocol,
             ),
+            StableErrorCode::PublishPartial => (
+                true,
+                "history.restore.code.publish_partial",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::PublishUnknown => (
+                true,
+                "history.restore.code.publish_unknown",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::PublishSuperseded => (
+                false,
+                "history.restore.code.publish_superseded",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::NativeOnly => (
+                false,
+                "history.restore.code.native_only",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::OriginalsIncomplete => (
+                false,
+                "history.restore.code.originals_incomplete",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::ResourcesIncomplete => (
+                false,
+                "history.restore.code.resources_incomplete",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::NoSingleImage => (
+                false,
+                "history.restore.code.no_single_image",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::FormatUnavailable => (
+                false,
+                "history.restore.code.format_unavailable",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::UnsupportedFormat => (
+                false,
+                "history.restore.code.unsupported_format",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::PairingIdentityMismatch => (
+                false,
+                "error.pairing_identity_mismatch",
+                StableErrorDetailClass::Authorization,
+            ),
+            StableErrorCode::PairingWindowClosed => (
+                false,
+                "error.pairing_window_closed",
+                StableErrorDetailClass::Resource,
+            ),
+            StableErrorCode::PairingTimedOut => (
+                false,
+                "error.pairing_timed_out",
+                StableErrorDetailClass::Contention,
+            ),
+            StableErrorCode::PairingConnectionClosed => (
+                false,
+                "error.pairing_connection_closed",
+                StableErrorDetailClass::Protocol,
+            ),
+            StableErrorCode::PairingBusy => (
+                false,
+                "error.pairing_busy",
+                StableErrorDetailClass::Contention,
+            ),
+            StableErrorCode::PairingCancelled => (
+                false,
+                "error.pairing_cancelled",
+                StableErrorDetailClass::Request,
+            ),
             StableErrorCode::InternalError => {
                 (false, "error.internal", StableErrorDetailClass::Internal)
             }
@@ -127,17 +271,46 @@ impl StableErrorEnvelope {
         }
     }
 
+    /// Fixed envelope for a typed pairing failure. The failure's display text
+    /// is discarded: it can carry a peer address, a private path or a token,
+    /// and it must not be able to change the fixed category either.
+    pub fn from_pairing_failure(failure: &PairingFailure) -> Self {
+        Self::new(StableErrorCode::from_pairing_failure_kind(failure.kind()))
+    }
+
     /// Compatibility classifier used while platform adapters are migrated
     /// from text errors to typed sources. Matching affects only the stable
     /// category; the original message is intentionally discarded.
     pub fn from_legacy_message(command: &str, message: &str) -> Self {
         let message = message.trim().to_ascii_lowercase();
+        // Restore outcomes are fixed machine codes. Preserve their identity
+        // so clients can offer an explicit retry without replaying the write.
+        let restore_code = match message.as_str() {
+            "publish_partial" => Some(StableErrorCode::PublishPartial),
+            "publish_unknown" => Some(StableErrorCode::PublishUnknown),
+            "publish_superseded" => Some(StableErrorCode::PublishSuperseded),
+            "native_only" => Some(StableErrorCode::NativeOnly),
+            "originals_incomplete" => Some(StableErrorCode::OriginalsIncomplete),
+            "resources_incomplete" => Some(StableErrorCode::ResourcesIncomplete),
+            "no_single_image" => Some(StableErrorCode::NoSingleImage),
+            "format_unavailable" => Some(StableErrorCode::FormatUnavailable),
+            "unsupported_format" => Some(StableErrorCode::UnsupportedFormat),
+            _ => None,
+        };
+        if let Some(code) = restore_code {
+            return Self::new(code);
+        }
         let starts_with_any =
             |prefixes: &[&str]| prefixes.iter().any(|prefix| message.starts_with(prefix));
         // Only recognize fixed route messages or unambiguous leading error
         // categories. A private path or database detail containing words such
         // as "missing" must never turn a storage failure into a request error.
-        let code = if message == "unauthorized" || message.starts_with("unauthorized:") {
+        let code = if matches!(
+            message.as_str(),
+            "content analysis busy" | "content analysis is stale" | "history image is stale"
+        ) {
+            StableErrorCode::TemporarilyBusy
+        } else if message == "unauthorized" || message.starts_with("unauthorized:") {
             StableErrorCode::Unauthorized
         } else if starts_with_any(&[
             "incompatible protocol",
@@ -221,7 +394,7 @@ impl StableErrorEnvelope {
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize, schemars::JsonSchema)]
 pub struct LocalCapabilities {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = 2, max = 2))]
     pub schema_version: u32,
     #[schemars(range(min = 4, max = 5))]
     pub wire_version: u32,
@@ -231,6 +404,12 @@ pub struct LocalCapabilities {
     pub supports_binary_preview: bool,
     pub supports_runtime_snapshot: bool,
     pub supports_stable_errors: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 1))]
+    pub history_display_version: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(range(min = 1, max = 1))]
+    pub document_preview_version: Option<u16>,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -250,6 +429,16 @@ pub struct MacRuntimeSnapshot {
     pub sync_enabled: bool,
     pub status: DaemonStatus,
     pub notifications: Vec<RuntimeNotification>,
+    /// Oldest notification id still readable. A client whose cursor is below
+    /// `notification_earliest_available_id - 1` has missed events that can no longer
+    /// be read and must re-read a full snapshot instead of trusting its cursor.
+    pub notification_earliest_available_id: u64,
+    /// How many notifications were evicted from the bounded buffer since this daemon
+    /// started, for diagnostics and trend.
+    pub notification_dropped_total: u64,
+    /// Identifies this daemon process. A changed value means the daemon restarted, so
+    /// any cursor the client kept refers to a previous instance.
+    pub service_instance: u64,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
@@ -344,6 +533,8 @@ impl LocalCapabilities {
             supports_binary_preview,
             supports_runtime_snapshot,
             supports_stable_errors: false,
+            history_display_version: Some(1),
+            document_preview_version: supports_binary_preview.then_some(1),
         }
     }
 }
@@ -351,6 +542,28 @@ impl LocalCapabilities {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn thumbnail_contention_and_changed_snapshot_keep_the_fixed_retry_policy() {
+        for message in [
+            "content analysis busy",
+            "content analysis is stale",
+            "history image is stale",
+        ] {
+            let error = StableErrorEnvelope::from_legacy_message("get_image_data", message);
+            assert_eq!(error.code, StableErrorCode::TemporarilyBusy);
+            assert!(error.retryable);
+            assert_eq!(error.message_key, "error.temporarily_busy");
+            assert_eq!(
+                StableErrorEnvelope::from_legacy_message(
+                    "get_image_data",
+                    &format!("{message} /private/path")
+                )
+                .code,
+                StableErrorCode::InternalError
+            );
+        }
+    }
 
     #[test]
     fn current_capabilities_are_stable_and_json_safe() {
@@ -379,6 +592,28 @@ mod tests {
         assert!(!serialized.contains("Users"));
         assert!(!serialized.contains("private"));
         assert!(!serialized.contains("secret"));
+    }
+
+    #[test]
+    fn manual_lan_probe_errors_have_structural_categories() {
+        use tailsync_core::peer::lan_hints::ManualLanProbeError;
+        let cases = [
+            (
+                ManualLanProbeError::InvalidArgument("invalid".into()),
+                StableErrorCode::InvalidArgument,
+            ),
+            (
+                ManualLanProbeError::NoResponse("192.168.1.10".parse().unwrap()),
+                StableErrorCode::NotFound,
+            ),
+            (
+                ManualLanProbeError::Unavailable("socket unavailable".into()),
+                StableErrorCode::TemporarilyBusy,
+            ),
+        ];
+        for (error, code) in cases {
+            assert_eq!(StableErrorCode::from_manual_lan_probe(&error), code);
+        }
     }
 
     #[test]
@@ -481,6 +716,111 @@ mod tests {
             StableErrorEnvelope::from_legacy_message("change_storage_location", "missing parent");
         assert_eq!(bad_request.code, StableErrorCode::InvalidArgument);
     }
+
+    #[test]
+    fn every_pairing_kind_maps_to_a_fixed_code_that_ignores_its_display_text() {
+        use tailsync_core::pairing::{PairingFailure, PairingFailureKind};
+
+        let cases = [
+            (
+                PairingFailureKind::ProtocolIncompatible,
+                StableErrorCode::ProtocolIncompatible,
+            ),
+            (
+                PairingFailureKind::InvalidArgument,
+                StableErrorCode::InvalidArgument,
+            ),
+            (
+                PairingFailureKind::IdentityMismatch,
+                StableErrorCode::PairingIdentityMismatch,
+            ),
+            (
+                PairingFailureKind::WindowClosed,
+                StableErrorCode::PairingWindowClosed,
+            ),
+            (
+                PairingFailureKind::TimedOut,
+                StableErrorCode::PairingTimedOut,
+            ),
+            (
+                PairingFailureKind::ConnectionClosed,
+                StableErrorCode::PairingConnectionClosed,
+            ),
+            (PairingFailureKind::Busy, StableErrorCode::PairingBusy),
+            (
+                PairingFailureKind::Cancelled,
+                StableErrorCode::PairingCancelled,
+            ),
+            // Kinds without a finer structural source stay conservative: the
+            // text of a persisted transport failure must not be promoted into
+            // a "network failed" claim.
+            (
+                PairingFailureKind::InvalidAdvertisement,
+                StableErrorCode::InternalError,
+            ),
+            (
+                PairingFailureKind::Transport,
+                StableErrorCode::InternalError,
+            ),
+            (PairingFailureKind::Unknown, StableErrorCode::InternalError),
+        ];
+        for (kind, expected) in cases {
+            // A deliberately contradictory message that also carries a private
+            // path and a token: neither the category nor the envelope may move.
+            let failure = PairingFailure::new(
+                kind,
+                "database locked at /private/peer; token=secret; not found",
+            );
+            let envelope = StableErrorEnvelope::from_pairing_failure(&failure);
+            assert_eq!(envelope.code, expected, "{kind:?}");
+            assert_eq!(envelope.schema_version, STABLE_ERROR_SCHEMA_VERSION);
+            let serialized = serde_json::to_string(&envelope).expect("serialize envelope");
+            assert!(!serialized.contains("private"), "{kind:?}");
+            assert!(!serialized.contains("secret"), "{kind:?}");
+            assert!(!serialized.contains("database"), "{kind:?}");
+            assert!(!serialized.contains("token"), "{kind:?}");
+            assert!(!serialized.contains("not found"), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn pairing_codes_are_never_retryable_and_survive_the_wire() {
+        use tailsync_core::pairing::{PairingFailure, PairingFailureKind};
+
+        for kind in [
+            PairingFailureKind::IdentityMismatch,
+            PairingFailureKind::WindowClosed,
+            PairingFailureKind::TimedOut,
+            PairingFailureKind::ConnectionClosed,
+            PairingFailureKind::Busy,
+            PairingFailureKind::Cancelled,
+        ] {
+            let envelope =
+                StableErrorEnvelope::from_pairing_failure(&PairingFailure::new(kind, "x"));
+            assert!(!envelope.retryable, "{kind:?}");
+            let encoded = serde_json::to_value(&envelope).expect("serialize envelope");
+            let decoded: StableErrorEnvelope =
+                serde_json::from_value(encoded).expect("pairing code stays decodable");
+            assert_eq!(decoded, envelope, "{kind:?}");
+        }
+
+        // A peer-supplied envelope must not be able to move the fixed policy of
+        // a pairing code either: the wire `retryable`/`message_key`/
+        // `detail_class` are ignored, exactly as for the frozen codes.
+        let hostile: StableErrorEnvelope = serde_json::from_value(serde_json::json!({
+            "schema_version": 1,
+            "code": "pairing_window_closed",
+            "retryable": true,
+            "message_key": "untrusted.message",
+            "detail_class": "future_detail"
+        }))
+        .expect("pairing code stays decodable");
+        assert_eq!(
+            hostile,
+            StableErrorEnvelope::new(StableErrorCode::PairingWindowClosed)
+        );
+        assert!(!hostile.retryable);
+    }
 }
 
 #[derive(Clone, Serialize, schemars::JsonSchema)]
@@ -504,4 +844,8 @@ pub struct RuntimeNotification {
     pub id: u64,
     pub level: String,
     pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub arrival: Option<tailsync_core::notifications::ClipboardArrival>,
 }

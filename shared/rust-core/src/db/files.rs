@@ -120,8 +120,10 @@ impl HistoryDB {
         let duplicate_ids = self.unfavorited_duplicate_ids(&self.entry_ids_by_hash(&data_hash)?)?;
         let old_payloads = self.external_payloads_for_ids(&duplicate_ids)?;
         let timestamp = chrono::Utc::now().to_rfc3339();
+        // Read the capability before the transaction borrows `self.conn`.
+        let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
-        Self::delete_rows_in_transaction(&tx, &duplicate_ids)?;
+        Self::delete_rows_in_transaction(&tx, &duplicate_ids, has_composite_schema)?;
         let write_result = tx.execute(
             "INSERT INTO history
                 (timestamp, type, description, data, size_bytes, source_peer, data_hash,
@@ -141,7 +143,6 @@ impl HistoryDB {
             drop(tx);
             let mut payloads = old_payloads;
             payloads.push(super::entries::ExternalHistoryPayload {
-                stored: reference,
                 path: file_path.clone(),
             });
             self.cleanup_external_payloads(&payloads, None);
@@ -150,7 +151,6 @@ impl HistoryDB {
         if let Err(error) = tx.commit() {
             let mut payloads = old_payloads;
             payloads.push(super::entries::ExternalHistoryPayload {
-                stored: reference,
                 path: file_path.clone(),
             });
             self.cleanup_external_payloads(&payloads, None);
@@ -204,8 +204,10 @@ impl HistoryDB {
         let duplicate_ids = self.unfavorited_duplicate_ids(&self.entry_ids_by_hash(data_hash)?)?;
         let old_payloads = self.external_payloads_for_ids(&duplicate_ids)?;
         let timestamp = chrono::Utc::now().to_rfc3339();
+        // Read the capability before the transaction borrows `self.conn`.
+        let has_composite_schema = self.has_composite_schema();
         let tx = self.conn.transaction()?;
-        Self::delete_rows_in_transaction(&tx, &duplicate_ids)?;
+        Self::delete_rows_in_transaction(&tx, &duplicate_ids, has_composite_schema)?;
         let write_result = tx.execute(
             "INSERT INTO history
                 (timestamp, type, description, data, size_bytes, source_peer, data_hash,
@@ -225,7 +227,6 @@ impl HistoryDB {
             drop(tx);
             let mut payloads = old_payloads;
             payloads.push(super::entries::ExternalHistoryPayload {
-                stored: reference,
                 path: file_path.clone(),
             });
             self.cleanup_external_payloads(&payloads, None);
@@ -234,7 +235,6 @@ impl HistoryDB {
         if let Err(error) = tx.commit() {
             let mut payloads = old_payloads;
             payloads.push(super::entries::ExternalHistoryPayload {
-                stored: reference,
                 path: file_path.clone(),
             });
             self.cleanup_external_payloads(&payloads, None);
@@ -336,6 +336,10 @@ impl HistoryDB {
         source_device_id: &str,
         batch_id: &str,
     ) -> Result<Option<(String, String)>, Box<dyn std::error::Error>> {
+        #[cfg(any(test, feature = "test-support"))]
+        if let Some(observer) = &self.storage_work_observer {
+            observer("receipt");
+        }
         self.conn
             .query_row(
                 "SELECT manifest_hash, status
@@ -555,7 +559,7 @@ impl HistoryDB {
             match persisted_file {
                 Ok(value) => persisted.push(value),
                 Err(error) => {
-                    remove_unreferenced_persisted_files(&self.conn, &persisted);
+                    remove_unreferenced_persisted_files(self, &persisted);
                     return Err(error);
                 }
             }
@@ -626,7 +630,7 @@ impl HistoryDB {
             Ok(())
         })();
         if let Err(error) = write_result {
-            remove_unreferenced_persisted_files(&self.conn, &persisted);
+            remove_unreferenced_persisted_files(self, &persisted);
             return Err(error);
         }
 

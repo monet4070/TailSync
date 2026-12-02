@@ -1,0 +1,115 @@
+{
+  "assumptions": {
+    "age": "chosen source-frame generation to callback consumption, approximate span labels; excludes acoustic alignment and PLC",
+    "app_pcm_rate": 48000,
+    "channels": 2,
+    "datagram_charge_bytes": 312,
+    "link_bits_per_second": 2000000,
+    "max_drain": 3,
+    "processing": "real production Opus/Sinc; real callback accounting; no physical driver/ADC/DAC latency",
+    "ring_frames": 3840,
+    "transport": "bounded oldest-eviction queues; no QUIC congestion controller/OS scheduling",
+    "worker_tick_ms": 5
+  },
+  "cases": [
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": 0,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 8,
+        "label": "baseline",
+        "pcm_target_ms": 20,
+        "prime_ms": 30,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 4,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 0,
+        "wait_ms": 30
+      },
+      "counters": {
+        "callback_generation_clears": 0,
+        "decoder_bound_violations": 0,
+        "first_consumption_ns": 80000000,
+        "first_source_age_ms": 80.0,
+        "injected_missing": 0,
+        "longest_missing_frames": 0,
+        "max_jitter_frames": 4,
+        "max_pcm_frames": 1855,
+        "max_receive_bytes": 312,
+        "max_send_bytes": 312,
+        "native_missing_frames": 0,
+        "native_underrun_callbacks": 0,
+        "output_frames": 188160,
+        "pcm_capacity_violations": 0,
+        "pcm_room_deferrals": 0,
+        "receive_oldest_evicted": 0,
+        "send_oldest_evicted": 0,
+        "skipped_frames": 0,
+        "source_packets": 400,
+        "stale_device_pcm_frames": 0,
+        "startup_silence_callbacks": 8,
+        "steady_underrun_callbacks": 0,
+        "worker_device_resets": 0
+      },
+      "healthy_clean_in_declared_window": true,
+      "jitter": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 2.0345869483764863e-34,
+        "decoded_samples": 380160,
+        "decoder_resets": 0,
+        "duplicates": 0,
+        "headroom_recoveries": 0,
+        "late": 0,
+        "late_arrivals": 0,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "plc_frames": 0,
+        "queue_frames": 3,
+        "received": 399,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_plc_frames": 0,
+        "scheduler_skipped": 0,
+        "startup_discarded_packets": 0,
+        "underruns": 0
+      },
+      "max_callback_app_frames": 480,
+      "pcm_mean_ms": 35.80260416666667,
+      "pcm_tail_slope_ms_per_second": null,
+      "prime_frames": 1440,
+      "sinc_max_output_frames": 494,
+      "source_frame_age_at_callback_ms": {
+        "max": 80.0,
+        "p50": 80.0,
+        "p95": 80.0,
+        "p99": 80.0
+      },
+      "status": "simulated",
+      "stop_reason": "planned_stop",
+      "traces": [
+        {
+          "jitter_frames": 2,
+          "native_underruns": 0,
+          "pcm_mean_ms": 36.75,
+          "second": 2
+        },
+        {
+          "jitter_frames": 2,
+          "native_underruns": 0,
+          "pcm_mean_ms": 36.26770833333333,
+          "second": 3
+        }
+      ]
+    }
+  ],
+  "excluded_invalid_bounds": [],
+  "kind": "offline_closed_loop_not_acoustic_measurement",
+  "schema": 1
+}

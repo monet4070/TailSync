@@ -1,0 +1,14 @@
+[
+  {
+    "exit": 0,
+    "job": "worker"
+  },
+  {
+    "exit": 0,
+    "job": "backend"
+  },
+  {
+    "exit": 0,
+    "job": "probe"
+  }
+]

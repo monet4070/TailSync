@@ -1,0 +1,24 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.84s
+     Running unittests src/lib.rs (target/debug/deps/tailsync_audio-06519951ec84d660)
+
+running 1 test
+test jitter::tests::available_native_pcm_allows_bounded_recovery_of_a_twenty_five_ms_stall ... FAILED
+
+failures:
+
+---- jitter::tests::available_native_pcm_allows_bounded_recovery_of_a_twenty_five_ms_stall stdout ----
+
+thread 'jitter::tests::available_native_pcm_allows_bounded_recovery_of_a_twenty_five_ms_stall' (5681856) panicked at shared/tailsync-audio/src/jitter.rs:425:13:
+assertion `left == right` failed
+  left: 3
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    jitter::tests::available_native_pcm_allows_bounded_recovery_of_a_twenty_five_ms_stall
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p tailsync-audio --lib`

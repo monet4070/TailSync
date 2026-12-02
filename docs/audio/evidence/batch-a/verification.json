@@ -1,0 +1,143 @@
+{
+  "date_client": "2026-11-07",
+  "status": "A_DELIVERED_G1_PASS",
+  "scope": [
+    "X00 source/component inventory and rollback locations",
+    "X01 metric semantics, Windows CPU, queue observation and analyzer coverage",
+    "X02 bounded metadata recording, no per-event media allocation, controlled config and storage-fault stopping"
+  ],
+  "checks": {
+    "mac_rust_tests": [
+      {
+        "passed": 33,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 11,
+        "failed": 0,
+        "ignored": 2
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "windows_rust_tests": [
+      {
+        "passed": 33,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 11,
+        "failed": 0,
+        "ignored": 2
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      }
+    ],
+    "python_analyzer_tests": {
+      "passed": 8,
+      "evidence": "python-tests.txt"
+    },
+    "swift_audio_tests": {
+      "passed": 13,
+      "evidence": "swift-audio-tests.txt"
+    },
+    "strict_clippy_mac": "PASS",
+    "strict_clippy_windows": "PASS",
+    "format": "PASS",
+    "cross_platform_contract": "PASS",
+    "mac_host_check_lib": "PASS",
+    "native_release_mac": "PASS",
+    "native_release_windows": "PASS",
+    "self_check_mac": "PASS",
+    "self_check_windows": "PASS",
+    "zero_per_event_media_allocations": "PASS: instrumented allocator on each native test platform",
+    "mac_fake_native_blocked_disk_stop": "PASS",
+    "windows_real_silent_native_blocked_disk_stop": "PASS",
+    "four_fault_classes_on_both_platforms": "PASS; production jitter, codec, PCM callback, analyzer require-complete",
+    "windows_source_matches_local": {
+      "files": 25,
+      "mismatches": 0
+    }
+  },
+  "additional_baseline_fix": {
+    "issue": "Windows preflight began before native timer-resolution guard; 500 paced probes did not complete",
+    "failed_attempts_preserved": 2,
+    "fix": "Balanced 1ms timeBeginPeriod/timeEndPeriod guard scoped to quality::measure",
+    "thresholds_changed": false,
+    "final_native_suites_passed": true
+  },
+  "execution": {
+    "wall_elapsed_seconds_since_source_snapshot": 1518.1,
+    "engineering_person_hours": null,
+    "reason": "Human engineering effort was not measured; automated elapsed time is not a person-day estimate",
+    "remaining_estimate_person_days": {
+      "B": 6.5,
+      "C": 13.5,
+      "D": 9,
+      "basis": "original plan, not calibrated to automated runtime"
+    }
+  },
+  "decisions": {
+    "G1": "PASS",
+    "next_authorized_batch_completed": false,
+    "recommended_next": "B: closed-loop PCM model; confirm common-clock measurement hardware",
+    "fixed_modes_recommended_defaults": false
+  },
+  "limits": [
+    "No two-device music/listening, acoustic latency, controlled network performance comparison or long soak in this batch.",
+    "Offline recorder overhead is Mac-only, three short rounds per mode; does not certify resource/audibility limits with real media.",
+    "New diagnostic workers are build artifacts; current running full packages were preserved.",
+    "Runtime native counter tail after last media snapshot is not an exact final callback ledger.",
+    "Private exported session logs remain local; committed fixtures are synthetic metadata only."
+  ],
+  "evidence_sha256": {
+    "docs/audio/evidence/batch-a/swift-audio-tests.txt": "4d845f1e0ea114ac77f534c1a7afba5fe23fd8293ddda940853e45039e8bdbd6",
+    "docs/audio/evidence/batch-a/stop-test.txt": "7ffa2357acd3ff141179eaf1131c70f77661e68ee1fbb4140adf145d02132e52",
+    "docs/audio/evidence/batch-a/python-tests.txt": "698d16d7b93c4bd9707d3cfacda6fb1e0fea99ed0cda6e69bedc42772940540a",
+    "docs/audio/evidence/batch-a/self-check.json": "6051dcfb3495a50a51fa598a93d31e304d416e7d650502d75d5dfc5b765c1e1e",
+    "docs/audio/evidence/batch-a/overhead-test.txt": "fe754e019e2e6d8dca7fdb58a4de95a22bfbcecca20ce3d9b0049ed5d35a9d69",
+    "docs/audio/evidence/batch-a/cross-platform.txt": "cd66a764c0db99ca005fb9397e3df7e3ee0564a64c5f24ab3811c6c39f1457a5",
+    "docs/audio/evidence/batch-a/diagnostics-status.json": "399f92504ebf3270d92ead763e3fcf463b44e4ea25e82d05487637903911f023",
+    "docs/audio/evidence/batch-a/overhead-release.json": "912410704bec25573097617ba53337c68637fa0126c8fe98514685b1c73ecfc0",
+    "docs/audio/evidence/batch-a/overhead-release-test.txt": "52ade4cb2c5c9cc8b586a74b882595009c5f031b40a1d518ff4b8c7f5fc61c5f",
+    "docs/audio/evidence/batch-a/linked-opus.json": "c7c76089a0b8e3d5923e39ff2b1570aa84ab6cfa3f3a59b53ef36a497cd8c3c5",
+    "docs/audio/evidence/batch-a/baseline.json": "93f5bb2b074f6f1fbf37a9cd28c9caad1b44aab3e0f7f4661c4898379892a6db",
+    "docs/audio/evidence/batch-a/mac-host-check.txt": "7369b8fb9e8faabd82cdf3a44e418f1ada216e97aaa9a9946651010ee42c0124",
+    "docs/audio/evidence/batch-a/overhead.json": "2b64a59d43fdcffd670bb9dda3d245b93717554d67ee660496f168d8ccf381ea",
+    "docs/audio/evidence/batch-a/fault-fixture.jsonl": "5ef521840ab6e14b5e7453038d91cf85fb11aa4b050ea2d72f158ac26de0680f",
+    "docs/audio/evidence/batch-a/windows-access.json": "628016a31dfc8abd78efbd25b1dab87115302701862159614c01f9b72352c41b",
+    "docs/audio/evidence/batch-a/fmt.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/audio/evidence/batch-a/stop-proof.json": "7ffa2357acd3ff141179eaf1131c70f77661e68ee1fbb4140adf145d02132e52",
+    "docs/audio/evidence/batch-a/clippy.txt": "446d3a172efd7f2930421c98470f9c9e9fd66fc5bb2fd8e7bfa547cdd48ae0d1",
+    "docs/audio/evidence/batch-a/rust-tests.txt": "57fc766967478166f7973e98155fa7422d61181e5c25891d1a42b9ca4d06bd90",
+    "docs/audio/evidence/batch-a/fault-summary.json": "2c3b346124c15991d9c2321a85479f4c7dc9d5d8cfb97e280e5d1765a1329931",
+    "docs/audio/evidence/batch-a/windows/self-check.out": "6051dcfb3495a50a51fa598a93d31e304d416e7d650502d75d5dfc5b765c1e1e",
+    "docs/audio/evidence/batch-a/windows/second-attempt-results.json": "81542021136ca9500cc99a34719faea8708002875f8af82fbef55c7a01a25ced",
+    "docs/audio/evidence/batch-a/windows/tests.out": "d88a2c9276dbb19b98181570ceea4260fc8af72872d62ba806ec539a47f3d6cf",
+    "docs/audio/evidence/batch-a/windows/tests.err": "836e0bbf23f926f2c39732f37f00afd0ebe5b96cf5b0b1fd241a432459900381",
+    "docs/audio/evidence/batch-a/windows/results.json": "ade36a56fb09d5ae36df43a9d4fe643d60a19eba904667b3234038259259f0c6",
+    "docs/audio/evidence/batch-a/windows/first-attempt-tests.out": "47d5ba7c50d1da9d45783403fa6f0a302a89aaab6cf1654855bbadda6344761c",
+    "docs/audio/evidence/batch-a/windows/diagnostics-status.json": "a817d61b80de386f5e204e8c1d8bed915db9da9b828b35fa0f0a3ed0352e3897",
+    "docs/audio/evidence/batch-a/windows/worker-sha256.json": "185214c018bff1b398e56369d25d4da6804880e5c3e9b152c830c4cf9d74a5a1",
+    "docs/audio/evidence/batch-a/windows/first-attempt-results.json": "be505c864117915ee70b4378d3ba184c33b2932ea759307ed4d905dff4ebdaf8",
+    "docs/audio/evidence/batch-a/windows/linked-opus.json": "050907e2e83cac94ec8008dc2bb8e6f6624c41f3639fc2b09def73c9a2b494f9",
+    "docs/audio/evidence/batch-a/windows/second-attempt-tests.out": "5df22eff40836f18830f8ceae8fb38e497018ef3c4ab2cd3c4781361a55ad3cf",
+    "docs/audio/evidence/batch-a/windows/installed-after-check.json": "6cbc4af02acb4705f7acec9a3794ebbd6d2510699f6d74727eab09e517f92571",
+    "docs/audio/evidence/batch-a/windows/fault-fixture.jsonl": "e9c91a88ead4500a95731c1735470cbf031f09081bbf57a7b5262332baec1783",
+    "docs/audio/evidence/batch-a/windows/complete.json": "5122a6687ab69a5eb5253226e0a0757b9b8a0f9fd95c56d69614ac4e1b5216ed",
+    "docs/audio/evidence/batch-a/windows/stop-proof.json": "71c40c6d6de7977024666939fa06705a89ee36c8d4bf5111e33da1353567cbe6",
+    "docs/audio/evidence/batch-a/windows/silent-native-stop.out": "5ff41fd0b2c237eb6da6e6dfae00e03d0ef6cb0e5c634f018777ebc2191b1f18",
+    "docs/audio/evidence/batch-a/windows/clippy.err": "4fff768b53e3cb6912b9d6f549ebdd0e70bb2175cd28503f308fcc80d9848c9d",
+    "docs/audio/evidence/batch-a/windows/silent-native-stop.err": "3239f482f0f7cc79449b2d4fef8a2acfe85c9c405335995414cd6061cdc87e9f",
+    "docs/audio/evidence/batch-a/windows/release.err": "23294e91a4c59ebfdc0302c570a25a978a01dd4809706c9e4d33b3ea88c6a87b",
+    "docs/audio/evidence/batch-a/windows/fault-summary.json": "189e28f54bd0e2282a47948bee7d5f19c29370b66680279915c0ead1389c798d"
+  }
+}

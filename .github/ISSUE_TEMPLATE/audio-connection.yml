@@ -1,0 +1,29 @@
+name: Audio relay failure / 声音接力故障
+description: Report an audio disconnection, glitch, or device failure with diagnostic evidence.
+title: "[Audio] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        在声音页点击「诊断报告…」，选择出错的会话，将保存的 Markdown 文件附到下面。
+        重连后仍可选择之前的会话；如可行，请两台设备都导出同一关联编号的报告。
+        Export the failed session from Audio Relay → Report…. Attach the saved file below. If possible, export the matching correlation ID from both devices.
+        Reports contain no audio, clipboard content, hostnames, IP addresses, device UIDs, or keys. Review your own description and attachments before submitting.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: What happened / 发生了什么
+      description: Include approximate local time, timezone, audio direction, and the message shown on each device.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and expected behavior / 复现步骤与预期
+  - type: textarea
+    id: reports
+    attributes:
+      label: Diagnostic reports / 诊断报告附件
+      description: Drag the exported .md files here. If unavailable, explain why and include each app's version and OS. Do not attach private audio or full application databases.
+    validations:
+      required: true

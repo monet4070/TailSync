@@ -1,0 +1,38 @@
+Building for debugging...
+[1 / 11]
+Build complete! (0.72秒)
+Test Suite 'Selected tests' started at 2026-11-07 11:30:56.416.
+Test Suite 'TailSyncTests.xctest' started at 2026-11-07 11:30:56.417.
+Test Suite 'AudioRelayTests' started at 2026-11-07 11:30:56.417.
+Test Case '-[TailSyncTests.AudioRelayTests testAcceptSetsVolumeBeforePermissionAndNeverStartsIfGainFails]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testAcceptSetsVolumeBeforePermissionAndNeverStartsIfGainFails]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testActiveAssessmentIsBoundToActualRouteAndExpiredCheckDoesNotBlockStop]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testActiveAssessmentIsBoundToActualRouteAndExpiredCheckDoesNotBlockStop]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testAudioHasAnIndependentReusableWindowAndClosesCleanly]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testAudioHasAnIndependentReusableWindowAndClosesCleanly]' passed (0.247 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testAudioStartsCompactAndRestoresTheUsersSizeAfterClosing]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testAudioStartsCompactAndRestoresTheUsersSizeAfterClosing]' passed (0.138 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testConcurrentActionsAreCoalesced]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testConcurrentActionsAreCoalesced]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testDelayedStatusCannotOverwriteSuccessfulOutputSelection]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testDelayedStatusCannotOverwriteSuccessfulOutputSelection]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testFailedOutputSelectionDoesNotClaimNewDeviceAndDismissedErrorCanReappear]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testFailedOutputSelectionDoesNotClaimNewDeviceAndDismissedErrorCanReappear]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testIssuesGiveSpecificRecoveryAndDoNotReportNormalStopsAsFailures]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testIssuesGiveSpecificRecoveryAndDoNotReportNormalStopsAsFailures]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testOldStatusAndUnknownMetricsRemainUnknown]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testOldStatusAndUnknownMetricsRemainUnknown]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testPeerReadFailurePersistsAcrossStatusOnlyRefreshUntilPeerReadSucceeds]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testPeerReadFailurePersistsAcrossStatusOnlyRefreshUntilPeerReadSucceeds]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testPreviewRouteCheckFollowsSelectedTransportWithoutCallingBackend]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testPreviewRouteCheckFollowsSelectedTransportWithoutCallingBackend]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testRoutesRequireTrustedEnabledPeerAndAllowedInterfaceAndDeduplicate]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testRoutesRequireTrustedEnabledPeerAndAllowedInterfaceAndDeduplicate]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AudioRelayTests testSendingNeedsNoManualCheckAndExpiredResultsDoNotPreventNewRequest]' started.
+Test Case '-[TailSyncTests.AudioRelayTests testSendingNeedsNoManualCheckAndExpiredResultsDoNotPreventNewRequest]' passed (0.000 seconds).
+Test Suite 'AudioRelayTests' passed at 2026-11-07 11:30:56.809.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.392 (0.392) seconds
+Test Suite 'TailSyncTests.xctest' passed at 2026-11-07 11:30:56.809.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.392 (0.392) seconds
+Test Suite 'Selected tests' passed at 2026-11-07 11:30:56.809.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.392 (0.394) seconds

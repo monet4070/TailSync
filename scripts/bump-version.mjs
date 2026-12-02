@@ -143,13 +143,13 @@ const TEXT_VERSION_MARKERS = [
   },
   {
     relative: 'README.md',
-    pattern: /> TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) is under active development/,
-    build: (version) => `> TailSync ${version} is under active development`,
+    pattern: /> TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) ships as a Community Release/,
+    build: (version) => `> TailSync ${version} ships as a Community Release`,
   },
   {
     relative: 'README.md',
-    pattern: /The current product version is (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?), and the database schema is v11/,
-    build: (version) => `The current product version is ${version}, and the database schema is v11`,
+    pattern: /The current product version is (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/,
+    build: (version) => `The current product version is ${version}`,
   },
   {
     relative: 'README.zh-CN.md',
@@ -160,23 +160,23 @@ const TEXT_VERSION_MARKERS = [
   },
   {
     relative: 'README.zh-CN.md',
-    pattern: /> TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) 目前处于积极开发阶段/,
-    build: (version) => `> TailSync ${version} 目前处于积极开发阶段`,
+    pattern: /> TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?) 采用 Community Release 发行/,
+    build: (version) => `> TailSync ${version} 采用 Community Release 发行`,
   },
   {
     relative: 'README.zh-CN.md',
-    pattern: /当前产品版本为 (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)，数据库 schema 为 v11/,
-    build: (version) => `当前产品版本为 ${version}，数据库 schema 为 v11`,
+    pattern: /当前产品版本为 (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/,
+    build: (version) => `当前产品版本为 ${version}`,
   },
   {
     relative: 'CONTEXT.md',
-    pattern: /线协议 v4；产品版本 (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)；数据库 schema v11/,
-    build: (version) => `线协议 v4；产品版本 ${version}；数据库 schema v11`,
+    pattern: /产品版本 (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/,
+    build: (version) => `产品版本 ${version}`,
   },
   {
     relative: 'docs/USER_GUIDE.zh-CN.md',
-    pattern: /> 适用版本：TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)，线协议 v4，数据库 schema v11/,
-    build: (version) => `> 适用版本：TailSync ${version}，线协议 v4，数据库 schema v11`,
+    pattern: /> 适用版本：TailSync (\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/,
+    build: (version) => `> 适用版本：TailSync ${version}`,
   },
   {
     relative: 'docs/THEMING.md',
