@@ -69,9 +69,6 @@ jobs:
     needs: [validate, verify]
     runs-on: windows-latest
     timeout-minutes: 90
-    env:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -121,6 +118,9 @@ jobs:
           }
       - name: Build Windows release and signed updater
         shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: ./windows/scripts/package-windows.ps1 -Release -ReleaseTier $env:TAILSYNC_WINDOWS_RELEASE_TIER
       - name: Set up .NET for the Community WPF bundle
         if: env.TAILSYNC_WINDOWS_RELEASE_TIER == 'community'

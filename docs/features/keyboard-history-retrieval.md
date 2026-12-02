@@ -275,5 +275,3 @@ Windows native target 尚未通过构建验证：此前交叉检查受缺少 Win
 | M4 | `HistoryFilterBar.onSubmit` 在生产不可达（唯一调用点 `HistoryView` 总是传入 `keyboardSession`），`HistorySearchControl.fallbackSession` 同理；`load(clearExisting:)` 的参数已不再清空任何东西，名字有误导性。 | `HistoryFilterBar`、`HistorySearchControl`、`HistoryView.load` | 属于清理型改动，不影响行为；应与交互改动分开提交，避免混入本次验收范围 |
 
 **已修**：M1（`scheduleSearch` 的防抖任务在组词提前返回时未清 `queryTask`，会让 `queryTask != nil` 长期成立并冻结列表）——该修复不改变正常路径，250 项测试全绿。
-
-

@@ -107,4 +107,3 @@
 - **未实现自动对账**：理由见 §2，完成路径是再次经过配对会话。
 - **测试未使用生产构造器**：14 个测试中多数用 `persist_trust=false`（纯内存注记），只有少数用 `with_pending_store_at` 走真实 sidecar 文件。生产写 `config-v2.json` 的路径由 crypto 自己的测试覆盖；配对测试刻意不写真实配置。因此"注记落盘 → 发持久化帧"的顺序在**磁盘**上被验证（`the_older_peer_concludes_success_only_after_the_new_note_is_durable` 观察真实文件），但 `PairingManager::new` 本身未被端到端覆盖。
 - **"两个将军"残留**：一端 active、另一端 pending 的瞬时不一致无法用有限消息消除（见 §2）。已记录为已知限制而非已解决项。
-

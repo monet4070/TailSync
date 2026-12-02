@@ -21,3 +21,6 @@ docs/remediation/follow-up-evidence-2026-10-01/** -text
 docs/remediation/follow-up-evidence-2026-10-01/**/*.log -whitespace
 docs/remediation/test-isolation-evidence-2026-10-01/** -text
 docs/remediation/test-isolation-evidence-2026-10-01/**/*.log -whitespace
+docs/audio/evidence/**/*.txt -text -whitespace
+docs/audio/evidence/**/*.out -text -whitespace
+docs/audio/evidence/windows-wpf-smoke.json text eol=lf
