@@ -5,7 +5,7 @@
     "shared/markdown-preview/native-runtime.mjs": "17f104273bc25b72fa01872a0a5e275c17c7a12598c5ae5d9da6dff937621f70",
     "shared/markdown-preview/article.css": "bfa4c42792c012fb6e5e17df47af83205085a7f9338e729d3a1a2806568a5b68",
     "windows/scripts/build-markdown-assets.mjs": "4cd4a8134573c07dc2ed04cb1428f12a25bba974c1babed82c5b2e5800b8049c",
-    "windows/package-lock.json": "3f0dda5c44bf81f538475ab547368cf7e3e63fa84425ac0f2e327172f81fb188"
+    "windows/package-lock.json": "e8df3a7d5bcf2db7fe39ec6613dd13289b604decc8c002e2a3cc7e1d15d5bf0e"
   },
   "outputs": {
     "engine.js": "14cb331f0c6f559e07d6b1a454c6cc21e9812ce0b7941e1b9e9ef12855f20d8c",
