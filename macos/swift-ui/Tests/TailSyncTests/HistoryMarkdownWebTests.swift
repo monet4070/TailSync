@@ -4,6 +4,11 @@ import XCTest
 @testable import TailSync
 
 final class HistoryMarkdownWebTests: XCTestCase {
+    private enum AcceptanceError: Error {
+        case renderTimedOut(phase: String, navigationPending: Bool)
+        case evaluationTimedOut
+    }
+
     @MainActor
     func testNativeTablesMathWidthsAndAppearanceUpdates() async throws {
         guard ProcessInfo.processInfo.environment["TAILSYNC_MARKDOWN_WEB_TESTS"] == "1" else {
@@ -18,13 +23,15 @@ final class HistoryMarkdownWebTests: XCTestCase {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 780, height: 860),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.title = "TailSync Markdown acceptance"
+        window.isReleasedWhenClosed = false
         window.contentView = renderer.webView
-        window.orderFront(nil)
-        defer { renderer.cancel(); window.orderOut(nil) }
+        window.center()
+        window.orderFrontRegardless()
+        defer { renderer.cancel(); window.close() }
         let palette = TailSyncColorTheme.tailsync.definition.lightPalette
         var appearance = HistoryMarkdownWebRenderer.appearance(palette: palette, fontSize: 18)
         renderer.update(source: source, appearance: appearance)
-        try await waitForRender(renderer)
+        try await waitForRender(renderer, phase: "initial document")
         var stats = try await inspect(renderer)
         stats["renderDurationMs"] = renderer.lastRender?["durationMs"]
         XCTAssertEqual(stats["rows"] as? Int, 3)
@@ -50,13 +57,14 @@ final class HistoryMarkdownWebTests: XCTestCase {
             ("math-128", String(repeating: "$\\frac{x^2+1}{\\sqrt{y}}$\n\n", count: 128))
         ] {
             renderer.update(source: large, appearance: appearance)
-            try await waitForRender(renderer)
+            XCTAssertFalse(renderer.webView.isHidden, "WebKit must remain visible while rendering")
+            try await waitForRender(renderer, phase: name)
             benchmarks.append(["name": name, "bytes": large.utf8.count,
                                "durationMs": renderer.lastRender?["durationMs"] ?? -1,
                                "limited": renderer.lastRender?["truncated"] ?? true])
         }
         renderer.update(source: source, appearance: appearance)
-        try await waitForRender(renderer)
+        try await waitForRender(renderer, phase: "restore original document")
 
         renderer.webView.frame.size = NSSize(width: 430, height: 860)
         let narrow = try await inspect(renderer)
@@ -64,7 +72,7 @@ final class HistoryMarkdownWebTests: XCTestCase {
         XCTAssertGreaterThan(narrow["tableScrollWidth"] as? Double ?? 0, narrow["tableClientWidth"] as? Double ?? 0)
         let unsafe = "<script>window.pwned=1</script><img src='https://bad.test/x'>\n\n$\\includegraphics{https://bad.test/x}$"
         renderer.update(source: unsafe, appearance: appearance)
-        try await waitForRender(renderer)
+        try await waitForRender(renderer, phase: "untrusted markup")
         let active = try await evaluate(renderer,
             "return document.querySelectorAll('script,img,iframe,object,[onclick]').length",
             arguments: [:]) as? Int
@@ -73,7 +81,7 @@ final class HistoryMarkdownWebTests: XCTestCase {
         if let path = ProcessInfo.processInfo.environment["TAILSYNC_MARKDOWN_EVIDENCE_DIR"] {
             renderer.update(source: source, appearance: HistoryMarkdownWebRenderer.appearance(palette: palette, fontSize: 18))
             renderer.webView.frame.size = NSSize(width: 780, height: 860)
-            try await waitForRender(renderer)
+            try await waitForRender(renderer, phase: "screenshot fixture")
             _ = try await inspect(renderer)
             let image = try await renderer.webView.takeSnapshot(configuration: nil)
             let png = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(image.tiffRepresentation))?.representation(using: .png, properties: [:]))
@@ -94,19 +102,21 @@ final class HistoryMarkdownWebTests: XCTestCase {
     }
 
     @MainActor
-    private func waitForRender(_ renderer: HistoryMarkdownWebRenderer) async throws {
-        for _ in 0..<400 {
+    private func waitForRender(_ renderer: HistoryMarkdownWebRenderer, phase: String) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+        while ContinuousClock.now < deadline {
+            if let error = renderer.renderError { throw error }
             if renderer.lastRender != nil { return }
-            try await Task.sleep(nanoseconds: 20_000_000)
+            try await Task.sleep(for: .milliseconds(20))
         }
-        XCTFail("Markdown WebKit preparation did not complete")
-        throw NSError(domain: "MarkdownAcceptance", code: 1)
+        if let error = renderer.renderError { throw error }
+        throw AcceptanceError.renderTimedOut(phase: phase, navigationPending: renderer.webView.isLoading)
     }
 
     @MainActor
     private func inspect(_ renderer: HistoryMarkdownWebRenderer) async throws -> [String: Any] {
         let script = """
-        await Promise.race([document.fonts.ready, new Promise(resolve => setTimeout(resolve, 1500))]);
+        await document.fonts.ready;
         const article = document.getElementById('article');
         const table = article.querySelector('.md-table-scroll');
         return {rows: article.querySelectorAll('tbody tr').length,
@@ -127,16 +137,18 @@ final class HistoryMarkdownWebTests: XCTestCase {
     private func evaluate(_ renderer: HistoryMarkdownWebRenderer, _ script: String, arguments: [String: Any]) async throws -> Any {
         try await withCheckedThrowingContinuation { continuation in
             var finished = false
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 4_000_000_000)
+            let watchdog = Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(15)) } catch { return }
                 if !finished {
                     finished = true
-                    continuation.resume(throwing: NSError(domain: "MarkdownEvaluationTimeout", code: 1))
+                    continuation.resume(throwing: AcceptanceError.evaluationTimedOut)
                 }
             }
             renderer.webView.callAsyncJavaScript(script, arguments: arguments, in: nil, in: .defaultClient) {
                 guard !finished else { return }
-                finished = true; continuation.resume(with: $0)
+                finished = true
+                watchdog.cancel()
+                continuation.resume(with: $0)
             }
         }
     }

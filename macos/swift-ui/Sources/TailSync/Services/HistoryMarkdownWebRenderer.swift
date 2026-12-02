@@ -27,6 +27,8 @@ enum HistoryMarkdownResources {
 /// content process; font/theme updates do not reload or parse the document.
 @MainActor
 final class HistoryMarkdownWebRenderer: NSObject, WKNavigationDelegate {
+    private enum RenderError: Error { case unexpectedResult }
+
     let webView: WKWebView
     private var loaded = false
     private var disposed = false
@@ -35,6 +37,7 @@ final class HistoryMarkdownWebRenderer: NSObject, WKNavigationDelegate {
     private var sourceChanged = false
     private var revision = 0
     private(set) var lastRender: [String: Any]?
+    private(set) var renderError: Error?
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -68,10 +71,11 @@ final class HistoryMarkdownWebRenderer: NSObject, WKNavigationDelegate {
             return
         }
         sourceChanged = false
-        webView.isHidden = true
+        webView.alphaValue = 0
         revision += 1
         let expected = revision
         lastRender = nil
+        renderError = nil
         let bounded = String(decoding: source.utf8.prefix(HistoryMarkdownResources.maximumSourceBytes), as: UTF8.self)
         webView.callAsyncJavaScript("return TailSyncMarkdown.render(source, appearance, truncated)",
             arguments: ["source": bounded, "appearance": appearance,
@@ -81,13 +85,15 @@ final class HistoryMarkdownWebRenderer: NSObject, WKNavigationDelegate {
                 switch result {
                 case .success(let result):
                     self.lastRender = result as? [String: Any]
-                    self.webView.isHidden = false
-                case .failure:
+                    if self.lastRender == nil { self.renderError = RenderError.unexpectedResult }
+                    self.webView.alphaValue = 1
+                case .failure(let error):
+                    self.renderError = error
                     // Preserve readable content if WebKit cannot initialize.
                     self.webView.callAsyncJavaScript("document.getElementById('article').textContent = source",
                         arguments: ["source": bounded], in: nil, in: .defaultClient) { [weak self] _ in
                             guard let self, !self.disposed, self.revision == expected else { return }
-                            self.webView.isHidden = false
+                            self.webView.alphaValue = 1
                         }
                 }
             }
@@ -101,6 +107,22 @@ final class HistoryMarkdownWebRenderer: NSObject, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         loaded = true; apply()
+    }
+
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        if !disposed, !loaded { renderError = error }
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        if !disposed, !loaded { renderError = error }
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard !disposed else { return }
+        revision += 1
+        lastRender = nil
+        renderError = WKError(.webContentProcessTerminated)
+        webView.alphaValue = 1
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
