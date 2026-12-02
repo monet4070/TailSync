@@ -1206,13 +1206,14 @@ describe("History item actions", () => {
         deliver({ revision, history_version: 19, progress: null, notifications: [], sync_warning: null });
       });
     };
-    render(<History />);
-    await screen.findByText(entry.description);
+    await act(async () => { render(<History />); });
+    expect(screen.getByText(entry.description)).toBeInTheDocument();
     refreshing = true;
 
     await send(1);
     expect(error).toHaveBeenCalledWith("Failed to load history:", expect.any(Error));
-    expect(screen.getByText(entry.description)).toBeInTheDocument();
+    expect(await screen.findByText(entry.description)).toBeInTheDocument();
+    expect(refreshAttempts).toBe(1);
     await send(1);
     expect(await screen.findByText(replacement.description)).toBeInTheDocument();
     await send(2);
