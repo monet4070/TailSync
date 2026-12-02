@@ -2831,6 +2831,27 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[tokio::test]
     async fn macos_lazy_png_offer_provides_tiff_on_demand() {
+        async fn compile_swift_probe(source: &std::path::Path, binary: &std::path::Path) {
+            let output = timeout(
+                Duration::from_secs(120),
+                TokioCommand::new("swiftc")
+                    .arg(source)
+                    .arg("-o")
+                    .arg(binary)
+                    .kill_on_drop(true)
+                    .output(),
+            )
+            .await
+            .expect("Swift probe compilation timed out")
+            .expect("run swiftc for clipboard probe");
+            assert!(
+                output.status.success(),
+                "failed to compile {}: {}",
+                source.display(),
+                String::from_utf8_lossy(&output.stderr),
+            );
+        }
+
         async fn read_helper_event(stdout: &mut tokio::process::ChildStdout) -> LazyHelperEvent {
             let mut header = [0; 5];
             stdout.read_exact(&mut header).await.unwrap();
@@ -2840,12 +2861,28 @@ mod tests {
             LazyHelperEvent::decode_body(header[0], &body).unwrap()
         }
 
-        let pasteboard = format!("tailsync-probe.lazy-tiff-{:016x}", rand::random::<u64>());
-        let mut helper = TokioCommand::new("swift")
-            .args([
-                concat!(env!("CARGO_MANIFEST_DIR"), "/clipboard-helper.swift"),
-                "--pasteboard", &pasteboard, "--lazy-serve",
-            ])
+        let probe_id = format!("tailsync-probe.lazy-tiff-{:016x}", rand::random::<u64>());
+        let probe_dir = std::env::temp_dir().join(&probe_id);
+        std::fs::create_dir(&probe_dir).unwrap();
+        let helper_binary = probe_dir.join("clipboard-helper");
+        let reader_source = probe_dir.join("reader.swift");
+        let reader_binary = probe_dir.join("reader");
+        std::fs::write(
+            &reader_source,
+            format!(
+                "import AppKit; let pb = NSPasteboard(name: NSPasteboard.Name({probe_id:?})); guard let bytes = pb.data(forType: .tiff) else {{ exit(1) }}; FileHandle.standardOutput.write(bytes)"
+            ),
+        )
+        .unwrap();
+        compile_swift_probe(
+            std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/clipboard-helper.swift")),
+            &helper_binary,
+        )
+        .await;
+        compile_swift_probe(&reader_source, &reader_binary).await;
+
+        let mut helper = TokioCommand::new(&helper_binary)
+            .args(["--pasteboard", &probe_id, "--lazy-serve"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .kill_on_drop(true)
@@ -2867,11 +2904,12 @@ mod tests {
             LazyHelperEvent::Registered { status: LazyRegisterStatus::Ok, .. },
         ));
 
-        let script = format!(
-            "import AppKit; let pb = NSPasteboard(name: NSPasteboard.Name({pasteboard:?})); guard let bytes = pb.data(forType: .tiff) else {{ exit(1) }}; FileHandle.standardOutput.write(bytes)"
-        );
         let reader = tokio::spawn(async move {
-            TokioCommand::new("swift").args(["-e", &script]).kill_on_drop(true).output().await.unwrap()
+            TokioCommand::new(reader_binary)
+                .kill_on_drop(true)
+                .output()
+                .await
+                .expect("run TIFF paste probe")
         });
         let LazyHelperEvent::Provide { req_id, format, .. } =
             timeout(Duration::from_secs(10), read_helper_event(&mut stdout)).await.unwrap()
@@ -2891,6 +2929,7 @@ mod tests {
             LazyHelperEvent::Provided { ok: true, .. },
         ));
         stdin.write_all(&LazyHelperCommand::Shutdown.encode().unwrap()).await.unwrap();
+        std::fs::remove_dir_all(probe_dir).unwrap();
     }
 
     #[cfg(target_os = "macos")]
