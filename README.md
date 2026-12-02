@@ -14,7 +14,7 @@ Securely sync text, images, and files between macOS and Windows.
 TailSync prefers your local network and falls back to Tailscale when needed, with device identity and encrypted sessions protecting every transfer.
 
 [![macOS](https://img.shields.io/badge/macOS-SwiftUI-000000?logo=apple&logoColor=white)](#platform-support)
-[![Windows](https://img.shields.io/badge/Windows-Tauri-0078D4?logo=windows11&logoColor=white)](#platform-support)
+[![Windows](https://img.shields.io/badge/Windows-WPF%20%7C%20Tauri-0078D4?logo=windows11&logoColor=white)](#platform-support)
 [![Rust](https://img.shields.io/badge/Core-Rust-DEA584?logo=rust&logoColor=black)](#architecture)
 [![Protocol](https://img.shields.io/badge/Protocol-v4-2F81F7)](#security-model)
 [![Version](https://img.shields.io/badge/Version-v2.3.2-D5684B)](https://github.com/monet4070/TailSync/tree/v2.3.2)
@@ -45,10 +45,10 @@ The Windows WPF client uses the Rust backend over authenticated, current-user na
 | Platform | Status | Client |
 |---|---|---|
 | macOS 13+ | Implementation available; external acceptance pending | SwiftUI menu-bar app + Rust daemon |
-| Windows 10/11 | Implementation available; native acceptance pending | React / TypeScript / Tauri desktop app |
+| Windows 10/11 | WPF portable bundle and Tauri installer | C# / .NET 10 / WPF or React / TypeScript / Tauri |
 | Android | 🧪 Not yet supported | Outside the current cross-platform compatibility scope |
 
-macOS uses native SwiftUI, while Windows uses React and Tauri. Both clients share identity/base compatibility v4 and negotiated v4/v5 wire frames, encryption, history storage, and synchronization state machine in `shared/rust-core`; cross-platform drift checks keep their contracts aligned.
+macOS uses SwiftUI. Windows provides native WPF and React/Tauri frontends backed by the same Rust core. The platforms share identity/base compatibility v4, negotiated v4/v5 wire frames, encryption, history storage, and synchronization in `shared/rust-core`.
 
 ## Features
 
@@ -156,7 +156,7 @@ TailSync imports legacy v1 history databases on first launch. Migration is idemp
 | `19890` | TCP | Pairing, authentication, and clipboard data transfer |
 | `tailsyncd.sock` under macOS Application Support | Unix socket, local only | Communication between the SwiftUI shell and Rust daemon, with peer PID and capability-token checks |
 
-LAN discovery advertises the mDNS service `_tailsync._tcp.local.`. On macOS, the local API uses a Unix socket in a user-specific directory and does not listen on local TCP. Production Windows uses in-process Tauri commands and does not start the legacy TCP local API on `127.0.0.1:19889`. UDP 19889 is still used for discovery.
+LAN discovery advertises the mDNS service `_tailsync._tcp.local.`. macOS uses a user-scoped Unix socket for local IPC. Windows uses authenticated named pipes (WPF) or in-process commands (Tauri); neither starts the legacy local TCP API on `127.0.0.1:19889`. UDP 19889 is still used for discovery.
 
 ## Run from source
 
@@ -276,7 +276,7 @@ TailSync/
 │   ├── scripts/           #   Drift checks, migration, and release verification
 │   ├── build-mac.sh
 │   └── build-dmg.sh
-├── windows/               # Windows client: React / Tauri system-tray app
+├── windows/               # Windows WPF and React/Tauri clients
 │   ├── src/
 │   ├── src-tauri/
 │   └── scripts/
@@ -294,7 +294,7 @@ The macOS and Windows interfaces may evolve independently to match their respect
 ## Current limitations
 
 - Incomplete file batches can resume after the sender or receiver exits, crashes, or restarts. Sender journals and receiver `.part` files / manifests are retained for at most 24 hours. Resume starts at the receiver's last verified offset, then verifies every file again when the batch completes. See [resumable file transfers](docs/features/resumable-file-transfer.md).
-- The macOS local JSON Lines API uses a Unix socket in a user-specific directory and requires peer-PID validation plus a 256-bit capability token on every request. Requests are limited to 1 MiB with five-second read and write timeouts. Production Windows uses Tauri commands; the legacy TCP local API on `127.0.0.1:19889` is disabled.
+- The macOS local JSON Lines API uses a Unix socket in a user-specific directory and requires peer-PID validation plus a 256-bit capability token on every request. Requests are limited to 1 MiB with five-second read and write timeouts. Windows WPF uses authenticated named pipes; Tauri uses in-process commands. The legacy local TCP API on `127.0.0.1:19889` is disabled.
 - History bodies and image / file payloads are encrypted with the application data key. Database metadata such as type and timestamp is not encrypted; full-disk encryption can provide additional protection.
 - Tagged builds are Community Releases by default. macOS uses ad-hoc signing without notarization, and Windows has no commercial Authenticode signature, so Gatekeeper or SmartScreen warns on first launch. Do not bypass these warnings by disabling operating-system security features.
 - Updater signing, the stable-channel manifest, and downgrade protection are implemented, but the first online update and complete real-device regression matrix have not yet been completed with this repository's credentials. Pre-release tags do not enter the stable update channel.
