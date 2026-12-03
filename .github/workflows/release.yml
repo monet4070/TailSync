@@ -162,7 +162,7 @@ jobs:
   macos:
     name: Package macOS (${{ vars.TAILSYNC_RELEASE_TIER || 'community' }})
     needs: [validate, verify]
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 120
     env:
       TAILSYNC_RELEASE: "1"
