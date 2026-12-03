@@ -1,7 +1,9 @@
 use super::*;
 use crate::identity::DeviceIdentity;
+use crate::peer::pool::CHANNEL_SIZE;
 use crate::peer::types::{ConnectionInterface, PeerCandidate, ResolvedCandidate, ResolvedTarget};
 use crate::protocol::FileOffset;
+use crate::secure::{ConnectionFailure, ConnectionFailureKind};
 use std::sync::Arc;
 use tokio::sync::{mpsc, watch};
 use tokio::time::timeout;
@@ -10,11 +12,25 @@ fn transfer_id(byte: u8) -> TransferId {
     TransferId([byte; 16])
 }
 
+/// Signed in `docs/performance-budgets.md`: the priority queue peak must stay at
+/// or below 48 of 64 (75%). Nothing enforces a water mark at runtime — it is the
+/// bound the recorded `S2-F5` baseline has to satisfy — so it lives here, next to
+/// the measurement and the gate that read it, rather than in production code.
+const SIGNED_TEXT_WATERMARK: usize = 48;
+
+#[test]
+fn archive_failures_are_not_reported_as_lost_clipboard_copies() {
+    assert!(!carries_clipboard_content(Command::ArchiveUpdatePayload));
+    assert!(!carries_clipboard_content(Command::ArchiveUpdateChunk));
+    assert!(carries_clipboard_content(Command::CompositePayload));
+    assert!(carries_clipboard_content(Command::CompositeChunk));
+}
+
 #[test]
 fn text_payload_is_wrapped_in_an_event_envelope() {
     let frame = QueuedFrame::new(Command::TextPayload, b"hello".to_vec()).unwrap();
     assert!(matches!(frame.acknowledgement, AckExpectation::Event(_)));
-    let envelope = EventEnvelope::decode(frame.payload()).unwrap();
+    let envelope = EventEnvelope::decode(&frame.payload().unwrap()).unwrap();
     assert_eq!(
         envelope.message_id,
         match frame.acknowledgement {
@@ -28,7 +44,7 @@ fn text_payload_is_wrapped_in_an_event_envelope() {
 fn control_payloads_are_acknowledged_implicitly() {
     let frame = QueuedFrame::new(Command::Heartbeat, b"ping".to_vec()).unwrap();
     assert!(matches!(frame.acknowledgement, AckExpectation::None));
-    assert_eq!(frame.payload(), b"ping");
+    assert_eq!(&*frame.payload().unwrap(), b"ping");
 }
 
 #[test]
@@ -40,16 +56,17 @@ fn oversized_payloads_are_rejected_at_enqueue_time() {
 }
 
 #[test]
-fn shared_event_encodes_once_and_shares_bytes_across_peers() {
+fn shared_event_spools_once_and_shares_its_file_across_peers() {
     let content = vec![7u8; 4096];
     let event = SharedEvent::encode(Command::ImagePayload, content.clone()).unwrap();
     let a = event.queued();
     let b = event.queued();
 
-    // Zero-copy fan-out: both peers' frames view the same backing buffer,
-    // so broadcasting to N peers holds one payload instead of N copies.
-    assert_eq!(a.payload().as_ptr(), b.payload().as_ptr());
-    assert_eq!(a.payload().len(), b.payload().len());
+    let (Payload::Disk(first), Payload::Disk(second)) = (&a.payload, &b.payload) else {
+        panic!("reliable events must be spooled before enqueue");
+    };
+    assert!(first.same_file(second));
+    assert_eq!(first.len(), second.len());
 
     // Every peer acknowledges the same identity. Receiver dedup is scoped
     // to (source, message_id) and each peer sees the broadcast at most
@@ -65,7 +82,7 @@ fn shared_event_encodes_once_and_shares_bytes_across_peers() {
     assert_eq!(id_a, id_b);
 
     // The shared bytes still decode back to the original content.
-    let envelope = EventEnvelope::decode(a.payload()).unwrap();
+    let envelope = EventEnvelope::decode(&a.payload().unwrap()).unwrap();
     assert_eq!(envelope.content, content);
     assert_eq!(envelope.message_id, id_a);
 }
@@ -76,7 +93,7 @@ fn shared_event_can_encode_without_consuming_history_bytes() {
     let history_bytes = content.clone();
     let event = SharedEvent::encode_shared(Command::ImagePayload, content).unwrap();
     let queued = event.queued();
-    let envelope = EventEnvelope::decode(queued.payload()).unwrap();
+    let envelope = EventEnvelope::decode(&queued.payload().unwrap()).unwrap();
 
     assert_eq!(history_bytes.as_ref(), envelope.content);
     assert_eq!(Arc::strong_count(&history_bytes), 1);
@@ -113,11 +130,7 @@ fn completion_reports_the_result_to_the_enqueuer() {
     let (tx, mut rx) = oneshot::channel();
     let frame =
         QueuedFrame::confirmed_file(Command::FileChunk, vec![1, 2, 3], transfer_id(3), tx).unwrap();
-    let pending = PendingFrame {
-        queued: frame,
-        sequence: 7,
-        undelivered_peer: None,
-    };
+    let pending = PendingFrame::new(frame, 7);
     pending.complete(Ok(DeliveryReceipt {
         next_offset: Some(3),
         resume_required: false,
@@ -129,7 +142,7 @@ fn completion_reports_the_result_to_the_enqueuer() {
 #[test]
 fn dropping_an_in_flight_frame_reports_shutdown_only_while_shutting_down() {
     let _warning_guard = crate::sync_warning::test_lock();
-    let _ = crate::sync_warning::take();
+    while crate::sync_warning::take().is_some() {}
     crate::sync_warning::reset_shutdown_for_test();
 
     // A forced reconnect also drops the in-flight frame; the durable retry
@@ -264,11 +277,7 @@ fn delivery_error_retryability_is_typed() {
 fn event_ack_must_match_sequence_and_message() {
     let message_id = MessageId([7u8; 16]);
     let frame = QueuedFrame::new(Command::TextPayload, b"hi".to_vec()).unwrap();
-    let pending = PendingFrame {
-        queued: frame,
-        sequence: 3,
-        undelivered_peer: None,
-    };
+    let pending = PendingFrame::new(frame, 3);
     let good = Frame::try_new(Command::EventAck, 0, 3, message_id.ack_payload()).unwrap();
     validate_event_ack(&good, &pending, message_id).unwrap();
 
@@ -286,11 +295,7 @@ fn file_ack_must_match_transfer_and_returns_offset() {
     let (tx, _rx) = oneshot::channel();
     let frame =
         QueuedFrame::confirmed_file(Command::FileChunk, vec![1, 2, 3], transfer, tx).unwrap();
-    let pending = PendingFrame {
-        queued: frame,
-        sequence: 5,
-        undelivered_peer: None,
-    };
+    let pending = PendingFrame::new(frame, 5);
     let mut payload = Vec::new();
     payload.extend_from_slice(&transfer.0);
     payload.extend_from_slice(&42u64.to_be_bytes());
@@ -304,13 +309,6 @@ fn file_ack_must_match_transfer_and_returns_offset() {
     wrong_payload.extend_from_slice(&42u64.to_be_bytes());
     let wrong = Frame::try_new(Command::FileAck, 0, 5, wrong_payload).unwrap();
     assert!(validate_file_ack(&wrong, &pending, transfer).is_err());
-}
-
-#[test]
-fn delivery_config_defaults_match_shared_constants() {
-    let config = DeliveryConfig::default();
-    assert_eq!(config.event_ack_timeout, Duration::from_millis(750));
-    assert_eq!(config.file_ack_timeout, Duration::from_secs(10));
 }
 
 fn resolved_candidate(interface: ConnectionInterface, address: &str) -> ResolvedCandidate {
@@ -960,8 +958,17 @@ impl DeliveryConnection for WindowConnection {
 
     fn negotiated_capabilities(&self) -> CapabilitySet {
         CapabilitySet {
+            audio_v1: false,
+            audio_quality_v1: false,
+            audio_profiles_v1: false,
+            audio_fast_start_v1: false,
             file_sliding_window: true,
             image_compressed_chunks: false,
+            pairing_commit_proof: false,
+            composite_clipboard: false,
+            archive_resource_updates: false,
+            lazy_clipboard: false,
+            lazy_clipboard_receive_disabled: false,
         }
     }
 }
@@ -979,8 +986,17 @@ impl DeliveryConnection for ImageConnection {
 
     fn negotiated_capabilities(&self) -> CapabilitySet {
         CapabilitySet {
+            audio_v1: false,
+            audio_quality_v1: false,
+            audio_profiles_v1: false,
+            audio_fast_start_v1: false,
             file_sliding_window: false,
             image_compressed_chunks: true,
+            pairing_commit_proof: false,
+            composite_clipboard: false,
+            archive_resource_updates: false,
+            lazy_clipboard: false,
+            lazy_clipboard_receive_disabled: false,
         }
     }
 }
@@ -1333,6 +1349,8 @@ struct FakeAdapter {
     /// lock contending or its owning task wedging — the park point that
     /// froze the live link. The worker must still reach `connect`.
     hang_refresh: std::sync::atomic::AtomicBool,
+    lan_upgrade: Vec<ResolvedCandidate>,
+    learn_lan_after_connect: bool,
 }
 
 struct FakeSessionLease {
@@ -1390,14 +1408,24 @@ impl ConnectionAdapter for FakeAdapter {
     async fn refresh_candidates(
         &self,
         _hostname: &str,
-        _candidates: &mut Vec<ResolvedCandidate>,
+        candidates: &mut Vec<ResolvedCandidate>,
     ) -> bool {
         if self.hang_refresh.load(std::sync::atomic::Ordering::SeqCst) {
             // Never resolves; the worker relies on its refresh_timeout to
             // proceed past this await.
             std::future::pending::<()>().await;
         }
+        if self.learn_lan_after_connect
+            && self.connect_calls.load(std::sync::atomic::Ordering::SeqCst) == 1
+        {
+            candidates.extend(self.lan_upgrade.iter().cloned());
+            return true;
+        }
         false
+    }
+
+    async fn lan_upgrade_candidates(&self, _hostname: &str) -> Vec<ResolvedCandidate> {
+        self.lan_upgrade.clone()
     }
 }
 
@@ -1411,6 +1439,7 @@ fn fast_worker_config() -> WorkerConfig {
         delivery: DeliveryConfig::DEFAULT,
         retry_wakeup: std::sync::Arc::new(tokio::sync::Notify::new()),
         candidate_updates: None,
+        upgrade_lan_on_heartbeat: false,
     }
 }
 
@@ -1427,7 +1456,111 @@ fn scripted_adapter(
         active_sessions: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0)),
         connect_calls: std::sync::atomic::AtomicUsize::new(0),
         hang_refresh: std::sync::atomic::AtomicBool::new(false),
+        lan_upgrade: Vec::new(),
+        learn_lan_after_connect: false,
     }
+}
+
+#[tokio::test(start_paused = true)]
+async fn worker_keeps_overlay_after_failed_lan_upgrade_then_switches_after_authentication() {
+    let overlay = resolved_candidate(ConnectionInterface::Tailscale, "100.64.0.2");
+    let lan = resolved_candidate(ConnectionInterface::Lan, "192.168.1.2");
+    let (overlay_client, overlay_server) = tokio::io::duplex(4096);
+    let (lan_client, lan_server) = tokio::io::duplex(4096);
+    let mut adapter = scripted_adapter(vec![
+        Ok((MemoryConnection { io: overlay_client }, overlay.clone())),
+        Err("LAN still unavailable".to_string()),
+        Ok((MemoryConnection { io: lan_client }, lan.clone())),
+    ]);
+    adapter.lan_upgrade = vec![lan];
+    let (priority_tx, priority_rx) = mpsc::channel(1);
+    let (bulk_tx, bulk_rx) = mpsc::channel(1);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let mut config = fast_worker_config();
+    config.upgrade_lan_on_heartbeat = true;
+    priority_tx
+        .send(QueuedFrame::new(Command::PairingCancel, vec![]).unwrap())
+        .await
+        .unwrap();
+    config.retry_wakeup.notify_one();
+    let worker = tokio::spawn(async move {
+        run_connection_worker(
+            &adapter,
+            &config,
+            vec![overlay],
+            "peer".into(),
+            priority_rx,
+            bulk_rx,
+            shutdown_rx,
+        )
+        .await;
+        adapter.sessions.into_inner().unwrap()
+    });
+
+    let mut server = MemoryConnection { io: overlay_server };
+    assert_eq!(
+        server.read_frame().await.unwrap().command,
+        Command::PairingCancel
+    );
+    for _ in 0..2 {
+        let heartbeat = timeout(Duration::from_secs(40), server.read_frame())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(heartbeat.command, Command::Heartbeat);
+        let ack = Frame::try_new(Command::HeartbeatAck, 0, heartbeat.sequence, vec![]).unwrap();
+        server.write_frame(&ack).await.unwrap();
+    }
+    let mut server = MemoryConnection { io: lan_server };
+    let heartbeat = timeout(Duration::from_secs(40), server.read_frame())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(heartbeat.command, Command::Heartbeat);
+    shutdown_tx.send(true).unwrap();
+    let sessions = worker.await.unwrap();
+    assert_eq!(
+        sessions.iter().map(|session| session.1).collect::<Vec<_>>(),
+        [ConnectionInterface::Tailscale, ConnectionInterface::Lan]
+    );
+    drop((priority_tx, bulk_tx));
+}
+
+#[tokio::test(start_paused = true)]
+async fn learned_lan_gets_immediate_heartbeat_without_subtracting_the_interval() {
+    let overlay = resolved_candidate(ConnectionInterface::Tailscale, "100.64.0.2");
+    let lan = resolved_candidate(ConnectionInterface::Lan, "192.168.1.2");
+    let (client, server) = tokio::io::duplex(4096);
+    let mut adapter =
+        scripted_adapter(vec![Ok((MemoryConnection { io: client }, overlay.clone()))]);
+    adapter.learn_lan_after_connect = true;
+    adapter.lan_upgrade = vec![lan];
+    let (_priority_tx, priority_rx) = mpsc::channel(1);
+    let (_bulk_tx, bulk_rx) = mpsc::channel(1);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let mut config = fast_worker_config();
+    config.upgrade_lan_on_heartbeat = true;
+    config.heartbeat_interval = Duration::MAX;
+    let worker = tokio::spawn(async move {
+        run_connection_worker(
+            &adapter,
+            &config,
+            vec![overlay],
+            "peer".into(),
+            priority_rx,
+            bulk_rx,
+            shutdown_rx,
+        )
+        .await;
+    });
+    let mut server = MemoryConnection { io: server };
+    let heartbeat = timeout(Duration::from_secs(1), server.read_frame())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(heartbeat.command, Command::Heartbeat);
+    shutdown_tx.send(true).unwrap();
+    worker.await.unwrap();
 }
 
 #[tokio::test]
@@ -1619,6 +1752,101 @@ async fn worker_wakes_reconnect_backoff_when_new_work_arrives() {
         .await
         .unwrap()
         .unwrap();
+}
+
+/// S2-F2: a delivery failure after a successful handshake must back off before
+/// reconnecting. Without the backoff the worker reconnects immediately, which is
+/// exactly what the virtual clock exposes here: nothing may happen before
+/// `reconnect_delay` elapses.
+#[tokio::test(start_paused = true)]
+async fn delivery_failure_backoff_delays_the_next_reconnect() {
+    let candidate = resolved_candidate(ConnectionInterface::Lan, "192.168.1.2");
+    let tid = transfer_id(0x2c);
+    let (client_io, server_io) = tokio::io::duplex(64 * 1024);
+    let (second_client_io, _second_server_io) = tokio::io::duplex(64 * 1024);
+    let adapter = Arc::new(scripted_adapter(vec![
+        Ok((MemoryConnection { io: client_io }, candidate.clone())),
+        Ok((
+            MemoryConnection {
+                io: second_client_io,
+            },
+            candidate.clone(),
+        )),
+    ]));
+
+    // Accept the handshake, read one frame, then drop the connection without an
+    // ACK so the delivery attempt fails.
+    let server = tokio::spawn(async move {
+        let mut server = MemoryConnection { io: server_io };
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::FileChunk);
+    });
+
+    let (priority_tx, priority_rx) = mpsc::channel(4);
+    let (bulk_tx, bulk_rx) = mpsc::channel(4);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let mut config = fast_worker_config();
+    config.reconnect_delay = Duration::from_secs(5);
+    let config_for_worker = config.clone();
+    let adapter_for_worker = adapter.clone();
+    let worker = tokio::spawn(async move {
+        run_connection_worker(
+            adapter_for_worker.as_ref(),
+            &config_for_worker,
+            vec![candidate],
+            "peer".into(),
+            priority_rx,
+            bulk_rx,
+            shutdown_rx,
+        )
+        .await
+    });
+
+    let (completion_tx, _completion_rx) = oneshot::channel();
+    priority_tx
+        .send(
+            QueuedFrame::confirmed_file(Command::FileChunk, vec![0u8; 8], tid, completion_tx)
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    server.await.unwrap();
+
+    let calls = || {
+        adapter
+            .connect_calls
+            .load(std::sync::atomic::Ordering::SeqCst)
+    };
+    for _ in 0..500 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(calls(), 1, "the first attempt should connect exactly once");
+
+    tokio::time::advance(Duration::from_secs(4)).await;
+    for _ in 0..200 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        calls(),
+        1,
+        "the worker reconnected before reconnect_delay elapsed, so the delivery-failure backoff is missing"
+    );
+
+    tokio::time::advance(Duration::from_secs(2)).await;
+    for _ in 0..200 {
+        tokio::task::yield_now().await;
+    }
+    assert_eq!(
+        calls(),
+        2,
+        "the worker did not reconnect after reconnect_delay elapsed"
+    );
+
+    let _ = shutdown_tx.send(true);
+    drop(priority_tx);
+    drop(bulk_tx);
+    worker.abort();
+    let _ = worker.await;
 }
 
 #[tokio::test]
@@ -2056,4 +2284,2138 @@ async fn worker_exits_on_shutdown() {
         .expect("worker must exit on shutdown")
         .unwrap();
     drop(priority_tx);
+}
+
+/// S2-F5 CI gate, deterministic by construction: a full priority queue must not make the
+/// production enqueue path discard a clipboard frame silently. With the channel at
+/// capacity it waits for room (backpressure), and past the send timeout it reports
+/// "Timed out queueing frame", which the caller turns into the visible
+/// `delivery_stalled` warning. Either way the text is surfaced, never dropped.
+///
+/// The authenticated worker baseline measures latency separately. This gate fills
+/// the channel deterministically to check that backpressure never loses text.
+#[tokio::test]
+async fn a_full_priority_queue_never_drops_a_text_frame_silently() {
+    use crate::peer::pool::{enqueue_queued_frame, PoolSender};
+    use tokio::sync::watch;
+
+    let (priority_tx, mut priority_rx) = mpsc::channel(CHANNEL_SIZE);
+    let (bulk_tx, _bulk_rx) = mpsc::channel(CHANNEL_SIZE);
+    let (shutdown, _shutdown_rx) = watch::channel(false);
+    let sender = PoolSender::new(priority_tx, bulk_tx, shutdown);
+
+    // Fill the priority queue exactly to capacity.
+    for _ in 0..CHANNEL_SIZE {
+        sender
+            .channel_for(Command::FileMeta)
+            .try_send(QueuedFrame::new(Command::FileMeta, vec![0u8; 64]).unwrap())
+            .unwrap();
+    }
+    assert_eq!(sender.channel_for(Command::FileMeta).capacity(), 0);
+
+    let queued = QueuedFrame::new(Command::TextPayload, b"hello".to_vec()).unwrap();
+    let target = ResolvedTarget::Tcp("192.168.1.2:19890".parse().unwrap());
+    let enqueue = tokio::spawn(enqueue_queued_frame(sender.clone(), target, queued));
+
+    // While the queue is full the enqueue must not have completed: reporting success
+    // here would mean the frame had been dropped.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(
+        !enqueue.is_finished(),
+        "a full priority queue must apply backpressure instead of reporting success"
+    );
+
+    // Free one slot so the enqueue can complete; it is appended behind the frames that
+    // were already queued, so drain until it appears.
+    let drained = priority_rx.recv().await.expect("the queued control frame");
+    assert_eq!(drained.command(), Command::FileMeta);
+    enqueue
+        .await
+        .unwrap()
+        .expect("queueing succeeds as soon as there is room");
+
+    let mut saw_text = false;
+    for _ in 0..CHANNEL_SIZE {
+        let frame = priority_rx.recv().await.expect("a queued frame");
+        if frame.command() == Command::TextPayload {
+            saw_text = true;
+            break;
+        }
+    }
+    assert!(
+        saw_text,
+        "the text frame must survive a full queue, not vanish"
+    );
+
+    // The signed budgets (`docs/performance-budgets.md`) are stated against a
+    // frozen geometry: capacity 64 with a priority water mark of 48 (75%). This
+    // test builds its own channel above, so filling it proves the mechanism but
+    // says nothing about the real queue: shrinking the pool's channel would keep
+    // every assertion above green while making the signed water mark
+    // unreachable. Measure the capacity the pool actually builds, through the
+    // same constructor production uses.
+    let mut state = crate::peer::pool::ConnectionPoolState::new();
+    let production = state
+        .sender_for_candidates(
+            "frozen-geometry-peer".to_string(),
+            vec![ResolvedCandidate {
+                candidate: PeerCandidate::new(ConnectionInterface::Lan, "192.168.1.9"),
+                target: ResolvedTarget::Tcp("192.168.1.9:19890".parse().unwrap()),
+            }],
+            |_, _, priority_rx, bulk_rx, _, _, _| {
+                // Keep the receivers alive so the sender reports its real
+                // capacity; the worker is not under test here.
+                std::mem::forget(priority_rx);
+                std::mem::forget(bulk_rx);
+            },
+        )
+        .expect("a sender for the frozen-geometry peer");
+    let production_capacity = production.channel_for(Command::FileMeta).capacity();
+    // The signed geometry is capacity 64 with a water mark of 48 (75%). Deriving
+    // the capacity from the signed water mark keeps both numbers honest in one
+    // comparison: the queue that ships must be exactly the queue the budget was
+    // signed against, so neither the water mark nor the capacity can move alone.
+    let signed_capacity = SIGNED_TEXT_WATERMARK * 4 / 3;
+    assert_eq!(
+        production_capacity, signed_capacity,
+        "the signed budget is 64 slots with a water mark of {SIGNED_TEXT_WATERMARK} (75%); \
+         the pool must build a priority queue of {signed_capacity} slots or the recorded \
+         baseline no longer describes the queue that ships"
+    );
+}
+
+struct AuthenticatedAdapter(tokio::sync::Mutex<Option<(SecureConnection, ResolvedCandidate)>>);
+impl ConnectionAdapter for AuthenticatedAdapter {
+    type Connection = SecureConnection;
+    type SessionLease = ();
+    async fn connect(
+        &self,
+        _hostname: &str,
+        _candidates: &[ResolvedCandidate],
+    ) -> Result<(Self::Connection, ResolvedCandidate), String> {
+        self.0
+            .lock()
+            .await
+            .take()
+            .ok_or_else(|| "loopback connection already used".into())
+    }
+    fn register_session(
+        &self,
+        _hostname: &str,
+        _interface: ConnectionInterface,
+        _address: &str,
+        _latency_ms: u64,
+    ) {
+    }
+    fn record_protocol_error(&self, _hostname: &str, _error: &str) {}
+    fn clear_protocol_error(&self, _hostname: &str) {}
+    async fn refresh_candidates(
+        &self,
+        _hostname: &str,
+        _candidates: &mut Vec<ResolvedCandidate>,
+    ) -> bool {
+        false
+    }
+}
+
+async fn authenticated_pool_sender(
+    pool: &mut crate::peer::pool::ConnectionPoolState,
+    command: Command,
+    server_identity: &Arc<DeviceIdentity>,
+    client_identity: &DeviceIdentity,
+) -> (
+    crate::peer::pool::PoolSender,
+    SecureConnection,
+    tokio::task::JoinHandle<()>,
+) {
+    let (client, server) = establish_pair(server_identity, client_identity).await;
+    let candidate = resolved_candidate(ConnectionInterface::Lan, "192.168.1.2");
+    let adapter = AuthenticatedAdapter(tokio::sync::Mutex::new(Some((client, candidate.clone()))));
+    let (task_tx, task_rx) = oneshot::channel();
+    let sender = pool
+        .sender_for_command(
+            "server".into(),
+            vec![candidate],
+            command,
+            move |candidates,
+                  hostname,
+                  priority,
+                  bulk,
+                  shutdown,
+                  retry_wakeup,
+                  candidate_updates| {
+                let task = tokio::spawn(async move {
+                    let config = WorkerConfig {
+                        retry_wakeup,
+                        candidate_updates: Some(candidate_updates),
+                        ..WorkerConfig::default()
+                    };
+                    run_connection_worker(
+                        &adapter, &config, candidates, hostname, priority, bulk, shutdown,
+                    )
+                    .await;
+                });
+                let _ = task_tx.send(task);
+            },
+        )
+        .unwrap();
+    // A reused sender does not spawn a second worker.
+    let task = task_rx.await.unwrap_or_else(|_| tokio::spawn(async {}));
+    (sender, server, task)
+}
+
+#[tokio::test]
+async fn s2_f5_file_ack_does_not_block_text() {
+    let mut pool = crate::peer::pool::ConnectionPoolState::new();
+    let server_identity = server_identity();
+    let client_identity = DeviceIdentity::generate_for_test();
+    let (file_sender, mut file_server, file_worker) = authenticated_pool_sender(
+        &mut pool,
+        Command::FileMeta,
+        &server_identity,
+        &client_identity,
+    )
+    .await;
+    let (text_sender, text_server, text_worker) = authenticated_pool_sender(
+        &mut pool,
+        Command::TextPayload,
+        &server_identity,
+        &client_identity,
+    )
+    .await;
+    let shared = file_sender.same_channel(&text_sender);
+    let entered = Arc::new(tokio::sync::Notify::new());
+    let ready = entered.clone();
+    let release_ack = Arc::new(tokio::sync::Notify::new());
+    let allow_ack = release_ack.clone();
+    let file_server_task = tokio::spawn(async move {
+        let meta = file_server.read_frame().await.unwrap();
+        assert_eq!(meta.command, Command::FileMeta);
+        let meta_value: crate::sync::FileMeta = serde_json::from_slice(&meta.payload).unwrap();
+        ready.notify_one();
+        allow_ack.notified().await;
+        file_server
+            .write_frame(
+                &Frame::try_new(
+                    Command::FileAck,
+                    0,
+                    meta.sequence,
+                    FileOffset {
+                        transfer_id: meta_value.transfer_id.unwrap(),
+                        next_offset: 0,
+                    }
+                    .encode(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        if shared {
+            acknowledge_one_text(&mut file_server).await;
+        }
+    });
+    let text_server_task = tokio::spawn(async move {
+        let mut server = text_server;
+        if !shared {
+            acknowledge_one_text(&mut server).await;
+        }
+    });
+    let meta = crate::sync::FileMeta {
+        transfer_id: Some(transfer_id(0x12)),
+        name: "empty.txt".into(),
+        size: 0,
+        hash: blake3::hash(&[]).to_hex().to_string(),
+        chunk_size: crate::protocol::FILE_CHUNK_SIZE as u32,
+        batch: None,
+    };
+    let (file_tx, file_rx) = oneshot::channel();
+    file_sender
+        .channel_for(Command::FileMeta)
+        .send(
+            QueuedFrame::confirmed_file(
+                Command::FileMeta,
+                serde_json::to_vec(&meta).unwrap(),
+                transfer_id(0x12),
+                file_tx,
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+    entered.notified().await;
+    let start = std::time::Instant::now();
+    let (tx, rx) = oneshot::channel();
+    let mut text = QueuedFrame::new(Command::TextPayload, b"during file ACK".to_vec()).unwrap();
+    text.completion = Some(tx);
+    text_sender
+        .channel_for(Command::TextPayload)
+        .send(text)
+        .await
+        .unwrap();
+    let text_before_ack = timeout(Duration::from_secs(2), rx).await;
+    let elapsed = start.elapsed();
+    release_ack.notify_one();
+    file_rx.await.unwrap().unwrap();
+    file_server_task.await.unwrap();
+    text_server_task.await.unwrap();
+    assert_eq!(pool.sender_count(), 2);
+    pool.disconnect_file_transfer("server");
+    file_worker.await.unwrap();
+    assert_eq!(pool.sender_count(), 1);
+    assert!(!text_worker.is_finished());
+    pool.disconnect_hostname("server");
+    text_worker.await.unwrap();
+    assert_eq!(pool.sender_count(), 0);
+    println!("text delivery while file ACK is held: {elapsed:?}");
+    assert!(text_before_ack.is_ok(), "text waited for the held file ACK");
+    text_before_ack.unwrap().unwrap().unwrap();
+}
+async fn acknowledge_one_text(server: &mut SecureConnection) {
+    let frame = server.read_frame().await.unwrap();
+    assert_eq!(frame.command, Command::TextPayload);
+    let envelope = EventEnvelope::decode(&frame.payload).unwrap();
+    server
+        .write_frame(
+            &Frame::try_new(
+                Command::EventAck,
+                0,
+                frame.sequence,
+                envelope.message_id.ack_payload(),
+            )
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+}
+
+include!("tests_performance.rs");
+
+struct CompositeConnection(MemoryConnection, bool);
+impl DeliveryConnection for CompositeConnection {
+    async fn write_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        self.0.write_frame(frame).await
+    }
+    async fn read_frame(&mut self) -> Result<Frame, String> {
+        self.0.read_frame().await
+    }
+    fn negotiated_capabilities(&self) -> CapabilitySet {
+        CapabilitySet {
+            composite_clipboard: self.1,
+            ..CapabilitySet::disabled()
+        }
+    }
+}
+fn composite_event() -> SharedEvent {
+    use crate::composite::*;
+    use rand::{RngCore, SeedableRng};
+    let mut rgba = vec![0; 512 * 512 * 4];
+    rand::rngs::StdRng::seed_from_u64(37).fill_bytes(&mut rgba);
+    let bundle = PortableBundle {
+        representations: vec![
+            Representation {
+                mime: Mime::Text,
+                bytes: b"text and image".to_vec(),
+            },
+            Representation {
+                mime: Mime::Png,
+                bytes: packed_to_png(512, 512, &rgba).unwrap(),
+            },
+        ],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    SharedEvent::encode(Command::CompositePayload, bundle.encode().unwrap()).unwrap()
+}
+
+/// Exercise the actual delivery cache, including retry and final-owner release.
+/// Incompressible chunks retain their headers as well as the source body.
+#[tokio::test]
+async fn composite_cache_reuses_encrypted_chunks_and_releases_after_last_owner() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    use crate::composite::{Completeness, Mime, PortableBundle, Representation};
+    use crate::protocol::composite::{AckResult, CompositeAck};
+    let compressible = PortableBundle {
+        representations: vec![Representation {
+            mime: Mime::Text,
+            bytes: vec![b'x'; 32 * 1024],
+        }],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    for event in [
+        composite_event(),
+        SharedEvent::encode(Command::CompositePayload, compressible.encode().unwrap()).unwrap(),
+    ] {
+        let queued = event.queued();
+        let expected = EventEnvelope::decode(&queued.payload().unwrap()).unwrap();
+        let pending = PendingFrame::new_for_peer(queued, 91, "fixture");
+        let mut first_cache = None;
+        for _ in 0..2 {
+            let (a, b) = tokio::io::duplex(64 * 1024);
+            let mut client = CompositeConnection(MemoryConnection { io: a }, true);
+            let expected_server = expected.clone();
+            let task = tokio::spawn(async move {
+                let mut server = MemoryConnection { io: b };
+                let mut assembler = crate::composite::chunks::CompositeAssembler::for_test();
+                loop {
+                    let frame = server.read_frame().await.unwrap();
+                    let accepted = assembler.accept(&frame.payload, 3).unwrap();
+                    let terminal = accepted.complete.is_some();
+                    if let Some((envelope, _, _)) = accepted.complete {
+                        assert_eq!(envelope, expected_server);
+                    }
+                    let ack = CompositeAck {
+                        message_id: accepted.metadata.message_id,
+                        digest: accepted.metadata.digest,
+                        chunk_index: accepted.metadata.index,
+                        result: if terminal {
+                            AckResult::Applied
+                        } else {
+                            AckResult::Chunk
+                        },
+                    };
+                    server
+                        .write_frame(
+                            &Frame::try_new(Command::CompositeAck, 0, frame.sequence, ack.encode())
+                                .unwrap(),
+                        )
+                        .await
+                        .unwrap();
+                    if terminal {
+                        break;
+                    }
+                }
+            });
+            deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+                .await
+                .unwrap();
+            task.await.unwrap();
+            let cache = pending.queued.composite_chunks.lock().unwrap();
+            let cached = cache.as_ref().unwrap().as_ref().unwrap();
+            assert!(!cached.chunks.is_empty());
+            for chunk in &cached.chunks {
+                assert!(
+                    chunk.path().is_file(),
+                    "retry cache must be durable while queued"
+                );
+                assert!(
+                    chunk.len()
+                        <= crate::composite::CHUNK_HEADER_SIZE + crate::composite::CHUNK_DATA_LIMIT
+                );
+            }
+            // Outgoing cached chunks cannot consume the local capture budget.
+            let capture = crate::composite::budgets::global().reserve_pipeline(240 * 1024 * 1024);
+            assert!(
+                capture.is_ok(),
+                "cached retries starved a fresh local capture"
+            );
+            drop(capture);
+            if let Some(first) = &first_cache {
+                assert!(
+                    std::sync::Weak::ptr_eq(first, &Arc::downgrade(cached)),
+                    "retry replaced the cache"
+                );
+            } else {
+                first_cache = Some(Arc::downgrade(cached));
+            }
+        }
+        drop(pending);
+        assert!(
+            first_cache.as_ref().unwrap().upgrade().is_some(),
+            "shared event still owns cache"
+        );
+        drop(event);
+        assert!(
+            first_cache.unwrap().upgrade().is_none(),
+            "cache outlived its last event owner"
+        );
+    }
+}
+#[tokio::test]
+async fn composite_chunks_require_matching_final_ack_and_preserve_native_revision() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    use crate::protocol::composite::{AckResult, CompositeAck};
+    let event = composite_event();
+    let queued = event.queued();
+    let expected = EventEnvelope::decode(&queued.payload().unwrap()).unwrap();
+    let pending = PendingFrame::new_for_peer(queued, 91, "fixture");
+    let (a, b) = tokio::io::duplex(8192);
+    let mut client = CompositeConnection(MemoryConnection { io: a }, true);
+    let mut server = MemoryConnection { io: b };
+    let task = tokio::spawn(async move {
+        let mut assembler = crate::composite::chunks::CompositeAssembler::for_test();
+        let mut frames = 0;
+        loop {
+            let frame = server.read_frame().await.unwrap();
+            frames += 1;
+            assert_eq!(frame.command, Command::CompositeChunk);
+            let admitted = assembler
+                .accept_with_revision(&frame.payload, 12, Some(99))
+                .unwrap();
+            let terminal = admitted.complete.is_some();
+            if let Some((e, g, r)) = admitted.complete {
+                assert_eq!(e, expected);
+                assert_eq!((g, r), (12, Some(99)));
+            }
+            let ack = CompositeAck {
+                message_id: admitted.metadata.message_id,
+                digest: admitted.metadata.digest,
+                chunk_index: admitted.metadata.index,
+                result: if terminal {
+                    AckResult::Applied
+                } else {
+                    AckResult::Chunk
+                },
+            };
+            server
+                .write_frame(
+                    &Frame::try_new(Command::CompositeAck, 0, frame.sequence, ack.encode())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            if terminal {
+                assert!(frames > 1);
+                break;
+            }
+        }
+    });
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+        .await
+        .unwrap();
+    task.await.unwrap();
+    // A reconnect with reduced capabilities cannot change an attempted event.
+    client.1 = false;
+    assert!(matches!(
+        deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default()).await,
+        Err(DeliveryError::Rejected(_))
+    ));
+}
+// The global warning fixture lock spans this single-thread test runtime.
+#[allow(clippy::await_holding_lock)]
+#[tokio::test]
+async fn composite_old_peer_gets_one_image_and_a_stable_selected_identity() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let _warning_guard = crate::sync_warning::test_lock_async().await;
+    let event = composite_event();
+    let queued = event.queued();
+    let original = EventEnvelope::decode(&queued.payload().unwrap()).unwrap();
+    let pending = PendingFrame::new_for_peer(queued, 31, "fixture");
+    let (a, b) = tokio::io::duplex(8192);
+    let mut client = CompositeConnection(MemoryConnection { io: a }, false);
+    let mut server = MemoryConnection { io: b };
+    let task = tokio::spawn(async move {
+        let mut selected = None;
+        for _ in 0..2 {
+            let frame = server.read_frame().await.unwrap();
+            assert_eq!(frame.command, Command::ImagePayload);
+            let e = EventEnvelope::decode(&frame.payload).unwrap();
+            assert_ne!(e.message_id, original.message_id);
+            if let Some(old) = selected {
+                assert_eq!(old, e.message_id);
+            } else {
+                selected = Some(e.message_id);
+            }
+            crate::protocol::PackedImage::try_from(e.content.as_slice()).unwrap();
+            server
+                .write_frame(
+                    &Frame::try_new(
+                        Command::EventAck,
+                        0,
+                        frame.sequence,
+                        e.message_id.ack_payload(),
+                    )
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+        }
+    });
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+        .await
+        .unwrap();
+    client.1 = true;
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+        .await
+        .unwrap();
+    task.await.unwrap();
+}
+#[tokio::test]
+async fn composite_partial_terminal_ack_never_counts_as_success() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    use crate::protocol::composite::{AckResult, CompositeAck};
+    let pending = PendingFrame::new_for_peer(composite_event().queued(), 61, "fixture");
+    let (a, b) = tokio::io::duplex(8192);
+    let mut client = CompositeConnection(MemoryConnection { io: a }, true);
+    let mut server = MemoryConnection { io: b };
+    let task = tokio::spawn(async move {
+        loop {
+            let frame = server.read_frame().await.unwrap();
+            let m = crate::composite::chunks::inspect(&frame.payload).unwrap();
+            let final_chunk = m.index + 1 == m.count;
+            let ack = CompositeAck {
+                message_id: m.message_id,
+                digest: m.digest,
+                chunk_index: m.index,
+                result: if final_chunk {
+                    AckResult::FailedPartial
+                } else {
+                    AckResult::Chunk
+                },
+            };
+            server
+                .write_frame(
+                    &Frame::try_new(Command::CompositeAck, 0, frame.sequence, ack.encode())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            if final_chunk {
+                break;
+            }
+        }
+    });
+    assert!(matches!(
+        deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default()).await,
+        Err(DeliveryError::CompositeResult(AckResult::FailedPartial))
+    ));
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn large_legacy_deliverable_rgba_image_uses_byte_budget() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    use crate::composite::{Completeness, Mime, PortableBundle, Representation};
+    // The old image frame needs 8 dimension bytes and 28 event bytes too.
+    let rgba = vec![0x7f; 2048 * 4095 * 4];
+    let bundle = PortableBundle {
+        representations: vec![Representation {
+            mime: Mime::Png,
+            bytes: crate::composite::packed_to_png(2048, 4095, &rgba).unwrap(),
+        }],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    let event = SharedEvent::encode(Command::CompositePayload, bundle.encode().unwrap()).unwrap();
+    let pending = PendingFrame::new_for_peer(event.queued(), 63, "fixture");
+    let (a, b) = tokio::io::duplex(8192);
+    let mut client = CompositeConnection(MemoryConnection { io: a }, false);
+    let mut server = MemoryConnection { io: b };
+    let task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::ImagePayload);
+        let event = EventEnvelope::decode(&frame.payload).unwrap();
+        let image = crate::protocol::PackedImage::try_from(event.content.as_slice()).unwrap();
+        assert_eq!((image.width, image.height), (2048, 4095));
+        assert_eq!(image.rgba, rgba);
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    frame.sequence,
+                    event.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+        .await
+        .unwrap();
+    task.await.unwrap();
+}
+
+#[tokio::test]
+async fn maximum_legal_rgba_image_legacy_refusal_is_permanent_and_has_no_write() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    use crate::composite::{Completeness, Mime, PortableBundle, Representation};
+    let rgba = vec![0x7f; crate::composite::RGBA_LIMIT];
+    let mut bundle = PortableBundle {
+        representations: vec![Representation {
+            mime: Mime::Png,
+            bytes: crate::composite::packed_to_png(2048, 4096, &rgba).unwrap(),
+        }],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    let event = SharedEvent::encode(Command::CompositePayload, bundle.encode().unwrap()).unwrap();
+    let pending = PendingFrame::new_for_peer(event.queued(), 64, "fixture");
+    let (a, mut b) = tokio::io::duplex(8192);
+    let mut client = CompositeConnection(MemoryConnection { io: a }, false);
+    for _ in 0..2 {
+        assert!(matches!(
+            deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default()).await,
+            Err(DeliveryError::Rejected(_))
+        ));
+    }
+    use tokio::io::AsyncReadExt;
+    assert!(tokio::time::timeout(Duration::from_millis(10), b.read_u8())
+        .await
+        .is_err());
+    // A text representation still has an honest single-format downgrade.
+    bundle.representations.push(Representation {
+        mime: Mime::Text,
+        bytes: b"large image text fallback".to_vec(),
+    });
+    let (command, content) = crate::composite::legacy_content(&bundle).unwrap();
+    assert_eq!(command, Command::TextPayload);
+    assert_eq!(content, b"large image text fallback");
+    // The text ceiling likewise includes its event envelope.
+    let text = PortableBundle {
+        representations: vec![Representation {
+            mime: Mime::Text,
+            bytes: vec![b'x'; Mime::Text.limit()],
+        }],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    text.validate().unwrap();
+    assert!(matches!(
+        crate::composite::legacy_content(&text),
+        Err(crate::protocol::ProtocolError::UnsupportedCompositeFallback)
+    ));
+}
+
+/// R0 seam regressions for the composite-clipboard repair.
+/// Plan §4 R0.2; ledger `artifacts/composite-repair/2026-10-04-r0/expected-failures.json`.
+#[cfg(feature = "repair-regressions")]
+mod repair_regressions {
+    use super::*;
+
+    /// R4-04 / G-7 / T18 — a retry must reuse the encoded chunks.
+    ///
+    /// Every delivery attempt used to re-run `chunks::encode`, re-compressing the
+    /// whole payload. A 32 MiB event retried for five minutes meant gigabytes of
+    /// wasted CPU. The event's identity — and therefore its encoding — is fixed, so
+    /// the compressed bytes are computed once and shared.
+    #[tokio::test]
+    async fn rr18_a_retry_reuses_the_encoded_chunks() {
+        use crate::protocol::composite::{AckResult, CompositeAck};
+        let event = composite_event();
+        let queued = event.queued();
+        let expected = EventEnvelope::decode(&queued.payload().unwrap()).unwrap();
+        let message_id = expected.message_id;
+        let pending = PendingFrame::new_for_peer(queued, 77, "fixture");
+
+        async fn serve(mut server: MemoryConnection, expected: EventEnvelope) {
+            let mut assembler = crate::composite::chunks::CompositeAssembler::for_test();
+            loop {
+                let frame = server.read_frame().await.unwrap();
+                let admitted = assembler
+                    .accept_with_revision(&frame.payload, 3, Some(7))
+                    .unwrap();
+                let terminal = admitted.complete.is_some();
+                if let Some((envelope, _, _)) = admitted.complete {
+                    assert_eq!(envelope, expected);
+                }
+                let ack = CompositeAck {
+                    message_id: admitted.metadata.message_id,
+                    digest: admitted.metadata.digest,
+                    chunk_index: admitted.metadata.index,
+                    result: if terminal {
+                        AckResult::Applied
+                    } else {
+                        AckResult::Chunk
+                    },
+                };
+                let ack_frame =
+                    Frame::try_new(Command::CompositeAck, 0, frame.sequence, ack.encode()).unwrap();
+                server.write_frame(&ack_frame).await.unwrap();
+                if terminal {
+                    break;
+                }
+            }
+        }
+
+        // First delivery.
+        let before = crate::composite::chunks::encode_calls_for(message_id);
+        let (a, b) = tokio::io::duplex(64 * 1024);
+        let mut client = CompositeConnection(MemoryConnection { io: a }, true);
+        let task = tokio::spawn(serve(MemoryConnection { io: b }, expected.clone()));
+        deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+            .await
+            .unwrap();
+        task.await.unwrap();
+        // A different event can be encoded concurrently. It must not change the
+        // observer for this retry, while an extra encode of this ID still fails.
+        let unrelated = EventEnvelope::new(expected.content.clone());
+        crate::composite::chunks::encode(&unrelated).unwrap();
+        let after_first = crate::composite::chunks::encode_calls_for(message_id);
+        assert_eq!(
+            after_first - before,
+            1,
+            "the first delivery must encode exactly once"
+        );
+
+        // Retry the same frame: the identity is fixed, so the chunks are reused.
+        let (a, b) = tokio::io::duplex(64 * 1024);
+        let mut client = CompositeConnection(MemoryConnection { io: a }, true);
+        let task = tokio::spawn(serve(MemoryConnection { io: b }, expected));
+        deliver_pending_frame(&mut client, &pending, &DeliveryConfig::default())
+            .await
+            .unwrap();
+        task.await.unwrap();
+        assert_eq!(
+            crate::composite::chunks::encode_calls_for(message_id) - after_first,
+            0,
+            "a retry must not re-encode the payload"
+        );
+    }
+
+    /// R4-03 / D-4 — temporary pressure must stay retryable.
+    ///
+    /// The sender only sees the peer's error text. Before the marker, a full
+    /// assembly budget or an exhausted raw budget was classified as a permanent
+    /// `Rejected`, which dropped the clipboard content for good.
+    #[test]
+    fn rr17_temporary_pressure_is_retryable_while_illegal_content_is_not() {
+        // The marker has to survive the protocol's Display, because that text is all
+        // the sender receives.
+        let pressure = crate::protocol::ProtocolError::AdmissionRejected(format!(
+            "{}{}",
+            crate::protocol::TEMPORARY_PRESSURE_MARKER,
+            "composite assembly budget exhausted"
+        ));
+        assert!(
+            peer_error_is_temporary(&pressure.to_string()),
+            "the marker must survive the wire representation"
+        );
+        assert!(
+            DeliveryError::transport("peer under temporary pressure".to_string()).is_retryable(),
+            "temporary pressure must be retryable"
+        );
+
+        // A real budget rejection is marked end to end.
+        let ledger = std::sync::Arc::new(crate::composite::budgets::BudgetLedger::default());
+        let now = std::time::Instant::now();
+        let _held = ledger.admit_assembly(&[1_u8; 32], 1024, now).unwrap();
+        let error = ledger.admit_assembly(&[1_u8; 32], 1024, now).unwrap_err();
+        assert!(
+            peer_error_is_temporary(&error.to_string()),
+            "a budget rejection must be classified as temporary pressure, got {error}"
+        );
+
+        // Genuinely illegal content stays a permanent rejection.
+        assert!(!peer_error_is_temporary(
+            "event: invalid composite clipboard payload"
+        ));
+        assert!(!DeliveryError::rejected("bad".to_string()).is_retryable());
+    }
+
+    /// R4-04 / D-5 / T19.
+    ///
+    /// The verification reproduced this against production code: a permanent
+    /// `Rejected` reports `is_retryable() == false`, and
+    /// `record_permanent_delivery_warning` left the warning slot empty. Every
+    /// PeerError-class composite loss — assembly-budget rejection, capability
+    /// downgrade, an un-degradable RTF-only fallback — was therefore log-only,
+    /// while `CompositeResult` and `Expired` did raise warnings.
+    ///
+    /// Desired: a permanent rejection that drops clipboard content is visible to
+    /// the user. R4-04 wires `Rejected` in; the "only when the event carried
+    /// clipboard content" refinement may change this function's signature, so the
+    /// observable requirement is asserted here rather than the shape of the call.
+    #[test]
+    fn rr06_permanent_rejection_is_user_visible() {
+        let _guard = crate::sync_warning::test_lock();
+        while crate::sync_warning::take().is_some() {}
+
+        let rejected = DeliveryError::Rejected("composite assembly budget exhausted".into());
+        assert!(
+            !rejected.is_retryable(),
+            "Rejected is permanent by contract, so the durable retry cannot rescue the content"
+        );
+
+        // A composite chunk is clipboard content, so losing it must be visible.
+        record_permanent_delivery_warning("peer", Command::CompositeChunk, &rejected);
+
+        let warning = crate::sync_warning::peek();
+        assert!(
+            warning.is_some(),
+            "a permanent rejection that drops clipboard content must raise a user-visible \
+             warning, not only a log line (D-5); CompositeResult and Expired already do"
+        );
+    }
+}
+
+#[test]
+fn fanout_shares_the_original_deadline_and_cache() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock();
+    let mut event = composite_event();
+    event.created_at -= Duration::from_secs(10);
+    let first = event.queued();
+    let later = event.queued();
+    assert_eq!(first.enqueued_at, later.enqueued_at);
+    assert!(Arc::ptr_eq(
+        &first.composite_chunks,
+        &later.composite_chunks
+    ));
+    assert!(Arc::ptr_eq(
+        &first.composite_fallback,
+        &later.composite_fallback
+    ));
+}
+
+// ------------------------------------------------------------------
+// F10-A: typed connection-failure classification through the race and the
+// worker. The kind must survive without scanning display text, while the
+// legacy string API stays byte-for-byte identical.
+// ------------------------------------------------------------------
+
+fn protocol_failure(message: &str) -> ConnectionFailure {
+    ConnectionFailure::new(ConnectionFailureKind::ProtocolIncompatible, message)
+}
+
+#[tokio::test]
+async fn race_classified_keeps_protocol_kind_and_matches_string_text() {
+    let candidates = vec![
+        resolved_candidate(ConnectionInterface::Lan, "192.168.1.2"),
+        resolved_candidate(ConnectionInterface::Tailscale, "100.64.0.2"),
+    ];
+    let typed = race_connections_classified(
+        &candidates,
+        Duration::from_secs(1),
+        |target, _candidate| async move {
+            if target.to_string().contains("192.168") {
+                Err::<(), _>(protocol_failure(
+                    "Incompatible TailSync protocol: peer uses v2",
+                ))
+            } else {
+                Err(ConnectionFailure::new(
+                    ConnectionFailureKind::Transport,
+                    "connection refused",
+                ))
+            }
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(typed.kind(), ConnectionFailureKind::ProtocolIncompatible);
+    assert!(typed.message().contains("lan 192.168.1.2:"));
+    assert!(typed.message().contains("connection refused"));
+
+    // The legacy string API routes through the same core and produces the
+    // exact same joined text.
+    let text = race_connections(
+        &candidates,
+        Duration::from_secs(1),
+        |target, _candidate| async move {
+            if target.to_string().contains("192.168") {
+                Err::<(), String>("Incompatible TailSync protocol: peer uses v2".to_string())
+            } else {
+                Err("connection refused".to_string())
+            }
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(text, typed.message());
+}
+
+#[tokio::test]
+async fn race_classified_without_protocol_stays_conservative() {
+    let candidates = vec![
+        resolved_candidate(ConnectionInterface::Lan, "192.168.1.2"),
+        resolved_candidate(ConnectionInterface::Tailscale, "100.64.0.2"),
+    ];
+    // A mixed bag of unrelated kinds is not guessed at.
+    let mixed = race_connections_classified(
+        &candidates,
+        Duration::from_secs(1),
+        |target, _candidate| async move {
+            if target.to_string().contains("192.168") {
+                Err::<(), _>(ConnectionFailure::new(
+                    ConnectionFailureKind::Transport,
+                    "connection refused",
+                ))
+            } else {
+                Err(ConnectionFailure::new(
+                    ConnectionFailureKind::TimedOut,
+                    "handshake timed out",
+                ))
+            }
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(mixed.kind(), ConnectionFailureKind::Unknown);
+
+    // A unanimous non-protocol kind is preserved.
+    let unanimous = race_connections_classified(
+        &candidates,
+        Duration::from_secs(1),
+        |_target, _candidate| async move {
+            Err::<(), _>(ConnectionFailure::new(
+                ConnectionFailureKind::Transport,
+                "connection refused",
+            ))
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(unanimous.kind(), ConnectionFailureKind::Transport);
+}
+
+#[tokio::test]
+async fn race_classified_applies_handshake_timeout() {
+    let candidates = vec![resolved_candidate(ConnectionInterface::Lan, "192.168.1.2")];
+    let err = race_connections_classified(
+        &candidates,
+        Duration::from_millis(20),
+        |_target, _candidate| async move {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            Ok::<&str, ConnectionFailure>("late")
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(err.kind(), ConnectionFailureKind::TimedOut);
+    assert!(err.message().contains("handshake timed out"));
+}
+
+#[tokio::test]
+async fn race_classified_without_candidates_fails() {
+    let err = race_connections_classified::<(), _, _>(
+        &[],
+        Duration::from_secs(1),
+        |_target, _candidate| async move { Ok(()) },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(err.kind(), ConnectionFailureKind::Unknown);
+    assert_eq!(err.message(), "no connection candidates to race");
+}
+
+#[tokio::test]
+async fn race_classified_falls_back_to_a_reachable_route_after_a_protocol_rejection() {
+    let candidates = vec![
+        resolved_candidate(ConnectionInterface::Lan, "192.168.1.2"),
+        resolved_candidate(ConnectionInterface::Tailscale, "100.64.0.2"),
+    ];
+    let (stream, winner) = race_connections_classified(
+        &candidates,
+        Duration::from_secs(2),
+        |target, _candidate| async move {
+            if target.to_string().contains("192.168") {
+                Err(protocol_failure(
+                    "Incompatible TailSync protocol: peer uses v2",
+                ))
+            } else {
+                Ok("tailnet-stream")
+            }
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(stream, "tailnet-stream");
+    assert_eq!(winner.candidate.interface, ConnectionInterface::Tailscale);
+}
+
+#[tokio::test]
+async fn race_classified_releases_unfinished_attempts_on_success() {
+    struct DropCounter(
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        std::sync::Arc<tokio::sync::Notify>,
+    );
+    impl Drop for DropCounter {
+        fn drop(&mut self) {
+            self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            self.1.notify_one();
+        }
+    }
+    let entered = std::sync::Arc::new(tokio::sync::Notify::new());
+    let dropped = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let done = std::sync::Arc::new(tokio::sync::Notify::new());
+    let dropped_for_assert = dropped.clone();
+    let done_for_assert = done.clone();
+    let candidates = vec![
+        resolved_candidate(ConnectionInterface::Lan, "192.168.1.2"),
+        resolved_candidate(ConnectionInterface::Lan, "192.168.1.3"),
+    ];
+    let (stream, winner) = race_connections_classified(
+        &candidates,
+        Duration::from_secs(2),
+        move |target, _candidate| {
+            let entered = entered.clone();
+            let dropped = dropped.clone();
+            let done = done.clone();
+            async move {
+                if target.to_string().starts_with("192.168.1.2:") {
+                    entered.notified().await;
+                    Ok("lan-stream")
+                } else {
+                    let _guard = DropCounter(dropped, done);
+                    entered.notify_one();
+                    std::future::pending::<Result<&str, ConnectionFailure>>().await
+                }
+            }
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(stream, "lan-stream");
+    assert_eq!(winner.candidate.interface, ConnectionInterface::Lan);
+    timeout(Duration::from_secs(2), done_for_assert.notified())
+        .await
+        .expect("losing attempt must be cancelled");
+    assert_eq!(
+        dropped_for_assert.load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+}
+
+#[tokio::test]
+async fn aborting_classified_race_releases_all_started_attempts() {
+    struct Attempt(
+        std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        std::sync::Arc<tokio::sync::Notify>,
+    );
+    impl Drop for Attempt {
+        fn drop(&mut self) {
+            if self.0.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 == 2 {
+                self.1.notify_one();
+            }
+        }
+    }
+    let started = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let all_started = std::sync::Arc::new(tokio::sync::Notify::new());
+    let dropped = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let all_dropped = std::sync::Arc::new(tokio::sync::Notify::new());
+    let starts = started.clone();
+    let starts_signal = all_started.clone();
+    let drops = dropped.clone();
+    let drops_signal = all_dropped.clone();
+    let race = tokio::spawn(async move {
+        let candidates = vec![
+            resolved_candidate(ConnectionInterface::Lan, "192.168.1.2"),
+            resolved_candidate(ConnectionInterface::Lan, "192.168.1.3"),
+        ];
+        race_connections_classified(
+            &candidates,
+            Duration::from_secs(30),
+            move |_target, _candidate| {
+                let started = starts.clone();
+                let all_started = starts_signal.clone();
+                let dropped = drops.clone();
+                let all_dropped = drops_signal.clone();
+                async move {
+                    let _guard = Attempt(dropped, all_dropped);
+                    if started.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1 == 2 {
+                        all_started.notify_one();
+                    }
+                    std::future::pending::<Result<(), ConnectionFailure>>().await
+                }
+            },
+        )
+        .await
+    });
+    timeout(Duration::from_secs(2), all_started.notified())
+        .await
+        .expect("both attempts must start before abort");
+    race.abort();
+    assert!(race.await.unwrap_err().is_cancelled());
+    timeout(Duration::from_secs(2), all_dropped.notified())
+        .await
+        .expect("outer cancellation must release both attempts");
+    assert_eq!(started.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(dropped.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+/// Adapter that serves scripted *typed* failures and records the protocol
+/// diagnostics the worker raises, so a test can prove the worker reacts to the
+/// failure kind rather than to the flattened message.
+struct RecordingAdapter {
+    connects: tokio::sync::Mutex<
+        std::collections::VecDeque<
+            Result<(MemoryConnection, ResolvedCandidate), ConnectionFailure>,
+        >,
+    >,
+    protocol_errors: std::sync::Mutex<Vec<String>>,
+    connect_calls: std::sync::atomic::AtomicUsize,
+}
+
+impl ConnectionAdapter for RecordingAdapter {
+    type Connection = MemoryConnection;
+    type SessionLease = ();
+
+    async fn connect(
+        &self,
+        hostname: &str,
+        candidates: &[ResolvedCandidate],
+    ) -> Result<(MemoryConnection, ResolvedCandidate), String> {
+        self.connect_classified(hostname, candidates)
+            .await
+            .map_err(|failure| failure.message().to_string())
+    }
+
+    async fn connect_classified(
+        &self,
+        _hostname: &str,
+        _candidates: &[ResolvedCandidate],
+    ) -> Result<(MemoryConnection, ResolvedCandidate), ConnectionFailure> {
+        self.connect_calls
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.connects
+            .lock()
+            .await
+            .pop_front()
+            .unwrap_or_else(|| Err(ConnectionFailure::unknown("no more connections scripted")))
+    }
+
+    fn register_session(
+        &self,
+        _hostname: &str,
+        _interface: ConnectionInterface,
+        _address: &str,
+        _latency_ms: u64,
+    ) {
+    }
+
+    fn record_protocol_error(&self, _hostname: &str, error: &str) {
+        self.protocol_errors.lock().unwrap().push(error.to_string());
+    }
+
+    fn clear_protocol_error(&self, _hostname: &str) {}
+
+    async fn refresh_candidates(
+        &self,
+        _hostname: &str,
+        _candidates: &mut Vec<ResolvedCandidate>,
+    ) -> bool {
+        false
+    }
+}
+
+#[tokio::test]
+async fn worker_records_protocol_diagnostics_by_kind_not_text() {
+    let candidate = resolved_candidate(ConnectionInterface::Lan, "192.168.1.2");
+    // A transport failure whose *text* contains the legacy protocol marker
+    // must not be recorded as a protocol rejection; the following genuine
+    // typed protocol mismatch must be.
+    let adapter = std::sync::Arc::new(RecordingAdapter {
+        connects: tokio::sync::Mutex::new(
+            vec![
+                Err(ConnectionFailure::new(
+                    ConnectionFailureKind::Transport,
+                    "Incompatible TailSync protocol: peer uses v9 (transport noise)",
+                )),
+                Err(protocol_failure(
+                    "fixture protocol rejection with rewritten display",
+                )),
+            ]
+            .into(),
+        ),
+        protocol_errors: std::sync::Mutex::new(Vec::new()),
+        connect_calls: std::sync::atomic::AtomicUsize::new(0),
+    });
+
+    let (priority_tx, priority_rx) = mpsc::channel(4);
+    let (_bulk_tx, bulk_rx) = mpsc::channel(4);
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    let adapter_for_worker = adapter.clone();
+    let worker = tokio::spawn(async move {
+        run_connection_worker(
+            adapter_for_worker.as_ref(),
+            &fast_worker_config(),
+            vec![candidate],
+            "peer".into(),
+            priority_rx,
+            bulk_rx,
+            shutdown_rx,
+        )
+        .await
+    });
+
+    // Let the worker consume both scripted failures (and a few unknown
+    // follow-ups) before shutting it down.
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    while adapter
+        .connect_calls
+        .load(std::sync::atomic::Ordering::SeqCst)
+        < 3
+    {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "worker did not reach the scripted connects in time"
+        );
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    shutdown_tx.send(true).unwrap();
+    timeout(Duration::from_secs(2), worker)
+        .await
+        .expect("worker must exit on shutdown")
+        .unwrap();
+    drop(priority_tx);
+
+    let recorded = adapter.protocol_errors.lock().unwrap().clone();
+    assert_eq!(
+        recorded,
+        vec!["fixture protocol rejection with rewritten display".to_string()],
+        "only the typed protocol mismatch may be recorded"
+    );
+}
+
+struct LazyConnection(MemoryConnection, bool);
+
+impl DeliveryConnection for LazyConnection {
+    async fn write_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        self.0.write_frame(frame).await
+    }
+
+    async fn read_frame(&mut self) -> Result<Frame, String> {
+        self.0.read_frame().await
+    }
+
+    fn negotiated_capabilities(&self) -> CapabilitySet {
+        CapabilitySet {
+            lazy_clipboard_receive_disabled: self.1,
+            lazy_clipboard: true,
+            ..CapabilitySet::disabled()
+        }
+    }
+
+    fn authenticated_peer_digest(&self) -> Option<[u8; 32]> {
+        Some([42; 32])
+    }
+}
+
+struct LazyCompositeConnection(MemoryConnection);
+
+impl DeliveryConnection for LazyCompositeConnection {
+    async fn write_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        self.0.write_frame(frame).await
+    }
+
+    async fn read_frame(&mut self) -> Result<Frame, String> {
+        self.0.read_frame().await
+    }
+
+    fn negotiated_capabilities(&self) -> CapabilitySet {
+        CapabilitySet {
+            lazy_clipboard: true,
+            composite_clipboard: true,
+            ..CapabilitySet::disabled()
+        }
+    }
+
+    fn authenticated_peer_digest(&self) -> Option<[u8; 32]> {
+        Some([42; 32])
+    }
+}
+
+enum CompositeRetryReply {
+    Disconnect,
+    Accept,
+    RejectOfferAndDropComposite,
+}
+
+struct CompositeRetryConnection {
+    capabilities: CapabilitySet,
+    reply: CompositeRetryReply,
+    writes: Vec<Frame>,
+}
+
+impl CompositeRetryConnection {
+    fn new(lazy_clipboard: bool, composite_clipboard: bool, reply: CompositeRetryReply) -> Self {
+        Self {
+            capabilities: CapabilitySet {
+                lazy_clipboard,
+                composite_clipboard,
+                ..CapabilitySet::disabled()
+            },
+            reply,
+            writes: Vec::new(),
+        }
+    }
+}
+
+impl DeliveryConnection for CompositeRetryConnection {
+    async fn write_frame(&mut self, frame: &Frame) -> Result<(), String> {
+        self.writes.push(
+            Frame::try_new(
+                frame.command,
+                frame.flags.bits(),
+                frame.sequence,
+                frame.payload.clone(),
+            )
+            .unwrap(),
+        );
+        Ok(())
+    }
+
+    async fn read_frame(&mut self) -> Result<Frame, String> {
+        use crate::protocol::composite::{AckResult, CompositeAck};
+        use crate::protocol::lazy::{ClipboardOffer, ClipboardOfferAck, LazyOfferAckStatus};
+
+        if matches!(self.reply, CompositeRetryReply::Disconnect) {
+            return Err("disconnected before ACK".into());
+        }
+        let frame = self.writes.last().unwrap();
+        let (command, payload) = match frame.command {
+            Command::ClipboardOffer => {
+                let offer = ClipboardOffer::decode(&frame.payload).unwrap();
+                let status =
+                    if matches!(self.reply, CompositeRetryReply::RejectOfferAndDropComposite) {
+                        self.capabilities.composite_clipboard = false;
+                        LazyOfferAckStatus::Rejected
+                    } else {
+                        LazyOfferAckStatus::Accepted
+                    };
+                (
+                    Command::ClipboardOfferAck,
+                    ClipboardOfferAck {
+                        offer_id: offer.offer_id,
+                        status,
+                    }
+                    .encode(),
+                )
+            }
+            Command::CompositeChunk => {
+                let chunk = crate::composite::chunks::inspect(&frame.payload).unwrap();
+                let ack = CompositeAck {
+                    message_id: chunk.message_id,
+                    digest: chunk.digest,
+                    chunk_index: chunk.index,
+                    result: if chunk.index + 1 == chunk.count {
+                        AckResult::Applied
+                    } else {
+                        AckResult::Chunk
+                    },
+                };
+                (Command::CompositeAck, ack.encode())
+            }
+            Command::TextPayload => {
+                let event = EventEnvelope::decode(&frame.payload).unwrap();
+                (Command::EventAck, event.message_id.ack_payload())
+            }
+            other => panic!("unexpected command: {other:?}"),
+        };
+        Ok(Frame::try_new(command, 0, frame.sequence, payload).unwrap())
+    }
+
+    fn negotiated_capabilities(&self) -> CapabilitySet {
+        self.capabilities
+    }
+
+    fn authenticated_peer_digest(&self) -> Option<[u8; 32]> {
+        Some([42; 32])
+    }
+}
+
+async fn pending_lazy_composite() -> (PendingFrame, MessageId) {
+    use crate::composite::{Completeness, Mime, PortableBundle, Representation};
+    let bundle = PortableBundle {
+        representations: vec![Representation {
+            mime: Mime::Text,
+            bytes: vec![b'L'; crate::protocol::lazy::LAZY_TEXT_EAGER_THRESHOLD + 1],
+        }],
+        resources: vec![],
+        bindings: vec![],
+        completeness: Completeness::Complete,
+    };
+    let event = SharedEvent::encode_shared_with_lazy_async(
+        Command::CompositePayload,
+        Arc::from(bundle.encode().unwrap()),
+        true,
+        Some(crate::sync::lazy::LazyOfferStore::new()),
+    )
+    .await
+    .unwrap();
+    let offer_id = event.lazy_offer().unwrap().offer_id;
+    (PendingFrame::new(event.queued(), 37), offer_id)
+}
+
+fn assert_composite_retry_offer(writes: &[Frame], offer_id: MessageId) {
+    let [frame] = writes else {
+        panic!("expected one offer")
+    };
+    assert_eq!(frame.command, Command::ClipboardOffer);
+    let offer = crate::protocol::lazy::ClipboardOffer::decode(&frame.payload).unwrap();
+    assert_eq!(offer.offer_id, offer_id);
+}
+
+#[tokio::test]
+async fn composite_lazy_lost_ack_cannot_switch_to_legacy() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let (pending, offer_id) = pending_lazy_composite().await;
+    let mut first = CompositeRetryConnection::new(true, true, CompositeRetryReply::Disconnect);
+    let result = deliver_pending_frame(&mut first, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Transport(_))));
+    assert_composite_retry_offer(&first.writes, offer_id);
+
+    let mut legacy = CompositeRetryConnection::new(true, false, CompositeRetryReply::Accept);
+    let result = deliver_pending_frame(&mut legacy, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(legacy.writes.is_empty());
+    assert!(matches!(result, Err(DeliveryError::Rejected(_))));
+}
+
+#[tokio::test]
+async fn composite_lazy_explicit_rejection_allows_legacy_before_any_eager_send() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let (pending, offer_id) = pending_lazy_composite().await;
+    let mut connection =
+        CompositeRetryConnection::new(true, true, CompositeRetryReply::RejectOfferAndDropComposite);
+    deliver_pending_frame(&mut connection, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    let [offer, legacy] = connection.writes.as_slice() else {
+        panic!("expected an offer and legacy fallback")
+    };
+    assert_composite_retry_offer(std::slice::from_ref(offer), offer_id);
+    assert_eq!(legacy.command, Command::TextPayload);
+    assert_ne!(
+        EventEnvelope::decode(&legacy.payload).unwrap().message_id,
+        offer_id
+    );
+}
+
+#[tokio::test]
+async fn composite_lazy_later_rejection_does_not_clear_prior_uncertainty() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let (pending, offer_id) = pending_lazy_composite().await;
+    let mut first = CompositeRetryConnection::new(true, true, CompositeRetryReply::Disconnect);
+    let result = deliver_pending_frame(&mut first, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Transport(_))));
+    assert_composite_retry_offer(&first.writes, offer_id);
+
+    let mut retry =
+        CompositeRetryConnection::new(true, true, CompositeRetryReply::RejectOfferAndDropComposite);
+    let result = deliver_pending_frame(&mut retry, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Rejected(_))));
+    assert_composite_retry_offer(&retry.writes, offer_id);
+}
+
+#[tokio::test]
+async fn composite_lazy_first_legacy_send_pins_new_id_even_if_caps_return() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let (pending, offer_id) = pending_lazy_composite().await;
+    let mut first = CompositeRetryConnection::new(true, false, CompositeRetryReply::Disconnect);
+    let result = deliver_pending_frame(&mut first, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Transport(_))));
+    let [legacy] = first.writes.as_slice() else {
+        panic!("expected one legacy send")
+    };
+    assert_eq!(legacy.command, Command::TextPayload);
+    assert_ne!(
+        EventEnvelope::decode(&legacy.payload).unwrap().message_id,
+        offer_id
+    );
+
+    let mut restored = CompositeRetryConnection::new(true, true, CompositeRetryReply::Accept);
+    deliver_pending_frame(&mut restored, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    let [retry] = restored.writes.as_slice() else {
+        panic!("expected one legacy retry")
+    };
+    assert_eq!(retry.command, legacy.command);
+    assert_eq!(retry.payload, legacy.payload);
+}
+
+#[tokio::test]
+async fn composite_lazy_and_portable_retries_can_share_the_original_id() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock_async().await;
+    let (pending, offer_id) = pending_lazy_composite().await;
+    let mut lazy = CompositeRetryConnection::new(true, true, CompositeRetryReply::Disconnect);
+    let result = deliver_pending_frame(&mut lazy, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Transport(_))));
+    assert_composite_retry_offer(&lazy.writes, offer_id);
+
+    let mut portable = CompositeRetryConnection::new(false, true, CompositeRetryReply::Disconnect);
+    let result = deliver_pending_frame(&mut portable, &pending, &DeliveryConfig::DEFAULT).await;
+    assert!(matches!(result, Err(DeliveryError::Transport(_))));
+    let [chunk] = portable.writes.as_slice() else {
+        panic!("expected one chunk before disconnect")
+    };
+    assert_eq!(chunk.command, Command::CompositeChunk);
+    let metadata = crate::composite::chunks::inspect(&chunk.payload).unwrap();
+    assert_eq!(metadata.message_id, offer_id);
+
+    let mut restored = CompositeRetryConnection::new(true, true, CompositeRetryReply::Accept);
+    deliver_pending_frame(&mut restored, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    assert_composite_retry_offer(&restored.writes, offer_id);
+}
+
+#[tokio::test]
+async fn lazy_offer_delivers_metadata_without_sending_payload_and_falls_back_when_rejected() {
+    use crate::protocol::lazy::{ClipboardOffer, ClipboardOfferAck, LazyOfferAckStatus};
+    let offer_store = crate::sync::lazy::LazyOfferStore::new();
+    let content: Arc<[u8]> = Arc::from(vec![b'L'; 80 * 1024].into_boxed_slice());
+    let shared = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    let offer_id = shared
+        .lazy_offer()
+        .expect("large text creates lazy offer")
+        .offer_id;
+    assert_eq!(offer_store.active_count(), 1);
+
+    // 1. Peer negotiates lazy_clipboard and accepts offer: only ClipboardOffer travels.
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, false);
+    let mut server = MemoryConnection { io: server_io };
+    let server_task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::ClipboardOffer);
+        let decoded = ClipboardOffer::decode(&frame.payload).unwrap();
+        assert_eq!(decoded.offer_id, offer_id);
+        let ack = ClipboardOfferAck {
+            offer_id,
+            status: LazyOfferAckStatus::Accepted,
+        };
+        server
+            .write_frame(
+                &Frame::try_new(Command::ClipboardOfferAck, 0, frame.sequence, ack.encode())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(shared.queued(), 7);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    server_task.await.unwrap();
+
+    // 2. Peer negotiates lazy_clipboard but declines (e.g. disabled in Settings):
+    // executor automatically falls back to eager TextPayload on the same stream.
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, false);
+    let mut server = MemoryConnection { io: server_io };
+    let expected_content = content.clone();
+    let server_task = tokio::spawn(async move {
+        let offer_frame = server.read_frame().await.unwrap();
+        assert_eq!(offer_frame.command, Command::ClipboardOffer);
+        let reject = ClipboardOfferAck {
+            offer_id,
+            status: LazyOfferAckStatus::Rejected,
+        };
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::ClipboardOfferAck,
+                    0,
+                    offer_frame.sequence,
+                    reject.encode(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+        let fallback_frame = server.read_frame().await.unwrap();
+        assert_eq!(fallback_frame.command, Command::TextPayload);
+        let envelope = EventEnvelope::decode(&fallback_frame.payload).unwrap();
+        assert_eq!(envelope.content, expected_content.as_ref());
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    fallback_frame.sequence,
+                    envelope.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(shared.queued(), 9);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    server_task.await.unwrap();
+}
+
+#[tokio::test]
+async fn lazy_receiver_opt_out_sends_eager_without_offering_the_payload() {
+    let store = crate::sync::lazy::LazyOfferStore::new();
+    let content: Arc<[u8]> = Arc::from(vec![b'L'; 80 * 1024]);
+    let shared = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(store.clone()),
+    )
+    .await
+    .unwrap();
+    let offer_id = shared.lazy_offer().unwrap().offer_id;
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, true);
+    let mut server = MemoryConnection { io: server_io };
+    let receiver = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::TextPayload);
+        let envelope = EventEnvelope::decode(&frame.payload).unwrap();
+        assert_eq!(envelope.content, content.as_ref());
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    frame.sequence,
+                    envelope.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(shared.queued(), 1);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    receiver.await.unwrap();
+    assert!(store.lookup_for_peer(offer_id, [42; 32]).is_err());
+}
+
+#[tokio::test]
+async fn lazy_delivery_falls_back_to_eager_when_store_missing_or_offer_evicted() {
+    let content: Arc<[u8]> = Arc::from(vec![b'E'; 80 * 1024].into_boxed_slice());
+
+    // 1. Without a backing LazyOfferStore, SharedEvent MUST NOT attach a lazy offer.
+    let no_store_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        None,
+    )
+    .await
+    .unwrap();
+    assert!(
+        no_store_event.lazy_offer().is_none(),
+        "lazy offer must not be attached without a backing LazyOfferStore"
+    );
+
+    // 2. Evicting the offer via the 64-entry store cap before delivery must fall back
+    //    to eager TextPayload instead of sending an unfulfillable ClipboardOffer.
+    let offer_store = crate::sync::lazy::LazyOfferStore::new();
+    let evicted_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(evicted_event.lazy_offer().is_some());
+
+    // Fill the store with 64 newer offers to evict `evicted_event`.
+    let filler: Arc<[u8]> = Arc::from(vec![b'F'; 70 * 1024].into_boxed_slice());
+    for _ in 0..crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS {
+        let _ = SharedEvent::encode_shared_with_lazy_async(
+            Command::TextPayload,
+            filler.clone(),
+            true,
+            Some(offer_store.clone()),
+        )
+        .await
+        .unwrap();
+    }
+    assert!(offer_store
+        .lookup(evicted_event.lazy_offer().unwrap().offer_id)
+        .is_err());
+
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, false);
+    let mut server = MemoryConnection { io: server_io };
+    let expected = content.clone();
+    let server_task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(
+            frame.command,
+            Command::TextPayload,
+            "evicted lazy offer must fall back to eager TextPayload, not send an unfulfillable ClipboardOffer"
+        );
+        let envelope = EventEnvelope::decode(&frame.payload).unwrap();
+        assert_eq!(envelope.content, expected.as_ref());
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    frame.sequence,
+                    envelope.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(evicted_event.queued(), 11);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    server_task.await.unwrap();
+
+    // 3. A nearly-expired offer (< MIN_OFFER_SEND_REMAINING_TTL) must also fall
+    //    back to eager delivery instead of sending a nearly-dead promise.
+    let near_expiry_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    let near_id = near_expiry_event.lazy_offer().unwrap().offer_id;
+    offer_store.set_entry_remaining_ttl_for_test(near_id, Duration::from_secs(3));
+    assert!(offer_store
+        .prepare_wire_offer(near_id, crate::sync::lazy::MIN_OFFER_SEND_REMAINING_TTL)
+        .is_none());
+
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, false);
+    let mut server = MemoryConnection { io: server_io };
+    let expected = content.clone();
+    let server_task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(
+            frame.command,
+            Command::TextPayload,
+            "near-expiry lazy offer must fall back to eager TextPayload"
+        );
+        let envelope = EventEnvelope::decode(&frame.payload).unwrap();
+        assert_eq!(envelope.content, expected.as_ref());
+        server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    frame.sequence,
+                    envelope.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(near_expiry_event.queued(), 13);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    server_task.await.unwrap();
+
+    // 4. A still-valid offer with partially elapsed TTL transmits ONLY its
+    //    remaining TTL on the wire (never re-inflating elapsed source time).
+    let partial_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    let partial_id = partial_event.lazy_offer().unwrap().offer_id;
+    offer_store.set_entry_remaining_ttl_for_test(partial_id, Duration::from_secs(90));
+    let wire_offer = offer_store
+        .prepare_wire_offer(partial_id, crate::sync::lazy::MIN_OFFER_SEND_REMAINING_TTL)
+        .expect("90s remaining should still be offerable");
+    assert!(
+        wire_offer.ttl_ms <= 90_000 && wire_offer.ttl_ms > 80_000,
+        "wire ttl_ms must reflect remaining source TTL, got {}",
+        wire_offer.ttl_ms
+    );
+}
+
+#[tokio::test]
+async fn lazy_store_pins_committed_offer_against_64_evictions_and_routes_saturated_events_eager() {
+    use crate::protocol::lazy::{ClipboardOffer, ClipboardOfferAck, LazyOfferAckStatus};
+
+    let offer_store = crate::sync::lazy::LazyOfferStore::new();
+    let content: Arc<[u8]> = Arc::from(vec![b'P'; 80 * 1024].into_boxed_slice());
+    let first_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    let first_id = first_event.lazy_offer().unwrap().offer_id;
+
+    // Barrier right after server receives ClipboardOffer and BEFORE server sends
+    // ClipboardOfferAck: insert 64+ new events while the first offer is in-flight.
+    let (offer_seen_tx, offer_seen_rx) = oneshot::channel();
+    let (release_ack_tx, release_ack_rx) = oneshot::channel();
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyConnection(MemoryConnection { io: client_io }, false);
+    let mut server = MemoryConnection { io: server_io };
+    let server_task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::ClipboardOffer);
+        let decoded = ClipboardOffer::decode(&frame.payload).unwrap();
+        assert_eq!(decoded.offer_id, first_id);
+        let _ = offer_seen_tx.send(());
+        let _ = release_ack_rx.await;
+        let ack = ClipboardOfferAck {
+            offer_id: first_id,
+            status: LazyOfferAckStatus::Accepted,
+        };
+        server
+            .write_frame(
+                &Frame::try_new(Command::ClipboardOfferAck, 0, frame.sequence, ack.encode())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+
+    let pending = PendingFrame::new(first_event.queued(), 21);
+    let deliver_task = tokio::spawn(async move {
+        deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+            .await
+            .unwrap();
+    });
+
+    offer_seen_rx.await.unwrap();
+
+    // Insert 70 new offers while first_event is mid-flight awaiting ACK.
+    let filler: Arc<[u8]> = Arc::from(vec![b'N'; 70 * 1024].into_boxed_slice());
+    for _ in 0..(crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS + 6) {
+        let _ = SharedEvent::encode_shared_with_lazy_async(
+            Command::TextPayload,
+            filler.clone(),
+            true,
+            Some(offer_store.clone()),
+        )
+        .await
+        .unwrap();
+    }
+
+    let _ = release_ack_tx.send(());
+    deliver_task.await.unwrap();
+    server_task.await.unwrap();
+
+    // The committed offer MUST still be lookup-able (NOT evicted by the 70 inserts!).
+    assert!(
+        offer_store.lookup(first_id).is_ok(),
+        "committed lazy offer must stay pinned in store until TTL expiry despite 64+ new events"
+    );
+    assert!(offer_store.active_count() <= crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS);
+
+    // Also verify saturation: pin all remaining 63 slots -> 65th event automatically falls back to eager!
+    let mut pinned_ids = vec![first_id];
+    while offer_store.active_count() < crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS
+        || pinned_ids.len() < crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS
+    {
+        let ev = SharedEvent::encode_shared_with_lazy_async(
+            Command::TextPayload,
+            filler.clone(),
+            true,
+            Some(offer_store.clone()),
+        )
+        .await
+        .unwrap();
+        let id = ev.lazy_offer().expect("slot available").offer_id;
+        assert!(offer_store
+            .prepare_wire_offer(id, crate::sync::lazy::MIN_OFFER_SEND_REMAINING_TTL)
+            .is_some());
+        pinned_ids.push(id);
+    }
+    assert_eq!(pinned_ids.len(), crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS);
+    assert_eq!(
+        offer_store.active_count(),
+        crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS
+    );
+
+    let saturated_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content.clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(
+        saturated_event.lazy_offer().is_none(),
+        "when all 64 slots are pinned by committed offers, new events must automatically go eager"
+    );
+    // Every pinned offer is still intact.
+    for id in &pinned_ids {
+        assert!(offer_store.lookup(*id).is_ok());
+    }
+
+    // Expiring a pinned offer reclaims its slot cleanly.
+    offer_store.set_entry_remaining_ttl_for_test(first_id, Duration::ZERO);
+    assert!(offer_store.lookup(first_id).is_err());
+    assert_eq!(
+        offer_store.active_count(),
+        crate::sync::lazy::MAX_ACTIVE_LAZY_OFFERS - 1
+    );
+    let reclaimed = SharedEvent::encode_shared_with_lazy_async(
+        Command::TextPayload,
+        content,
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(reclaimed.lazy_offer().is_some());
+}
+
+#[tokio::test]
+async fn composite_capture_short_plain_text_delivers_eager_while_over_64k_and_rich_deliver_lazy() {
+    use crate::composite::budgets::BudgetLedger;
+    use crate::composite::capture::prepare_broadcast;
+    use crate::composite::from_native;
+    use crate::protocol::lazy::{
+        ClipboardOffer, ClipboardOfferAck, LazyOfferAckStatus, LAZY_TEXT_EAGER_THRESHOLD,
+    };
+    use crate::protocol::native_clipboard::{
+        FormatState, NativeFormat, NativeSnapshot, SnapshotState,
+    };
+
+    let offer_store = crate::sync::lazy::LazyOfferStore::new();
+    let ledger = Arc::new(BudgetLedger::default());
+
+    let make_plain = |text: &str| {
+        let snap = NativeSnapshot {
+            before: 1,
+            after: 1,
+            items: 1,
+            state: SnapshotState::Stable,
+            formats: vec![NativeFormat {
+                item: 0,
+                name: "public.utf8-plain-text".into(),
+                state: FormatState::Captured,
+                bytes: text.as_bytes().to_vec(),
+            }],
+        };
+        let bundle = from_native(&snap).unwrap();
+        let lease = Arc::new(ledger.reserve_pipeline(256 * 1024).unwrap());
+        prepare_broadcast(snap, bundle, lease).unwrap()
+    };
+
+    // 1. 5-byte plain text captured as CompositePayload -> no lazy offer -> delivers eagerly!
+    let short_captured = make_plain("hello");
+    let short_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::CompositePayload,
+        short_captured.payload().clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(short_event.lazy_offer().is_none());
+
+    // 2. Exact 64 KiB plain text captured as CompositePayload -> no lazy offer!
+    let exact_captured = make_plain(&"x".repeat(LAZY_TEXT_EAGER_THRESHOLD));
+    let exact_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::CompositePayload,
+        exact_captured.payload().clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    assert!(exact_event.lazy_offer().is_none());
+
+    // 3. 64 KiB + 1 byte plain text captured as CompositePayload -> delivers as ClipboardOffer!
+    let over_captured = make_plain(&"y".repeat(LAZY_TEXT_EAGER_THRESHOLD + 1));
+    let over_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::CompositePayload,
+        over_captured.payload().clone(),
+        true,
+        Some(offer_store.clone()),
+    )
+    .await
+    .unwrap();
+    let over_id = over_event
+        .lazy_offer()
+        .expect(">64KiB text should be lazy")
+        .offer_id;
+
+    // 3a. When BOTH lazy_clipboard AND composite_clipboard are negotiated,
+    //     64 KiB + 1 byte composite delivers as ClipboardOffer.
+    let (client_io, server_io) = tokio::io::duplex(256 * 1024);
+    let mut client = LazyCompositeConnection(MemoryConnection { io: client_io });
+    let mut server = MemoryConnection { io: server_io };
+    let server_task = tokio::spawn(async move {
+        let frame = server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::ClipboardOffer);
+        let decoded = ClipboardOffer::decode(&frame.payload).unwrap();
+        assert_eq!(decoded.offer_id, over_id);
+        let ack = ClipboardOfferAck {
+            offer_id: over_id,
+            status: LazyOfferAckStatus::Accepted,
+        };
+        server
+            .write_frame(
+                &Frame::try_new(Command::ClipboardOfferAck, 0, frame.sequence, ack.encode())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let pending = PendingFrame::new(over_event.queued(), 30);
+    deliver_pending_frame(&mut client, &pending, &DeliveryConfig::DEFAULT)
+        .await
+        .unwrap();
+    server_task.await.unwrap();
+
+    // 3b. TS-LAZY-04: when lazy_clipboard is negotiated WITHOUT composite_clipboard,
+    //     sender MUST NOT send a Composite ClipboardOffer and MUST fall back to legacy TextPayload.
+    let (legacy_client_io, legacy_server_io) = tokio::io::duplex(256 * 1024);
+    let mut legacy_client = LazyConnection(
+        MemoryConnection {
+            io: legacy_client_io,
+        },
+        false,
+    );
+    let mut legacy_server = MemoryConnection {
+        io: legacy_server_io,
+    };
+    let legacy_server_task = tokio::spawn(async move {
+        let frame = legacy_server.read_frame().await.unwrap();
+        assert_eq!(frame.command, Command::TextPayload);
+        let envelope = crate::protocol::EventEnvelope::decode(&frame.payload).unwrap();
+        assert_eq!(envelope.content.len(), LAZY_TEXT_EAGER_THRESHOLD + 1);
+        legacy_server
+            .write_frame(
+                &Frame::try_new(
+                    Command::EventAck,
+                    0,
+                    frame.sequence,
+                    envelope.message_id.ack_payload(),
+                )
+                .unwrap(),
+            )
+            .await
+            .unwrap();
+    });
+    let legacy_pending = PendingFrame::new(over_event.queued(), 30);
+    deliver_pending_frame(
+        &mut legacy_client,
+        &legacy_pending,
+        &DeliveryConfig::DEFAULT,
+    )
+    .await
+    .unwrap();
+    legacy_server_task.await.unwrap();
+
+    // 4. Malformed CompositePayload passed to encode_shared_with_lazy_async must NOT swallow
+    //    the event with an error; it degrades cleanly to eager (lazy_offer = None).
+    let raw_event = SharedEvent::encode_shared_with_lazy_async(
+        Command::CompositePayload,
+        Arc::from(b"not-a-valid-bundle".to_vec().into_boxed_slice()),
+        true,
+        Some(offer_store),
+    )
+    .await
+    .expect("lazy offer build failure must degrade to eager rather than swallowing copy");
+    assert!(raw_event.lazy_offer().is_none());
 }

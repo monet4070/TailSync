@@ -1,0 +1,157 @@
+{
+  "unit": "person-day; six focused hours; one experienced cross-platform engineer",
+  "estimation": "engineering judgement, not measured historical velocity; PERT is not P80",
+  "work_packages": [
+    {
+      "id": "X00",
+      "name": "源码与组件基线",
+      "optimistic": 1,
+      "most_likely": 1.5,
+      "pessimistic": 2.5,
+      "phase": "A",
+      "pert": 1.5833333333333333
+    },
+    {
+      "id": "X01",
+      "name": "诊断指标及分析语义",
+      "optimistic": 1.5,
+      "most_likely": 2.5,
+      "pessimistic": 4,
+      "phase": "A",
+      "pert": 2.5833333333333335
+    },
+    {
+      "id": "X02",
+      "name": "诊断热路径及停止边界",
+      "optimistic": 1.5,
+      "most_likely": 2.5,
+      "pessimistic": 4.5,
+      "phase": "A",
+      "pert": 2.6666666666666665
+    },
+    {
+      "id": "X03",
+      "name": "PCM闭环模型与离线回归",
+      "optimistic": 2,
+      "most_likely": 3.5,
+      "pessimistic": 6,
+      "phase": "B",
+      "pert": 3.6666666666666665
+    },
+    {
+      "id": "X04",
+      "name": "输出测量工具及校准",
+      "optimistic": 2,
+      "most_likely": 3,
+      "pessimistic": 5,
+      "phase": "B",
+      "pert": 3.1666666666666665
+    },
+    {
+      "id": "X05",
+      "name": "共享profile与配置验证",
+      "optimistic": 1.5,
+      "most_likely": 2,
+      "pessimistic": 3,
+      "phase": "C",
+      "pert": 2.0833333333333335
+    },
+    {
+      "id": "X06",
+      "name": "双方控制协商及worker IPC",
+      "optimistic": 2,
+      "most_likely": 3.5,
+      "pessimistic": 5.5,
+      "phase": "C",
+      "pert": 3.5833333333333335
+    },
+    {
+      "id": "X07",
+      "name": "原生起播及PCM目标接线",
+      "optimistic": 3,
+      "most_likely": 4.5,
+      "pessimistic": 7,
+      "phase": "C",
+      "pert": 4.666666666666667
+    },
+    {
+      "id": "X08",
+      "name": "双端模式与兼容展示",
+      "optimistic": 1,
+      "most_likely": 1.5,
+      "pessimistic": 2.5,
+      "phase": "C",
+      "pert": 1.5833333333333333
+    },
+    {
+      "id": "X09",
+      "name": "模式准入及阈值验证",
+      "optimistic": 1.5,
+      "most_likely": 2,
+      "pessimistic": 3.5,
+      "phase": "C",
+      "pert": 2.1666666666666665
+    },
+    {
+      "id": "X10",
+      "name": "Windows当前源码原生回归",
+      "optimistic": 2,
+      "most_likely": 3,
+      "pessimistic": 5,
+      "phase": "D",
+      "pert": 3.1666666666666665
+    },
+    {
+      "id": "X11",
+      "name": "双向短测与结果分析",
+      "optimistic": 3,
+      "most_likely": 4.5,
+      "pessimistic": 7,
+      "phase": "D",
+      "pert": 4.666666666666667
+    },
+    {
+      "id": "X12",
+      "name": "完整候选及回退核对",
+      "optimistic": 1,
+      "most_likely": 1.5,
+      "pessimistic": 2.5,
+      "phase": "D",
+      "pert": 1.5833333333333333
+    }
+  ],
+  "totals": {
+    "optimistic": 23.0,
+    "most_likely": 35.5,
+    "pessimistic": 58.0,
+    "pert": 37.167
+  },
+  "phases": {
+    "A": {
+      "optimistic": 4.0,
+      "most_likely": 6.5,
+      "pessimistic": 11.0,
+      "pert": 6.833
+    },
+    "B": {
+      "optimistic": 4,
+      "most_likely": 6.5,
+      "pessimistic": 11,
+      "pert": 6.833
+    },
+    "C": {
+      "optimistic": 9.0,
+      "most_likely": 13.5,
+      "pessimistic": 21.5,
+      "pert": 14.083
+    },
+    "D": {
+      "optimistic": 6,
+      "most_likely": 9.0,
+      "pessimistic": 14.5,
+      "pert": 9.417
+    }
+  },
+  "budget_likely_with_20pct": 42.6,
+  "budget_likely_with_30pct": 46.15
+}

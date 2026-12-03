@@ -1,7 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/nicedoc/tauri/dev/crates/tauri-config-schema/schema.json",
   "productName": "TailSync",
-  "version": "2.3.1",
+  "version": "2.3.2",
   "identifier": "com.tailsync.desktop",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,7 +34,8 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "currentUser"
+        "installMode": "currentUser",
+        "installerHooks": "installer-hooks.nsh"
       }
     }
   },

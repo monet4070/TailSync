@@ -1,0 +1,9 @@
+{
+  "status": "PASS",
+  "checks": [
+    "prepared_without_starting_capture",
+    "parent_eof_ends_worker",
+    "oversized_ipc_is_rejected_without_unbounded_allocation",
+    "worker_can_be_killed_independently"
+  ]
+}

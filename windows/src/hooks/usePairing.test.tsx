@@ -76,6 +76,57 @@ describe("usePairing", () => {
     vi.useRealTimers();
   });
 
+  it("leaves the dialog closed when the backend rejects manual LAN pairing", async () => {
+    mockedGetStatus.mockResolvedValue(makeStatus({ pairing_enabled: false }));
+    mockedStart.mockRejectedValueOnce(new Error("Invalid LAN address"));
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+    await act(async () => {
+      await expect(result.current.openPairing(makePeer(), true)).rejects.toThrow("Invalid LAN address");
+    });
+    expect(mockedStart).toHaveBeenCalledWith("192.168.1.10", true, expect.any(String));
+    expect(mockedEnable).not.toHaveBeenCalled();
+    expect(result.current.pairingOpen).toBe(false);
+    expect(result.current.pairingBusy).toBe(false);
+  });
+
+  it("cancels an in-flight manual handshake by its ID and ignores a late verification response", async () => {
+    let finish!: (status: PairingStatus) => void;
+    mockedStart.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    mockedCancel.mockResolvedValueOnce(makeStatus({ phase: "waiting", pairing_enabled: true }));
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    let started!: Promise<void>;
+    act(() => { started = result.current.openPairing(makePeer(), true); });
+    expect(result.current.manualPairingPending).toBe(true);
+    const attemptId = mockedStart.mock.calls[0][2];
+    await act(async () => { await result.current.closePairing(); });
+    expect(mockedCancel).toHaveBeenCalledWith(attemptId);
+    expect(result.current.pairingStatus?.pairing_enabled).toBe(true);
+    await act(async () => {
+      finish(makeStatus({ phase: "verification", peer: {
+        hostname: "MacBook", address: "192.168.1.10", fingerprint: "abcd",
+        verification_code: "123456", local_confirmed: false, remote_confirmed: false,
+      } }));
+      await started;
+    });
+    expect(result.current.pairingOpen).toBe(false);
+    expect(result.current.pairingStatus?.phase).toBe("waiting");
+    expect(result.current.manualPairingPending).toBe(false);
+    expect(result.current.pairingBusy).toBe(false);
+  });
+
+  it("shows the verification code after a manual handshake succeeds", async () => {
+    mockedStart.mockResolvedValueOnce(makeStatus({ phase: "verification", peer: {
+      hostname: "MacBook", address: "192.168.1.10", fingerprint: "abcd",
+      verification_code: "123456", local_confirmed: false, remote_confirmed: false,
+    } }));
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await act(async () => { await result.current.openPairing(makePeer(), true); });
+    expect(result.current.pairingOpen).toBe(true);
+    expect(result.current.pairingStatus?.peer?.verification_code).toBe("123456");
+    expect(result.current.manualPairingPending).toBe(false);
+  });
+
   it("opens pairing for a peer, enabling pairing first when it is disabled", async () => {
     mockedGetStatus.mockResolvedValue(makeStatus({ pairing_enabled: false }));
     const refreshDevices = vi.fn().mockResolvedValue(undefined);
@@ -91,7 +142,7 @@ describe("usePairing", () => {
     expect(result.current.pairingTarget?.hostname).toBe("MacBook");
     expect(result.current.pairingOpen).toBe(true);
     expect(result.current.pairingBusy).toBe(false);
-    expect(result.current.pairingError).toBe("");
+    expect(result.current.pairingError).toBeNull();
   });
 
   it("skips enablePairing when pairing is already enabled", async () => {
@@ -131,7 +182,7 @@ describe("usePairing", () => {
     await act(async () => {
       await result.current.openPairing(makePeer());
     });
-    expect(result.current.pairingError).toBe("Error: boom");
+    expect(result.current.pairingError).toEqual({ kind: "legacy", text: "Error: boom" });
     expect(result.current.pairingStatus?.phase).toBe("waiting");
     expect(result.current.pairingBusy).toBe(false);
   });
@@ -313,7 +364,7 @@ describe("usePairing", () => {
     const refreshDevices = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() => usePairing({ refreshDevices }));
     await flushMicrotasks();
-    expect(result.current.pairingError).toBe("Error: offline");
+    expect(result.current.pairingError).toEqual({ kind: "legacy", text: "Error: offline" });
   });
 
   it("stops polling after unmount", async () => {
@@ -330,5 +381,218 @@ describe("usePairing", () => {
       await vi.advanceTimersByTimeAsync(3000);
     });
     expect(mockedGetStatus.mock.calls.length).toBe(callsAfterMount);
+  });
+
+  it("recovers idle state when manual start fails and cancel also fails", async () => {
+    let rejectStart!: (error: Error) => void;
+    let rejectCancel!: (error: Error) => void;
+    mockedStart.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectStart = reject; }));
+    mockedCancel.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectCancel = reject; }));
+    mockedGetStatus.mockResolvedValue(makeStatus({ pairing_enabled: false, phase: "disabled", peer: null }));
+
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+
+    let started!: Promise<void>;
+    act(() => { started = result.current.openPairing(makePeer(), true); });
+    expect(result.current.manualPairingPending).toBe(true);
+    expect(result.current.pairingBusy).toBe(true);
+
+    let cancelled!: Promise<void>;
+    act(() => { cancelled = result.current.closePairing(); });
+    expect(result.current.manualPairingCancelling).toBe(true);
+
+    // Start rejects while cancel is in flight.
+    await act(async () => {
+      rejectStart(new Error("dial refused"));
+      await started;
+    });
+    expect(result.current.manualPairingPending).toBe(false);
+
+    // Cancel also rejects -> UI must recover idle and surface the cancel error.
+    await act(async () => {
+      rejectCancel(new Error("cancel ipc failed"));
+      await cancelled;
+    });
+    expect(result.current.manualPairingPending).toBe(false);
+    expect(result.current.manualPairingCancelling).toBe(false);
+    expect(result.current.pairingBusy).toBe(false);
+    expect(result.current.pairingOpen).toBe(false);
+    expect(result.current.manualPairingCancelError).toEqual({ kind: "legacy", text: "Error: cancel ipc failed" });
+  });
+
+  it("keeps manual pending when cancel fails while start is in flight and opens verification on start success", async () => {
+    let resolveStart!: (status: PairingStatus) => void;
+    mockedStart.mockReturnValueOnce(new Promise((resolve) => { resolveStart = resolve; }));
+    mockedCancel.mockRejectedValueOnce(new Error("temporary cancel failure"));
+
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+
+    let started!: Promise<void>;
+    act(() => { started = result.current.openPairing(makePeer(), true); });
+
+    await act(async () => { await result.current.closePairing(); });
+    expect(result.current.manualPairingPending).toBe(true);
+    expect(result.current.manualPairingCancelling).toBe(false);
+    expect(result.current.pairingBusy).toBe(true);
+    expect(result.current.manualPairingCancelError).toEqual({ kind: "legacy", text: "Error: temporary cancel failure" });
+
+    await act(async () => {
+      resolveStart(makeStatus({
+        phase: "verification",
+        peer: {
+          hostname: "MacBook",
+          address: "192.168.1.10",
+          fingerprint: "fp-a",
+          verification_code: "123456",
+          local_confirmed: false,
+          remote_confirmed: false,
+          session_id: 5,
+        },
+      }));
+      await started;
+    });
+    expect(result.current.manualPairingPending).toBe(false);
+    expect(result.current.pairingBusy).toBe(false);
+    expect(result.current.pairingOpen).toBe(true);
+    expect(result.current.pairingStatus?.peer?.verification_code).toBe("123456");
+  });
+
+  it("restores verification dialog if manual start succeeds during cancel and cancel fails", async () => {
+    let resolveStart!: (status: PairingStatus) => void;
+    let rejectCancel!: (error: Error) => void;
+    mockedStart.mockReturnValueOnce(new Promise((resolve) => { resolveStart = resolve; }));
+    mockedCancel.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectCancel = reject; }));
+
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+
+    let started!: Promise<void>;
+    act(() => { started = result.current.openPairing(makePeer(), true); });
+    let cancelled!: Promise<void>;
+    act(() => { cancelled = result.current.closePairing(); });
+
+    await act(async () => {
+      resolveStart(makeStatus({
+        phase: "verification",
+        peer: {
+          hostname: "MacBook",
+          address: "192.168.1.10",
+          fingerprint: "fp-a",
+          verification_code: "654321",
+          local_confirmed: false,
+          remote_confirmed: false,
+          session_id: 6,
+        },
+      }));
+      await started;
+    });
+    expect(result.current.pairingOpen).toBe(false);
+
+    await act(async () => {
+      rejectCancel(new Error("cancel failed"));
+      await cancelled;
+    });
+    expect(result.current.manualPairingPending).toBe(false);
+    expect(result.current.manualPairingCancelling).toBe(false);
+    expect(result.current.pairingBusy).toBe(false);
+    expect(result.current.pairingOpen).toBe(true);
+    expect(result.current.pairingError).toEqual({ kind: "legacy", text: "Error: cancel failed" });
+  });
+
+  it("binds cancel to the replacement session ID instead of the old attempt ID or global cancel", async () => {
+    vi.useFakeTimers();
+    mockedStart.mockResolvedValueOnce(makeStatus({
+      phase: "verification",
+      peer: {
+        hostname: "PeerA",
+        address: "192.168.1.10",
+        fingerprint: "fp-a",
+        verification_code: "111111",
+        local_confirmed: false,
+        remote_confirmed: false,
+        session_id: 1,
+      },
+    }));
+    const replacedStatus = makeStatus({
+      phase: "verification",
+      peer: {
+        hostname: "PeerB",
+        address: "192.168.1.20",
+        fingerprint: "fp-b",
+        verification_code: "222222",
+        local_confirmed: false,
+        remote_confirmed: false,
+        session_id: 2,
+      },
+    });
+    mockedGetStatus
+      .mockResolvedValueOnce(makeStatus({ pairing_enabled: false, phase: "disabled", peer: null }))
+      .mockResolvedValue(replacedStatus);
+    mockedCancel.mockResolvedValueOnce(makeStatus({ pairing_enabled: false, phase: "cancelled", peer: null }));
+
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+
+    await act(async () => {
+      await result.current.openPairing(makePeer(), true);
+    });
+    expect(result.current.pairingOpen).toBe(true);
+    expect(result.current.pairingStatus?.peer?.verification_code).toBe("111111");
+
+    // Poll replaces session #1 with session #2.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(result.current.pairingStatus?.peer?.verification_code).toBe("222222");
+
+    // Cancelling now must target session #2 (never old attempt ID, never global cancel).
+    await act(async () => {
+      await result.current.closePairing();
+    });
+    expect(mockedCancel).toHaveBeenCalledWith(undefined, 2);
+    expect(result.current.pairingOpen).toBe(false);
+  });
+
+  it("keeps verification dialog open when cancelling a superseded session returns the replacement session", async () => {
+    mockedStart.mockResolvedValueOnce(makeStatus({
+      phase: "verification",
+      peer: {
+        hostname: "PeerA",
+        address: "192.168.1.10",
+        fingerprint: "fp-a",
+        verification_code: "111111",
+        local_confirmed: false,
+        remote_confirmed: false,
+        session_id: 1,
+      },
+    }));
+    const replacement = makeStatus({
+      phase: "verification",
+      peer: {
+        hostname: "PeerB",
+        address: "192.168.1.20",
+        fingerprint: "fp-b",
+        verification_code: "333333",
+        local_confirmed: false,
+        remote_confirmed: false,
+        session_id: 2,
+      },
+    });
+    mockedCancel.mockResolvedValueOnce(replacement);
+
+    const { result } = renderHook(() => usePairing({ refreshDevices: vi.fn().mockResolvedValue(undefined) }));
+    await flushMicrotasks();
+
+    await act(async () => {
+      await result.current.openPairing(makePeer(), true);
+    });
+    await act(async () => {
+      await result.current.closePairing();
+    });
+    expect(mockedCancel).toHaveBeenCalledWith(undefined, 1);
+    expect(result.current.pairingOpen).toBe(true);
+    expect(result.current.pairingStatus?.peer?.verification_code).toBe("333333");
   });
 });

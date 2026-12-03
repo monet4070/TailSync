@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Date-range options for the history filter. Kept in the same order and
@@ -98,20 +99,30 @@ enum HistorySearchLayoutPolicy {
 struct HistorySearchControl: View {
     @Binding var keyword: String
     let onSubmit: () -> Void
+    @StateObject private var fallbackSession = HistoryKeyboardSession()
+    var keyboardSession: HistoryKeyboardSession? = nil
+    var onQueryChanged: () -> Void = {}
 
+    var body: some View {
+        HistoryObservedSearchControl(
+            keyword: $keyword, onSubmit: onSubmit,
+            session: keyboardSession ?? fallbackSession, onQueryChanged: onQueryChanged
+        )
+    }
+}
+
+private struct HistoryObservedSearchControl: View {
+    @Binding var keyword: String
+    let onSubmit: () -> Void
+    @ObservedObject var session: HistoryKeyboardSession
+    let onQueryChanged: () -> Void
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tailSyncSelection) private var selection
     @Environment(\.tailSyncPalette) private var palette
-    @FocusState private var focused: Bool
+    private var focused: Bool { session.focus == .search }
 
     private var inputTokens: TailSyncThemeComponentTokens? {
         selection.component("input", state: focused ? "focus" : "default", scheme: colorScheme)
-    }
-
-    private var searchFont: Font {
-        selection.typography.searchUsesDisplayFont
-            ? selection.displayFont(size: selection.typography.searchSize)
-            : selection.readingFont(size: selection.typography.searchSize)
     }
 
     private var controlHeight: CGFloat {
@@ -129,26 +140,27 @@ struct HistorySearchControl: View {
                     .foregroundColor(inputTokens?.iconColor ?? palette.tertiaryColor)
                     .frame(width: 15, height: 18)
 
-                TextField(Loc.t("history.search"), text: $keyword)
-                    .textFieldStyle(.plain)
-                    .font(searchFont)
-                    .foregroundColor(inputTokens?.foregroundColor ?? palette.primaryColor)
-                    // Leave lineLimit unset: on macOS, lineLimit(1) enables
-                    // NSTextFieldCell's fixed control-size baseline. That
-                    // baseline ignores custom font metrics and lifts the
-                    // large Songti prompt above the visual centre. NSTextField
-                    // is already a single-line control and keeps wrapping off.
-                    .focused($focused)
-                    .onSubmit(onSubmit)
-                    .accessibilityLabel(Loc.t("history.search"))
-                    .frame(minWidth: 0, maxWidth: .infinity, maxHeight: controlHeight)
-                    .clipped()
-                    .layoutPriority(1)
+                HistoryNativeSearchField(
+                    text: $keyword, session: session,
+                    placeholder: Loc.t("history.search"),
+                    font: NSFont(name: FontCandidates.resolve(selection.typography.searchUsesDisplayFont
+                        ? selection.displayFontName
+                        : selection.readingFontName) ?? "",
+                        size: selection.typography.searchSize * selection.interfaceScale)
+                        ?? .systemFont(ofSize: selection.typography.searchSize * selection.interfaceScale),
+                    color: NSColor(inputTokens?.foregroundColor ?? palette.primaryColor),
+                    editorAppearance: HistorySearchEditorAppearance(selection: selection, scheme: colorScheme),
+                    onSubmit: onSubmit, onQueryChanged: onQueryChanged
+                )
+                .accessibilityLabel(Loc.t("history.search"))
+                .frame(minWidth: 0, maxWidth: .infinity, maxHeight: controlHeight)
+                .clipped()
+                .layoutPriority(1)
 
                 if !keyword.isEmpty {
                     Button {
                         keyword = ""
-                        onSubmit()
+                        onQueryChanged()
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 12))
@@ -176,9 +188,9 @@ struct FilterMenuList: View {
     let selectedID: String
     let onSelect: (String) -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tailSyncPalette) private var palette
     @Environment(\.tailSyncSelection) private var selection
+    @State private var hoveredID: String?
 
     private var font: Font { selection.readingFont(size: 13) }
 
@@ -188,26 +200,39 @@ struct FilterMenuList: View {
                 FilterMenuRow(
                     label: option.label,
                     isSelected: option.id == selectedID,
+                    isHovered: option.id == hoveredID,
                     font: font,
                     palette: palette,
                     onSelect: { onSelect(option.id) }
                 )
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active:
+                        hoveredID = option.id
+                    case .ended:
+                        // A late exit from the previous row must not clear
+                        // the row the pointer has already entered.
+                        if hoveredID == option.id { hoveredID = nil }
+                    }
+                }
             }
         }
         .padding(5)
         .frame(minWidth: 176, maxWidth: 220)
+        .onContinuousHover { phase in
+            if case .ended = phase { hoveredID = nil }
+        }
+        .onDisappear { hoveredID = nil }
     }
 }
 
 private struct FilterMenuRow: View {
     let label: String
     let isSelected: Bool
+    let isHovered: Bool
     let font: Font
     let palette: TailSyncThemePalette
     let onSelect: () -> Void
-
-    @State private var hovering = false
-    @ObservedObject private var loc = Loc.shared
 
     var body: some View {
         Button(action: onSelect) {
@@ -230,15 +255,14 @@ private struct FilterMenuRow: View {
             }
             .frame(height: 26)
             .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(isSelected ? palette.activeColor : (hovering ? palette.hoverColor : .clear))
+                    .fill(isSelected ? palette.activeColor : (isHovered ? palette.hoverColor : .clear))
             )
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .animation(loc.reduceMotion ? nil : .easeOut(duration: 0.1), value: hovering)
     }
 }
 
@@ -270,6 +294,8 @@ struct HistoryFilterBar: View {
     let onFilterChanged: () -> Void
     let isFavoritesCollection: Bool
     let onOpenFavorites: () -> Void
+    let keyboardSession: HistoryKeyboardSession?
+    let onQueryChanged: () -> Void
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tailSyncSelection) private var activeTheme
@@ -291,7 +317,9 @@ struct HistoryFilterBar: View {
         onSubmit: @escaping () -> Void,
         onFilterChanged: @escaping () -> Void,
         isFavoritesCollection: Bool = false,
-        onOpenFavorites: @escaping () -> Void = {}
+        onOpenFavorites: @escaping () -> Void = {},
+        keyboardSession: HistoryKeyboardSession? = nil,
+        onQueryChanged: @escaping () -> Void = {}
     ) {
         self._keyword = keyword
         self._selectedCategory = selectedCategory
@@ -306,6 +334,8 @@ struct HistoryFilterBar: View {
         self.onFilterChanged = onFilterChanged
         self.isFavoritesCollection = isFavoritesCollection
         self.onOpenFavorites = onOpenFavorites
+        self.keyboardSession = keyboardSession
+        self.onQueryChanged = onQueryChanged
     }
 
     private var selectedCategoryLabel: String {
@@ -316,7 +346,7 @@ struct HistoryFilterBar: View {
         VStack(spacing: FilterBarMetrics.rowSpacing) {
             // Row 1 — search
             HStack(spacing: 8) {
-                HistorySearchControl(keyword: $keyword, onSubmit: onSubmit)
+                HistorySearchControl(keyword: $keyword, onSubmit: onSubmit, keyboardSession: keyboardSession, onQueryChanged: onQueryChanged)
                 .frame(maxWidth: .infinity)
 
                 Circle()
@@ -366,6 +396,7 @@ struct HistoryFilterBar: View {
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .tourTarget("favorites")
                     .help(Loc.t("favorites.open"))
                     .accessibilityLabel(Loc.t("favorites.open"))
                 }

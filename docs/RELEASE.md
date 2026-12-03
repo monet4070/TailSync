@@ -55,6 +55,7 @@ TAILSYNC_RELEASE_TIER=community
 - `vX.Y.Z` 这类稳定 tag 会发布附件，并生成 `latest.json`，供客户端自动更新。
 - `vX.Y.Z-rc.1` 这类预发布 tag 会发布附件，但不会生成或覆盖 `latest.json`。
 - 当前客户端只订阅稳定通道；预发布包必须从 GitHub Release 页面手动安装。
+- Windows Community Release 另附 x64 WPF 便携 ZIP、SHA-256 与独立构建清单。它与安装版使用同一 tag 的源码，需完整解压并手动更新，不写入 `latest.json`。Trusted 层级不发布未经 Authenticode 签名的 WPF ZIP。
 
 ## 发布步骤
 
@@ -66,7 +67,7 @@ TAILSYNC_RELEASE_TIER=community
 6. 在干净的 Mac 和 Windows 真机安装，再从上一个公开版本执行一次完整更新。
 7. 真机更新通过后再对外公告；首次闭环未完成前，不把自动更新标记为已验证。
 
-Release workflow 会先调用与普通 CI 相同的 `verify` 工作流，再执行平台打包。两个平台的
+Release workflow 会先调用与普通 CI 相同的 `verify` 工作流，再执行平台打包。各平台和 WPF 便携包的
 `*-build.json` 必须记录与 tag 完全一致的 40 位 `sourceCommit`；同时保存产品锁文件摘要、
 工具链版本和每个产物的 SHA-256。发布阶段生成 `release-provenance.json`，缺少来源身份或
 发现混入其他提交的产物会在写入 `latest.json` 前失败。该清单证明产物来源和内容完整性，
@@ -90,13 +91,26 @@ macOS 用户应先尝试打开应用，然后在“系统设置 → 隐私与安
 Windows 用户可在 SmartScreen 对话框中选择“更多信息 → 仍要运行”。发布说明必须明确
 展示这项限制，不应引导用户全局关闭 Gatekeeper、SIP、SmartScreen 或杀毒软件。
 
-## 以后切换 Trusted Release
+## Windows 单独启用正式签名
+
+只给 Windows 安装包签名时，设置 `TAILSYNC_WINDOWS_RELEASE_TIER=trusted`，同时将
+`TAILSYNC_RELEASE_TIER` 保持为 `community`。此时不需要 Apple 签名凭据；Windows 的
+NSIS、便携主程序和剪贴板 helper 必须通过 Authenticode、签名证书指纹和时间戳检查。
+本地用 Windows SDK 的 `signtool verify /pa /v /tw <installer.exe>` 复核时必须返回 `0`。
+
+当前 GitHub 托管流程需要下表中的 Windows 证书和密码。证书须来自受信任的代码签名签发方，
+自签测试证书不能用于正式发布；不能以 updater 签名充当 Authenticode。若签发方要求使用
+硬件令牌或托管 HSM，则需另接该服务或签名机，不能把私钥当作普通 PFX 上传。
+
+## 双平台切换 Trusted Release
 
 将 Actions variable 改为：
 
 ```text
 TAILSYNC_RELEASE_TIER=trusted
 ```
+
+如果之前单独设置过 `TAILSYNC_WINDOWS_RELEASE_TIER`，删除该覆盖值或也设为 `trusted`。
 
 同时补齐以下付费平台凭据：
 

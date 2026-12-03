@@ -17,6 +17,7 @@ const recorder = (shortcut: string) => ({
 
 const settings = {
   sync_enabled: true,
+  lazy_clipboard_enabled: true,
   sync_shortcut: "CommandOrControl+Shift+S",
   history_shortcut: "CommandOrControl+Shift+H",
   notifications_enabled: true,
@@ -28,6 +29,8 @@ const labels: Record<string, string> = {
   "settings.generalDescription": "General settings",
   "settings.syncEnabled": "Clipboard sync",
   "settings.syncEnabledDescription": "Broadcast new local clipboard content to enabled paired devices",
+  "settings.lazyClipboard": "Lazy clipboard sync",
+  "settings.lazyClipboardDescription": "Send lightweight offers and fetch bytes only when pasted",
   "settings.launchAtLogin": "Launch at startup",
   "settings.launchAtLoginDescription": "Start TailSync automatically after you sign in to Windows",
   "settings.syncShortcut": "Sync shortcut",
@@ -92,6 +95,8 @@ describe("SettingsGeneralSection", () => {
 
     expect(screen.getByText("Broadcast new local clipboard content to enabled paired devices")).toBeInTheDocument();
     expect(screen.getByText("Show transfer feedback while large files are being sent")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Lazy clipboard sync" }));
+    expect(update).toHaveBeenCalledWith({ lazy_clipboard_enabled: false });
     expect(screen.getByText("Show a system notification when remote content arrives")).toBeInTheDocument();
   });
 });

@@ -1,0 +1,2 @@
+    Checking audio-windows-check v0.1.0 (/tmp/tailsync-audio-win-check)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.24s

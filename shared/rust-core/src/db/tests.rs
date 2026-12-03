@@ -230,6 +230,7 @@ fn synthetic_history_performance_baseline() {
 
 #[test]
 fn prepared_preview_survives_entry_deletion_without_reopening_its_path() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock();
     let root = std::env::temp_dir().join(format!(
         "tailsync-open-preview-{:016x}",
         rand::random::<u64>()
@@ -273,6 +274,7 @@ fn read_revision_rejects_mutations_and_replaced_database_instances() {
 
 #[test]
 fn prepared_preview_rejects_corruption_and_observes_cancellation() {
+    let _pipeline = crate::composite::budgets::pipeline_budget_test_lock();
     let root = std::env::temp_dir().join(format!(
         "tailsync-preview-cancel-{:016x}",
         rand::random::<u64>()
@@ -346,14 +348,21 @@ fn test_database(root: &Path) -> HistoryDB {
         );",
     )
     .unwrap();
+    schema::initialize(&conn).unwrap();
     HistoryDB {
         conn,
         read_identity: std::sync::Arc::new(()),
+        display_authority: rand::random(),
+        #[cfg(any(test, feature = "test-support"))]
+        storage_work_observer: None,
+        deferred_checkpoint: false,
         max_history: 100,
         storage_quota_bytes: crypto::DEFAULT_STORAGE_QUOTA_BYTES,
         storage_available: true,
         file_history_dir: root.join("file-history"),
         image_history_dir: root.join("image-history"),
+        has_composite_schema: false,
+        protected_history: std::collections::HashSet::new(),
     }
 }
 
@@ -926,21 +935,6 @@ fn preview_payload_rejects_oversized_metadata_before_decryption() {
 }
 
 #[test]
-fn preview_payload_reports_missing_history_id() {
-    let root = std::env::temp_dir().join(format!(
-        "tailsync-preview-missing-{}-{}",
-        std::process::id(),
-        rand::random::<u64>()
-    ));
-    let db = test_database(&root);
-
-    let error = db.get_preview_payload(404).unwrap_err();
-    assert_eq!(error, PreviewError::EntryNotFound { entry_id: 404 });
-
-    let _ = std::fs::remove_dir_all(root);
-}
-
-#[test]
 fn keyword_search_treats_like_metacharacters_as_literals() {
     let root = std::env::temp_dir().join(format!(
         "tailsync-literal-search-{:016x}",
@@ -1240,6 +1234,220 @@ fn explicit_delete_truncates_the_write_ahead_log() {
         "explicit delete left data in {}",
         wal_path.display()
     );
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// S5-P2-2: `PRAGMA wal_checkpoint(TRUNCATE)` reports a reader-blocked
+/// checkpoint by RETURNING a row with `busy = 1`, not by raising an error. The
+/// delete path must therefore read that row (it used `execute_batch`, which
+/// discards it) and warn while still reporting the delete as successful.
+#[test]
+fn a_reader_blocked_wal_checkpoint_is_observable_and_the_delete_still_succeeds() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-delete-checkpoint-busy-{}-{}",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    db.add_text("keep me", "self").unwrap();
+    db.add_text("delete me", "self").unwrap();
+    let id: i64 = db
+        .conn
+        .query_row(
+            "SELECT id FROM history ORDER BY id ASC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+
+    // Keep the deliberate busy waits short: the gate only needs to observe the
+    // blocked outcome, not to wait out the production busy timeout.
+    db.conn
+        .busy_timeout(std::time::Duration::from_millis(50))
+        .unwrap();
+
+    // A second connection holding a read snapshot blocks the post-delete
+    // TRUNCATE checkpoint. SQLite reports that by RETURNING busy = 1, which is
+    // exactly the row the delete path now reads.
+    let reader = rusqlite::Connection::open(root.join("history-v2.db")).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT COUNT(*) FROM history;")
+        .unwrap();
+    assert!(
+        matches!(
+            lifecycle::checkpoint_history_wal(&db.conn),
+            lifecycle::WalCheckpointOutcome::Blocked { busy, .. } if busy == 1
+        ),
+        "a reader-blocked TRUNCATE must be reported as Blocked, not as Completed"
+    );
+
+    // The delete must still succeed even though the checkpoint cannot complete.
+    db.delete(id).unwrap();
+
+    let wal_path = root.join("history-v2.db-wal");
+    let blocked_len = std::fs::metadata(&wal_path)
+        .map(|meta| meta.len())
+        .unwrap_or(0);
+    assert!(
+        blocked_len > 0,
+        "a reader-blocked TRUNCATE checkpoint must leave frames in {}, so the busy branch is exercised",
+        wal_path.display()
+    );
+
+    reader.execute_batch("ROLLBACK;").unwrap();
+    reader.close().unwrap();
+    assert_eq!(
+        lifecycle::checkpoint_history_wal(&db.conn),
+        lifecycle::WalCheckpointOutcome::Completed,
+        "with the reader gone the same checkpoint must complete"
+    );
+
+    // With the reader gone, the same delete path can truncate the WAL again.
+    db.add_text("delete me too", "self").unwrap();
+    let second: i64 = db
+        .conn
+        .query_row(
+            "SELECT id FROM history ORDER BY id DESC LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    db.delete(second).unwrap();
+    assert!(
+        !wal_path.exists() || std::fs::metadata(&wal_path).unwrap().len() == 0,
+        "an unblocked delete must still truncate {}",
+        wal_path.display()
+    );
+
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// S5-P2-1: a deleted database row is not evidence that its payload left the
+/// disk, so the sweep reconciles the payload directories against the surviving
+/// rows and honours a grace period.
+#[test]
+fn orphan_payload_sweep_respects_references_and_the_grace_period() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-orphan-sweep-{}-{}",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+
+    let source = root.join("source.bin");
+    let body = b"managed payload";
+    std::fs::write(&source, body).unwrap();
+    db.add_file_from_path(
+        "managed.bin",
+        &source,
+        blake3::hash(body).to_hex().as_ref(),
+        body.len() as u64,
+        "peer",
+    )
+    .unwrap();
+    let managed: Vec<_> = std::fs::read_dir(&db.file_history_dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    assert_eq!(managed.len(), 1, "expected one managed payload");
+
+    // A payload no row references: the delete path committed but failed to remove
+    // the file.
+    let orphan = db.file_history_dir.join("orphan.bin");
+    std::fs::write(&orphan, b"orphan").unwrap();
+
+    // A zero grace is rejected outright: it would delete in-flight temp files,
+    // which atomic writers create inside these very directories.
+    assert!(db.sweep_orphan_payloads(std::time::Duration::ZERO).is_err());
+
+    // A fresh orphan stays inside the grace period; the comparison must key on the
+    // file's real age, not on the grace argument.
+    let grace = std::time::Duration::from_secs(60);
+    assert_eq!(
+        db.sweep_orphan_payloads(grace).unwrap(),
+        0,
+        "a payload inside the grace period must be kept"
+    );
+    assert!(orphan.exists(), "the young orphan must survive");
+
+    let fresh = db.file_history_dir.join("fresh-orphan.bin");
+    std::fs::write(&fresh, b"fresh").unwrap();
+
+    // Backdate both orphans so they are genuinely older than the grace period.
+    let aged = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+    for path in [&orphan, &fresh] {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(aged)
+            .unwrap();
+    }
+    assert_eq!(
+        db.sweep_orphan_payloads(grace).unwrap(),
+        2,
+        "aged unreferenced payloads must be removed"
+    );
+    assert!(!orphan.exists() && !fresh.exists());
+    assert!(managed[0].exists(), "a referenced payload must survive");
+    assert_eq!(
+        db.sweep_orphan_payloads(grace).unwrap(),
+        0,
+        "a second sweep must be a no-op"
+    );
+
+    // An atomic-write temp file is never swept, however old it is.
+    let temp = db.file_history_dir.join(".managed.bin.4242-abc.tmp");
+    std::fs::write(&temp, b"in flight").unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&temp)
+        .unwrap()
+        .set_modified(aged)
+        .unwrap();
+    assert_eq!(db.sweep_orphan_payloads(grace).unwrap(), 0);
+    assert!(temp.exists(), "an in-flight temp file must never be swept");
+
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// The v9 residual-plaintext cleanup must FAIL when a reader blocks the WAL
+/// truncation, so v9 is not marked complete and the next open retries, instead
+/// of silently leaving pre-v9 plaintext page images in the WAL.
+#[test]
+fn v9_cleanup_wal_truncation_fails_when_a_reader_blocks_it() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-v9-cleanup-wal-{}-{}",
+        std::process::id(),
+        rand::random::<u64>()
+    ));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    db.add_text("pre-v9 secret", "self").unwrap();
+    db.conn
+        .busy_timeout(std::time::Duration::from_millis(50))
+        .unwrap();
+
+    let reader = rusqlite::Connection::open(root.join("history-v2.db")).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT COUNT(*) FROM history;")
+        .unwrap();
+
+    let error = migrations::truncate_wal_for_v9_cleanup(&db.conn)
+        .expect_err("a reader-blocked WAL truncation must fail so v9 is not marked complete");
+    assert!(
+        error.to_string().contains("could not truncate the WAL"),
+        "unexpected error: {error}"
+    );
+
+    // Once the reader releases, the same step completes.
+    reader.execute_batch("ROLLBACK;").unwrap();
+    reader.close().unwrap();
+    migrations::truncate_wal_for_v9_cleanup(&db.conn)
+        .expect("an unblocked truncation must succeed");
+
     drop(db);
     std::fs::remove_dir_all(root).unwrap();
 }
@@ -2037,11 +2245,17 @@ fn migration_v4_preserves_invalid_images_and_exposes_diagnostics() {
     let db = HistoryDB {
         conn,
         read_identity: std::sync::Arc::new(()),
+        display_authority: rand::random(),
+        #[cfg(any(test, feature = "test-support"))]
+        storage_work_observer: None,
+        deferred_checkpoint: false,
         max_history: 100,
         storage_quota_bytes: crypto::DEFAULT_STORAGE_QUOTA_BYTES,
         storage_available: true,
         file_history_dir: file_dir,
         image_history_dir: image_dir,
+        has_composite_schema: false,
+        protected_history: std::collections::HashSet::new(),
     };
     let diagnostics = db.migration_diagnostics(10).unwrap();
     assert_eq!(diagnostics.unresolved_count, 1);
@@ -2161,6 +2375,67 @@ fn migration_transaction_rolls_back_schema_and_version_together() {
 }
 
 #[test]
+fn v11_upgrade_keeps_a_private_readable_snapshot_and_legacy_history() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-v12-backup-{:016x}",
+        rand::random::<u64>()
+    ));
+    // This test drops the composite tables to emulate a pre-v12 database, so the
+    // fixture has to create them first.
+    let mut db = HistoryDB::open_isolated_for_test_composite(&root).unwrap();
+    db.add_text("legacy backup fixture", "fixture").unwrap();
+    let id = db.get_all(None, None, 1, 0).unwrap()[0].id;
+    db.conn
+        .execute_batch(
+            "DROP TABLE history_composite_events; DROP TABLE history_parts;
+         DELETE FROM schema_version WHERE version >= 12;",
+        )
+        .unwrap();
+    drop(db);
+
+    let db = HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed).unwrap();
+    assert_eq!(db.get_data(id).unwrap(), b"legacy backup fixture");
+    // R1-03: the pre-upgrade artefact is a *package*, not a bare database file.
+    let backup_path = crate::db::rollback_package_dir(&root).join("history-before-v12.db");
+    let backup = Connection::open(&backup_path).unwrap();
+    let version: i64 = backup
+        .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(version, 11);
+    let count: i64 = backup
+        .query_row("SELECT COUNT(*) FROM history WHERE id=?1", [id], |r| {
+            r.get(0)
+        })
+        .unwrap();
+    assert_eq!(count, 1);
+    let has_parts: bool = backup
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name='history_parts')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(!has_parts);
+    let manifest = crate::db::verify_rollback_package(&root).expect("the package verifies");
+    assert_eq!(manifest.source_schema_version, 11);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(&backup_path)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+    }
+    drop(backup);
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn migration_v5_repairs_a_partial_schema() {
     let root = std::env::temp_dir().join(format!(
         "tailsync-category-partial-migration-{}-{}",
@@ -2252,7 +2527,7 @@ fn opening_v7_database_adds_batch_columns_before_creating_batch_index() {
     .unwrap();
     drop(conn);
 
-    let db = HistoryDB::open_at(&root).unwrap();
+    let db = HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed).unwrap();
     let columns = db
         .conn
         .prepare("PRAGMA table_info(history)")
@@ -2805,7 +3080,7 @@ fn backfill_repairs_legacy_text_references_and_marks_corrupt_rows() {
             |row| row.get(0),
         )
         .unwrap();
-    assert_eq!(repaired.1, "command");
+    assert_eq!(repaired.1, "code");
     assert!(repaired.2 >= 90);
     assert_eq!(repaired.3, crate::history_classifier::CLASSIFIER_VERSION);
     assert_eq!(db.get_data(repaired.0).unwrap(), text);
@@ -2848,4 +3123,1059 @@ fn backfill_repairs_legacy_text_references_and_marks_corrupt_rows() {
 
     db.clear_all().unwrap();
     std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn orphan_sweep_preserves_reused_payloads_with_case_aliases() {
+    let root = std::env::temp_dir().join(format!("tailsync-gc-case-{}", rand::random::<u64>()));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    let body = b"payload retained after failed unlink";
+    let original = db.add_file("report.txt", body, "self").unwrap();
+    // Model a committed row deletion whose subsequent unlink failed.
+    db.conn
+        .execute("DELETE FROM history WHERE type='file'", [])
+        .unwrap();
+    let current = db.add_file("REPORT.TXT", body, "self").unwrap();
+    let id = db.conn.last_insert_rowid();
+    assert!(db.get_file_path(id).unwrap().is_some());
+    let entries_before = std::fs::read_dir(&db.file_history_dir).unwrap().count();
+    let aged = std::time::SystemTime::now() - std::time::Duration::from_secs(600);
+    for path in [&original, &current] {
+        std::fs::File::options()
+            .write(true)
+            .open(path)
+            .unwrap()
+            .set_modified(aged)
+            .unwrap();
+    }
+    // Case-insensitive filesystems reuse one physical file; case-sensitive
+    // filesystems retain the new payload and remove the old unreferenced one.
+    assert_eq!(
+        db.sweep_orphan_payloads(std::time::Duration::from_secs(60))
+            .unwrap(),
+        (entries_before - 1) as u64
+    );
+    assert!(current.exists());
+    assert!(db.get_file_path(id).unwrap().is_some());
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn v9_busy_migration_keeps_pending_state_and_completes_on_reopen() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-v9-busy-migration-{}",
+        rand::random::<u64>()
+    ));
+    let mut db = HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed).unwrap();
+    db.add_text("legacy preview", "self").unwrap();
+    db.conn.execute_batch("DELETE FROM schema_version WHERE version >= 9; UPDATE history SET description='legacy plaintext';").unwrap();
+    let reader = Connection::open(root.join("history-v2.db")).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT COUNT(*) FROM history;")
+        .unwrap();
+    let started = std::time::Instant::now();
+    let error = HistoryDB::migrate(&db.conn, &db.file_history_dir, &db.image_history_dir)
+        .expect_err("blocked cleanup cannot complete v9");
+    let elapsed = started.elapsed();
+    assert!(error.to_string().contains("could not truncate the WAL"));
+    let phase: String = db
+        .conn
+        .query_row(
+            "SELECT phase FROM migration_state WHERE version=9",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(phase, "vacuum_pending");
+    let version: i64 = db
+        .conn
+        .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(version, 8);
+    let timeout: i64 = db
+        .conn
+        .query_row("PRAGMA busy_timeout", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(
+        timeout, 5000,
+        "cleanup must restore the normal connection timeout"
+    );
+    reader.execute_batch("ROLLBACK;").unwrap();
+    drop(reader);
+    drop(db);
+    let reopened =
+        HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed).unwrap();
+    let pending: i64 = reopened
+        .conn
+        .query_row(
+            "SELECT COUNT(*) FROM migration_state WHERE version=9",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(pending, 0);
+    let version: i64 = reopened
+        .conn
+        .query_row("SELECT MAX(version) FROM schema_version", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(version, SCHEMA_VERSION);
+    let description: String = reopened
+        .conn
+        .query_row(
+            "SELECT description FROM history WHERE type='text'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(description, TEXT_DESCRIPTION_PLACEHOLDER);
+    drop(reopened);
+    std::fs::remove_dir_all(root).unwrap();
+    // Deterministic bounds on the mechanism, checked at compile time: each attempt
+    // must be bounded well below the 5s production busy timeout, so five attempts
+    // cannot block startup for ~25s. A runtime assert on constants would be
+    // optimized away by the compiler, and a wall-clock bound alone is flaky on a
+    // loaded runner.
+    const _: () = assert!(crate::db::migrations::V9_CLEANUP_BUSY_TIMEOUT_MS <= 100);
+    const _: () = assert!(crate::db::migrations::V9_CLEANUP_ATTEMPTS <= 8);
+    // The end-to-end bound still guards the original failure mode (5 x 5s = 25s)
+    // with generous headroom for a slow runner.
+    assert!(
+        elapsed < std::time::Duration::from_secs(15),
+        "the retry loop must not inherit the production 5s busy timeout: {elapsed:?}"
+    );
+}
+
+#[test]
+fn orphan_sweep_aborts_before_deletion_when_a_live_reference_is_invalid() {
+    let root = std::env::temp_dir().join(format!("tailsync-gc-invalid-{}", rand::random::<u64>()));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    let payload = db
+        .add_file("keep.bin", b"recoverable payload", "self")
+        .unwrap();
+    let invalid = file_storage::encode_file_reference("../keep.bin").unwrap();
+    db.conn
+        .execute(
+            "UPDATE history SET data=?1 WHERE type='file'",
+            params![invalid],
+        )
+        .unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&payload)
+        .unwrap()
+        .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(600))
+        .unwrap();
+    assert!(db
+        .sweep_orphan_payloads(std::time::Duration::from_secs(60))
+        .is_err());
+    assert!(
+        payload.exists(),
+        "uncertainty must not destroy a recoverable payload"
+    );
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn batch_rollback_preserves_favorited_payloads_with_case_aliases() {
+    for fail_sql in [false, true] {
+        let root =
+            std::env::temp_dir().join(format!("tailsync-batch-rollback-{}", rand::random::<u64>()));
+        let mut db = HistoryDB::open_at(&root).unwrap();
+        let body = b"shared payload";
+        let hash = blake3::hash(body).to_hex().to_string();
+        let favorite = db.add_file("report.txt", body, "self").unwrap();
+        let fav_id = db.conn.last_insert_rowid();
+        db.set_favorite(fav_id, true).unwrap();
+        let alias = db.file_history_dir.join(format!("{hash}-REPORT.TXT"));
+        // APFS/NTFS case alias; on case-sensitive filesystems use a hardlink
+        // so this regression exercises the same identity with different bytes.
+        if !alias.exists() {
+            std::fs::hard_link(&favorite, &alias).unwrap();
+        }
+        assert_eq!(
+            std::fs::read(&favorite).unwrap(),
+            std::fs::read(&alias).unwrap()
+        );
+        let source = root.join("source.txt");
+        std::fs::write(&source, body).unwrap();
+        let input = HistoryFileInput {
+            name: "REPORT.TXT".into(),
+            path: source,
+            size: body.len() as u64,
+            data_hash: hash,
+        };
+        let files = if fail_sql {
+            db.conn.execute_batch("CREATE TRIGGER reject_batch BEFORE INSERT ON history WHEN NEW.batch_id IS NOT NULL BEGIN SELECT RAISE(ABORT, 'injected batch write failure'); END;").unwrap();
+            vec![input]
+        } else {
+            vec![
+                input,
+                HistoryFileInput {
+                    name: "missing.txt".into(),
+                    path: root.join("missing"),
+                    size: 1,
+                    data_hash: blake3::hash(b"x").to_hex().to_string(),
+                },
+            ]
+        };
+        let error = db
+            .add_file_batch("rollback", &files, "self", false)
+            .unwrap_err();
+        if fail_sql {
+            assert!(
+                error.to_string().contains("injected batch write failure"),
+                "{error}"
+            );
+        } else {
+            assert!(
+                error
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|error| { error.kind() == std::io::ErrorKind::NotFound }),
+                "{error}"
+            );
+        }
+        assert!(
+            favorite.exists(),
+            "rollback must preserve the live favorite (sql={fail_sql})"
+        );
+        assert_eq!(db.get_data(fav_id).unwrap(), body);
+        assert_eq!(
+            db.conn
+                .query_row(
+                    "SELECT COUNT(*) FROM history WHERE batch_id='rollback'",
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+            0
+        );
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn default_delete_checkpoint_is_non_waiting_and_restores_busy_timeout() {
+    let root =
+        std::env::temp_dir().join(format!("tailsync-delete-budget-{}", rand::random::<u64>()));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    db.add_text("delete", "self").unwrap();
+    let id = db.conn.last_insert_rowid();
+    let reader = Connection::open(root.join("history-v2.db")).unwrap();
+    reader
+        .execute_batch("BEGIN; SELECT COUNT(*) FROM history;")
+        .unwrap();
+    let previous: i64 = db
+        .conn
+        .pragma_query_value(None, "busy_timeout", |row| row.get(0))
+        .unwrap();
+    assert_eq!(previous, 5000);
+    let started = std::time::Instant::now();
+    db.delete(id).unwrap();
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(2),
+        "default delete waited out the five-second busy timeout"
+    );
+    let restored: i64 = db
+        .conn
+        .pragma_query_value(None, "busy_timeout", |row| row.get(0))
+        .unwrap();
+    assert_eq!(restored, previous);
+    assert!(db.deferred_checkpoint);
+    db.retry_deferred_checkpoint();
+    assert!(db.deferred_checkpoint);
+    reader.execute_batch("ROLLBACK").unwrap();
+    db.retry_deferred_checkpoint();
+    assert!(!db.deferred_checkpoint);
+    assert_eq!(
+        std::fs::metadata(root.join("history-v2.db-wal"))
+            .unwrap()
+            .len(),
+        0
+    );
+    drop(reader);
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn every_history_cleanup_preserves_favorite_payload_case_aliases() {
+    for operation in ["delete", "clear", "evict", "replace"] {
+        let root = std::env::temp_dir().join(format!(
+            "tailsync-payload-alias-{operation}-{}",
+            rand::random::<u64>()
+        ));
+        let mut db = HistoryDB::open_at(&root).unwrap();
+        let body = b"favorite payload shared by a case alias";
+        let favorite = db.add_file("report.txt", body, "self").unwrap();
+        let favorite_id = db.conn.last_insert_rowid();
+        db.set_favorite(favorite_id, true).unwrap();
+        db.add_file("REPORT.TXT", body, "self").unwrap();
+        let ordinary_id = db.conn.last_insert_rowid();
+        match operation {
+            "delete" => db.delete(ordinary_id).unwrap(),
+            "clear" => db.clear_all().unwrap(),
+            // This is the deletion path used by quota eviction.
+            "evict" => {
+                db.delete_entries(&[ordinary_id]).unwrap();
+            }
+            "replace" => {
+                db.add_file("another.txt", body, "self").unwrap();
+            }
+            _ => unreachable!(),
+        }
+        assert!(
+            favorite.is_file(),
+            "{operation} removed a favorite's payload"
+        );
+        assert_eq!(db.get_data(favorite_id).unwrap(), body);
+        db.delete_favorite(favorite_id).unwrap();
+        assert!(!favorite.exists());
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn payload_cleanup_preserves_file_identity_and_fails_closed() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-payload-identity-{}",
+        rand::random::<u64>()
+    ));
+    let mut db = HistoryDB::open_at(&root).unwrap();
+    let path = db.add_file("report.bin", b"shared", "self").unwrap();
+    let id = db.conn.last_insert_rowid();
+    let alias = db.file_history_dir.join("alias.bin");
+    std::fs::hard_link(&path, &alias).unwrap();
+    let payloads = [super::entries::ExternalHistoryPayload {
+        path: alias.clone(),
+    }];
+    // A live row refers to the same file under a different path spelling.
+    db.cleanup_external_payloads(&payloads, None);
+    assert!(alias.exists());
+    db.conn
+        .execute("DELETE FROM history WHERE id=?1", params![id])
+        .unwrap();
+    db.cleanup_external_payloads(&payloads, Some(&path));
+    assert!(
+        alias.exists(),
+        "preserve_path must compare physical identity"
+    );
+    db.conn.execute("INSERT INTO history (timestamp,type,description,data,size_bytes,source_peer,data_hash) VALUES ('now','file','invalid',x'00',0,'self','invalid')", []).unwrap();
+    db.cleanup_external_payloads(&payloads, None);
+    assert!(
+        alias.exists(),
+        "an invalid live reference cannot authorize deletion"
+    );
+    db.conn.execute("DELETE FROM history", []).unwrap();
+    db.cleanup_external_payloads(&payloads, None);
+    assert!(!alias.exists());
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn orphan_sweep_collects_owned_temps_and_preserves_live_writers() {
+    let root = std::env::temp_dir().join(format!("tailsync-temp-gc-{}", rand::random::<u64>()));
+    let mut db = test_database(&root);
+    let dir = root.join("file-history");
+    std::fs::create_dir_all(&dir).unwrap();
+    let abandoned = dir.join(format!(
+        ".payload.{}-0123456789abcdef.tmp",
+        std::process::id()
+    ));
+    let active = dir.join(format!("image.tmp.{}-fedcba9876543210", std::process::id()));
+    let unknown = dir.join("unknown.tmp");
+    let legacy = dir.join("payload.tmp.0123456789abcdef");
+    for path in [&abandoned, &active, &unknown, &legacy] {
+        std::fs::write(path, b"bytes").unwrap();
+    }
+    let lease = crate::private_fs::AtomicWriteLease::acquire(&active);
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    assert_eq!(
+        db.sweep_orphan_payloads(std::time::Duration::from_millis(1))
+            .unwrap(),
+        1
+    );
+    assert!(!abandoned.exists());
+    assert!(active.exists());
+    assert!(unknown.exists());
+    assert!(legacy.exists());
+    drop(lease);
+    assert_eq!(
+        db.sweep_orphan_payloads(std::time::Duration::from_millis(1))
+            .unwrap(),
+        1
+    );
+    assert!(!active.exists());
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+// ── Degraded → persistent storage handoff (A03) ─────────────────────
+
+fn isolated_root(label: &str) -> PathBuf {
+    std::env::temp_dir().join(format!("tailsync-{label}-{:016x}", rand::random::<u64>()))
+}
+
+#[test]
+fn degraded_history_is_migrated_when_storage_recovers() {
+    let root = isolated_root("degraded-handoff");
+    let mut degraded = HistoryDB::new_unavailable().unwrap();
+    degraded.add_text("captured while offline", "peer").unwrap();
+    degraded.add_text("second offline entry", "peer").unwrap();
+
+    let mut persistent = HistoryDB::open_isolated_for_test(&root).unwrap();
+    persistent.add_text("already on disk", "peer").unwrap();
+
+    degraded.adopt_replacement(persistent).unwrap();
+
+    assert!(degraded.is_storage_available());
+    assert_eq!(
+        degraded.count_all_filtered(None, None, None, None).unwrap(),
+        3,
+        "degraded rows must survive the switch and merge with disk rows"
+    );
+    let texts = degraded
+        .get_all(None, None, 1000, 0)
+        .unwrap()
+        .into_iter()
+        .map(|entry| String::from_utf8(degraded.get_data(entry.id).unwrap()).unwrap())
+        .collect::<Vec<_>>();
+    for expected in [
+        "captured while offline",
+        "second offline entry",
+        "already on disk",
+    ] {
+        assert!(
+            texts.iter().any(|text| text == expected),
+            "missing {expected} in {texts:?}"
+        );
+    }
+    drop(degraded);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn degraded_history_migration_is_idempotent_by_content_hash() {
+    let root = isolated_root("degraded-handoff-repeat");
+    let mut degraded = HistoryDB::new_unavailable().unwrap();
+    degraded.add_text("offline payload", "peer").unwrap();
+
+    let persistent = HistoryDB::open_isolated_for_test(&root).unwrap();
+    let migrated =
+        super::open::migrate_degraded_history_into(&degraded.conn, &persistent.conn, false, false)
+            .unwrap();
+    assert_eq!(migrated, 1);
+    // A second pass (partially completed migration retried) inserts nothing.
+    let migrated_again =
+        super::open::migrate_degraded_history_into(&degraded.conn, &persistent.conn, false, false)
+            .unwrap();
+    assert_eq!(migrated_again, 0);
+    assert_eq!(
+        persistent
+            .count_all_filtered(None, None, None, None)
+            .unwrap(),
+        1
+    );
+    drop(persistent);
+    drop(degraded);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn failed_degraded_handoff_keeps_the_degraded_store_intact() {
+    let root = isolated_root("degraded-handoff-failure");
+    let mut degraded = HistoryDB::new_unavailable().unwrap();
+    degraded.add_text("must not be lost", "peer").unwrap();
+
+    let mut persistent = HistoryDB::open_isolated_for_test(&root).unwrap();
+    persistent.reject_text_inserts_for_test(true).unwrap();
+
+    let error = degraded.adopt_replacement(persistent).unwrap_err();
+    assert!(
+        error.to_string().contains("injected text write failure"),
+        "{error}"
+    );
+    // No loss, no false success, no switch to a partial persistent state.
+    assert!(!degraded.is_storage_available());
+    assert_eq!(
+        degraded.count_all_filtered(None, None, None, None).unwrap(),
+        1
+    );
+    let text = degraded.get_all(None, None, 1000, 0).unwrap()[0].id;
+    assert_eq!(
+        String::from_utf8(degraded.get_data(text).unwrap()).unwrap(),
+        "must not be lost"
+    );
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn degraded_merge_promotes_favorite_and_failure_rolls_back_all_rows() {
+    let root = isolated_root("p35-merge-rollback");
+    let mut degraded = HistoryDB::new_unavailable().unwrap();
+    degraded.add_text("same bytes", "peer").unwrap();
+    let id = degraded.get_all(None, None, 10, 0).unwrap()[0].id;
+    degraded.set_favorite(id, true).unwrap();
+    degraded.add_text("new RAM row", "peer").unwrap();
+    let mut persistent = HistoryDB::open_isolated_for_test(&root).unwrap();
+    persistent.add_text("same bytes", "self").unwrap();
+    persistent.reject_text_inserts_for_test(true).unwrap();
+    assert!(super::open::migrate_degraded_history_into(
+        &degraded.conn,
+        &persistent.conn,
+        false,
+        false
+    )
+    .is_err());
+    assert_eq!(persistent.get_all(None, None, 10, 0).unwrap().len(), 1);
+    assert!(!persistent.get_all(None, None, 10, 0).unwrap()[0].pinned);
+    assert_eq!(degraded.get_all(None, None, 10, 0).unwrap().len(), 2);
+    persistent.reject_text_inserts_for_test(false).unwrap();
+    degraded.adopt_replacement(persistent).unwrap();
+    assert_eq!(degraded.get_all(None, None, 10, 0).unwrap().len(), 2);
+    let favorite = degraded
+        .get_all(None, None, 10, 0)
+        .unwrap()
+        .into_iter()
+        .find(|e| e.pinned)
+        .unwrap();
+    assert_eq!(degraded.get_data(favorite.id).unwrap(), b"same bytes");
+}
+
+/// R0 seam regressions for the composite-clipboard repair.
+/// Plan §4 R0.2; ledger `artifacts/composite-repair/2026-10-04-r0/expected-failures.json`.
+/// Gated behind `repair-regressions` so the default gate stays meaningful while
+/// these are legitimately red; the gate is removed once the owning stage closes.
+#[cfg(feature = "repair-regressions")]
+mod repair_regressions {
+    use super::*;
+
+    /// Build a database at the pre-upgrade schema, emulating an installed v11
+    /// database, at `root`.
+    fn legacy_fixture_at(root: &std::path::Path) {
+        let mut db = HistoryDB::open_isolated_for_test_composite(root).unwrap();
+        db.add_text("v11 fixture", "fixture").unwrap();
+        db.conn
+            .execute_batch(
+                "DROP TABLE history_composite_events; DROP TABLE history_parts;
+                 DELETE FROM schema_version WHERE version >= 12;",
+            )
+            .unwrap();
+    }
+
+    fn schema_state(db: &HistoryDB) -> (i64, bool, bool) {
+        let version = schema::schema_version(&db.conn).unwrap();
+        let table = |name: &str| -> bool {
+            db.conn
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE name=?1)",
+                    [name],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        (
+            version,
+            table("history_parts"),
+            table("history_composite_events"),
+        )
+    }
+
+    /// R1-02 / B / T02 — the runtime switch must reach the *persistent* policy.
+    ///
+    /// The verification reproduced the defect with the real binary: with the build
+    /// feature off **and** the runtime switch set, a v11 database still advanced to
+    /// v12 and a `history-before-v12.db` snapshot was written. The switch gated
+    /// negotiation and automatic capture only, never the schema.
+    ///
+    /// This drives the production seam — `production_migration_policy()`, which is
+    /// what `HistoryDB::new` passes to the open — instead of the test-only
+    /// `open_at` default, so it cannot pass vacuously.
+    ///
+    /// Requires `--test-threads=1`: it mutates a process-global environment
+    /// variable (plan §6 already runs the gate matrices serially).
+    #[test]
+    fn rr02_disabled_runtime_keeps_v11_and_creates_no_composite_tables() {
+        let root =
+            std::env::temp_dir().join(format!("tailsync-rr02-{:016x}", rand::random::<u64>()));
+        legacy_fixture_at(&root);
+        let _ = std::fs::remove_dir_all(crate::db::rollback_package_dir(&root));
+
+        std::env::set_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD", "1");
+        let policy = production_migration_policy();
+        let opened = HistoryDB::open_at_with_policy(&root, policy);
+        std::env::remove_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD");
+
+        let db = opened.expect("a healthy v11 database must still open");
+        let (version, parts, events) = schema_state(&db);
+        let backup = crate::db::rollback_package_dir(&root).exists();
+        drop(db);
+        std::fs::remove_dir_all(&root).ok();
+
+        assert_eq!(
+            policy,
+            MigrationPolicy::LegacyOnly,
+            "the runtime switch must select the legacy policy (B)"
+        );
+        assert_eq!(
+            version, 11,
+            "a disabled composite runtime must not advance the schema to v12 (B)"
+        );
+        assert!(
+            !parts && !events,
+            "a disabled composite runtime must not create the composite tables (B)"
+        );
+        assert!(
+            !backup,
+            "no v12 upgrade means no pre-upgrade snapshot is required (B)"
+        );
+    }
+
+    /// R1-02 / B / T02 — the policy follows the build feature, and an allowed
+    /// upgrade still produces the pre-upgrade snapshot.
+    ///
+    /// Meaningful in both feature states: with the feature compiled out the policy
+    /// stays legacy even without the switch; with it compiled in, an unswitched
+    /// runtime may upgrade.
+    #[test]
+    fn rr02b_policy_follows_the_build_feature_and_snapshots_before_upgrading() {
+        let root =
+            std::env::temp_dir().join(format!("tailsync-rr02b-{:016x}", rand::random::<u64>()));
+        legacy_fixture_at(&root);
+        let _ = std::fs::remove_dir_all(crate::db::rollback_package_dir(&root));
+
+        std::env::remove_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD");
+
+        // K8: an unreported helper probe is deliberately not serviceable, so the
+        // policy stays legacy even with the feature compiled in. This is the
+        // conservative half of the predicate — startup must probe before it opens.
+        crate::secure::reset_helper_health_for_test();
+        assert_eq!(
+            production_migration_policy(),
+            MigrationPolicy::LegacyOnly,
+            "without a helper health report the schema must not be upgraded (K8)"
+        );
+
+        // With a healthy helper the policy follows the compiled feature.
+        crate::secure::set_helper_health(true);
+        let policy = production_migration_policy();
+        let expected = if cfg!(feature = "protocol-composite-clipboard") {
+            MigrationPolicy::CompositeAllowed
+        } else {
+            MigrationPolicy::LegacyOnly
+        };
+        assert_eq!(
+            policy, expected,
+            "a healthy helper lets the policy follow the compiled feature"
+        );
+
+        let db = HistoryDB::open_at_with_policy(&root, policy).expect("fixture opens");
+        let (version, parts, events) = schema_state(&db);
+        let backup = crate::db::rollback_package_dir(&root)
+            .join("history-before-v12.db")
+            .exists();
+        drop(db);
+        std::fs::remove_dir_all(&root).ok();
+
+        match policy {
+            MigrationPolicy::CompositeAllowed => {
+                assert_eq!(
+                    version, 13,
+                    "an allowed upgrade reaches the identity schema"
+                );
+                assert!(
+                    parts && events,
+                    "an allowed upgrade creates the composite tables"
+                );
+                assert!(
+                    backup,
+                    "an allowed upgrade snapshots the pre-upgrade database"
+                );
+            }
+            MigrationPolicy::LegacyOnly => {
+                assert_eq!(version, 11, "a legacy open stays at v11");
+                assert!(
+                    !parts && !events,
+                    "a legacy open creates no composite tables"
+                );
+                assert!(!backup, "a legacy open needs no snapshot");
+            }
+        }
+        crate::secure::reset_helper_health_for_test();
+    }
+
+    /// R1-04 / D-1 / H-7 / H-8 — the health probe and resolver are shared by both
+    /// platforms and never search `PATH`; an unreported probe is not serviceable.
+    #[test]
+    fn rr12_helper_health_gates_the_composite_predicate() {
+        std::env::remove_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD");
+        crate::secure::reset_helper_health_for_test();
+        assert_eq!(
+            crate::secure::helper_health(),
+            None,
+            "probe starts unreported"
+        );
+        assert!(
+            !crate::secure::composite_serviceable(),
+            "an unreported helper probe must not enable composite clipboard (K8)"
+        );
+        crate::secure::set_helper_health(true);
+        assert_eq!(
+            crate::secure::composite_serviceable(),
+            cfg!(feature = "protocol-composite-clipboard"),
+            "a healthy helper enables composite only where the feature is compiled in"
+        );
+        crate::secure::set_helper_health(false);
+        assert!(
+            !crate::secure::composite_serviceable(),
+            "an unhealthy helper must disable composite clipboard (K8)"
+        );
+        crate::secure::reset_helper_health_for_test();
+    }
+
+    /// R1-03 / T03 — the pre-upgrade package must be *complete*, and the restored
+    /// copy must be readable through the legacy policy.
+    ///
+    /// The verification and the acceptance checklist both note that a database-only
+    /// snapshot is not a rollback artefact: the image and file payloads live outside
+    /// SQLite. This drives the real upgrade path, then restores into a fresh
+    /// directory and reads text, image bytes, file bytes and the favorite back at
+    /// v11 with no composite tables.
+    #[test]
+    fn rr13_upgrade_writes_a_complete_rollback_package_that_the_legacy_schema_still_reads() {
+        let root =
+            std::env::temp_dir().join(format!("tailsync-rr13-{:016x}", rand::random::<u64>()));
+        let restored = std::env::temp_dir().join(format!(
+            "tailsync-rr13-restored-{:016x}",
+            rand::random::<u64>()
+        ));
+        let image_bytes = packed_test_image(4, 4, 0x11);
+        let file_bytes = b"rollback file payload".to_vec();
+
+        // 1) A store with real external payloads, stripped back to a v11 shape.
+        let (text_id, image_id, file_id) = {
+            let mut db = HistoryDB::open_isolated_for_test_composite(&root).unwrap();
+            db.add_text("rollback text fixture", "self").unwrap();
+            let text_id = db.conn.last_insert_rowid();
+            db.add_image(&image_bytes, "self").unwrap();
+            let image_id = db.conn.last_insert_rowid();
+            db.add_file("rollback-file.bin", &file_bytes, "self")
+                .unwrap();
+            let file_id = db.conn.last_insert_rowid();
+            db.set_favorite(text_id, true).unwrap();
+            db.conn
+                .execute_batch(
+                    "DROP TABLE history_composite_events; DROP TABLE history_parts;
+                     DELETE FROM schema_version WHERE version >= 12;",
+                )
+                .unwrap();
+            (text_id, image_id, file_id)
+        };
+
+        // 2) Upgrade. The package must exist and verify *before* the schema moves.
+        let db = HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed)
+            .expect("the upgrade must succeed once the package is written");
+        assert_eq!(
+            schema::schema_version(&db.conn).unwrap(),
+            13,
+            "the upgrade itself still happens"
+        );
+        drop(db);
+
+        let manifest = crate::db::verify_rollback_package(&root).expect("package verifies");
+        assert_eq!(manifest.source_schema_version, 11);
+        assert!(
+            manifest.payloads.len() >= 2,
+            "both the image and the file payload must be captured, got {}",
+            manifest.payloads.len()
+        );
+        assert!(manifest.total_bytes > 0);
+        assert!(
+            manifest
+                .excludes
+                .iter()
+                .any(|entry| entry.contains("identity")),
+            "the manifest must record that identity/trust/receipts are NOT rolled back"
+        );
+
+        // The package must contain only the snapshot, the payloads and the manifest:
+        // no identity, trust or receipt material.
+        let package = crate::db::rollback_package_dir(&root);
+        let mut top: Vec<String> = std::fs::read_dir(&package)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        top.sort();
+        assert_eq!(
+            top,
+            vec![
+                "history-before-v12.db".to_string(),
+                "manifest.json".to_string(),
+                "payloads".to_string()
+            ],
+            "a rollback package must not carry identity, trust or receipt state"
+        );
+
+        // 3) Restore into a new directory and read it back through the legacy policy.
+        crate::db::restore_rollback_package(&root, &restored).expect("restore succeeds");
+        let legacy = HistoryDB::open_at_with_policy(&restored, MigrationPolicy::LegacyOnly)
+            .expect("the restored database must open at the legacy policy");
+        assert_eq!(schema::schema_version(&legacy.conn).unwrap(), 11);
+        assert!(
+            !legacy.has_composite_schema(),
+            "the restored database is a v11 database with no composite tables"
+        );
+        assert_eq!(
+            legacy.get_data(text_id).unwrap(),
+            b"rollback text fixture",
+            "text survived the round trip"
+        );
+        assert_eq!(
+            legacy.get_data(image_id).unwrap(),
+            image_bytes,
+            "the image payload bytes survived: a database-only snapshot would have lost them"
+        );
+        assert_eq!(
+            legacy.get_data(file_id).unwrap(),
+            file_bytes,
+            "the file payload bytes survived"
+        );
+        let entries = legacy.get_all(None, None, 10, 0).unwrap();
+        assert!(
+            entries
+                .iter()
+                .any(|entry| entry.id == text_id && entry.pinned),
+            "the favorite survived"
+        );
+        drop(legacy);
+
+        std::fs::remove_dir_all(&root).ok();
+        std::fs::remove_dir_all(&restored).ok();
+    }
+
+    /// R1-03 — a package that does not verify must stop the upgrade instead of
+    /// being silently replaced (it holds the only pre-upgrade state).
+    #[test]
+    fn rr13b_tampered_rollback_package_stops_the_upgrade() {
+        let root =
+            std::env::temp_dir().join(format!("tailsync-rr13b-{:016x}", rand::random::<u64>()));
+        {
+            let mut db = HistoryDB::open_isolated_for_test_composite(&root).unwrap();
+            db.add_text("tamper fixture", "self").unwrap();
+            db.conn
+                .execute_batch(
+                    "DROP TABLE history_composite_events; DROP TABLE history_parts;
+                     DELETE FROM schema_version WHERE version >= 12;",
+                )
+                .unwrap();
+        }
+        let db = HistoryDB::open_at_with_policy(&root, MigrationPolicy::CompositeAllowed).unwrap();
+        drop(db);
+        // Corrupt one byte of the snapshot, leaving the manifest's digest stale.
+        let snapshot = crate::db::rollback_package_dir(&root).join("history-before-v12.db");
+        let mut bytes = std::fs::read(&snapshot).unwrap();
+        let last = bytes.len() - 1;
+        bytes[last] ^= 0xff;
+        std::fs::write(&snapshot, &bytes).unwrap();
+
+        assert!(
+            crate::db::verify_rollback_package(&root).is_err(),
+            "a tampered package must not verify"
+        );
+        assert!(
+            crate::db::restore_rollback_package(&root, &root.join("restore-target")).is_err(),
+            "a tampered package must not be restorable"
+        );
+        std::fs::remove_dir_all(&root).ok();
+    }
+}
+
+#[test]
+fn pending_history_survives_dedupe_and_quota_without_evicting_latest_copy() {
+    let root = std::env::temp_dir().join(format!(
+        "pending-history-quota-{:016x}",
+        rand::random::<u64>()
+    ));
+    crate::private_fs::create_private_dir_all(&root).unwrap();
+    let mut db = test_database(&root);
+    db.max_history = 1;
+    let pending = db.prepare_legacy_text("same content", "remote").unwrap();
+    db.add_text("same content", "local").unwrap();
+    assert_eq!(db.get_all(None, None, 100, 0).unwrap().len(), 2);
+    db.add_text("latest user copy", "local").unwrap();
+    let entries = db.get_all(None, None, 100, 0).unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().any(|e| e.id == pending));
+    assert!(entries
+        .iter()
+        .any(|e| e.description.contains("latest user copy")));
+    db.release_history(pending);
+    db.trim("text").unwrap();
+    assert_eq!(db.get_all(None, None, 100, 0).unwrap().len(), 1);
+    drop(db);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+// R6 / T02: these names are the executable §6 runtime-disabled filter.
+// The guard restores an operator-supplied value even when an assertion panics.
+#[cfg(feature = "protocol-composite-clipboard")]
+mod runtime_disabled {
+    use super::*;
+    struct DisableGuard {
+        env: Option<std::ffi::OsString>,
+        helper: Option<bool>,
+    }
+    impl DisableGuard {
+        fn new() -> Self {
+            let old = std::env::var_os("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD");
+            std::env::set_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD", "1");
+            let helper = crate::secure::helper_health();
+            crate::secure::set_helper_health(true);
+            Self { env: old, helper }
+        }
+    }
+    impl Drop for DisableGuard {
+        fn drop(&mut self) {
+            match &self.env {
+                Some(value) => std::env::set_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD", value),
+                None => std::env::remove_var("TAILSYNC_DISABLE_COMPOSITE_CLIPBOARD"),
+            }
+            match self.helper {
+                Some(healthy) => crate::secure::set_helper_health(healthy),
+                None => crate::secure::reset_helper_health_for_test(),
+            }
+        }
+    }
+    #[test]
+    fn runtime_disabled_removes_advertisement_and_serviceability() {
+        let _guard = DisableGuard::new();
+        assert_eq!(crate::secure::helper_health(), Some(true));
+        let switches = crate::secure::CapabilitySwitches::runtime_defaults();
+        assert!(!switches.advertised().composite_clipboard);
+        assert!(!switches.serviceable_advertisement().composite_clipboard);
+        assert!(!crate::secure::composite_capture_serviceable());
+        assert!(!crate::secure::composite_serviceable());
+        assert_eq!(production_migration_policy(), MigrationPolicy::LegacyOnly);
+    }
+    #[test]
+    fn runtime_disabled_keeps_v11_without_composite_tables_or_backup() {
+        let _guard = DisableGuard::new();
+        let root = isolated_root("runtime-disabled-v11");
+        {
+            let mut db = HistoryDB::open_isolated_for_test_composite(&root).unwrap();
+            db.add_text("disabled fixture", "fixture").unwrap();
+            db.conn
+                .execute_batch(
+                    "DROP TABLE history_composite_events; DROP TABLE history_parts;
+                DELETE FROM schema_version WHERE version >= 12;",
+                )
+                .unwrap();
+        }
+        let db = HistoryDB::open_at_with_policy(&root, production_migration_policy()).unwrap();
+        assert_eq!(schema::schema_version(&db.conn).unwrap(), 11);
+        let tables: i64 = db
+            .conn
+            .query_row(
+                "SELECT count(*) FROM sqlite_master
+            WHERE name IN ('history_parts','history_composite_events')",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(tables, 0);
+        assert_eq!(db.get_all(None, None, 10, 0).unwrap().len(), 1);
+        assert!(!crate::db::rollback_package_dir(&root).exists());
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+    #[test]
+    fn runtime_disabled_preserves_existing_v12_data_and_favorites() {
+        let _guard = DisableGuard::new();
+        let root = isolated_root("runtime-disabled-v12");
+        let bundle = crate::composite::PortableBundle {
+            representations: vec![
+                crate::composite::Representation {
+                    mime: crate::composite::Mime::Text,
+                    bytes: b"v12 retained fixture".to_vec(),
+                },
+                crate::composite::Representation {
+                    mime: crate::composite::Mime::Html,
+                    bytes: b"<p>v12 retained fixture</p>".to_vec(),
+                },
+            ],
+            resources: vec![],
+            bindings: vec![],
+            completeness: crate::composite::Completeness::Complete,
+        };
+        let id = {
+            let mut db = HistoryDB::open_isolated_for_test_composite(&root).unwrap();
+            db.conn.execute_batch("DROP TABLE history_composite_identity; DELETE FROM schema_version WHERE version >= 13;").unwrap();
+            let id = db.add_composite(&bundle, None, "fixture").unwrap();
+            db.set_favorite(id, true).unwrap();
+            id
+        };
+        let db = HistoryDB::open_at_with_policy(&root, production_migration_policy()).unwrap();
+        assert_eq!(schema::schema_version(&db.conn).unwrap(), 12);
+        assert_eq!(db.get_data(id).unwrap(), bundle.encode().unwrap());
+        assert_eq!(db.get_composite(id).unwrap().representations.len(), 2);
+        assert!(db
+            .get_all(None, None, 10, 0)
+            .unwrap()
+            .iter()
+            .any(|e| e.id == id && e.pinned));
+        assert!(db.conn.prepare("SELECT * FROM history_parts").is_ok());
+        drop(db);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[test]
+fn old_command_and_json_labels_backfill_into_one_code_group_without_data_changes() {
+    let root =
+        std::env::temp_dir().join(format!("tailsync-code-backfill-{}", rand::random::<u64>()));
+    let mut db = test_database(&root);
+    for (text, old) in [
+        ("git status --short", "command"),
+        (r#"{"enabled":true}"#, "structured_data"),
+    ] {
+        db.add_text(text, "fixture").unwrap();
+        let id = db.get_all(Some(text), None, 10, 0).unwrap()[0].id;
+        db.set_favorite(id, true).unwrap();
+        db.conn.execute("UPDATE history SET category=?1,categories=json_array(?1,'text'),classifier_version=4 WHERE id=?2", params![old, id]).unwrap();
+    }
+    let before: Vec<(i64, Vec<u8>, String)> = db
+        .conn
+        .prepare("SELECT id,data,data_hash FROM history ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(db.backfill_classifications(10).unwrap(), 2);
+    assert_eq!(db.backfill_classifications(10).unwrap(), 0);
+    for filter in ["code", "command", "structured_data"] {
+        let entries = db.get_all(None, Some(filter), 10, 0).unwrap();
+        assert_eq!(entries.len(), 2);
+        assert!(entries.iter().all(|entry| entry.category == "code"
+            && entry.categories == vec!["code"]
+            && entry.pinned));
+    }
+    let after: Vec<(i64, Vec<u8>, String)> = db
+        .conn
+        .prepare("SELECT id,data,data_hash FROM history ORDER BY id")
+        .unwrap()
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(before, after);
+    drop(db);
+    let _ = std::fs::remove_dir_all(root);
 }

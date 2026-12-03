@@ -1,0 +1,1145 @@
+Building for debugging...
+[1 / 13]
+[1 / 11]
+[3 / 13] TailSync-product
+[7 / 17] TailSync-product
+[9 / 19] TailSync
+[9 / 19] TailSync-product
+[14 / 25] TailSync-product
+[18 / 27] TailSync
+[18 / 27] TailSync-product
+[21 / 27] TailSyncTests-product
+[23 / 29] TailSyncTests-product
+[27 / 31] TailSyncTests-product
+[29 / 31] TailSyncTests-product
+Build complete! (6.56秒)
+Test Suite 'All tests' started at 2026-11-06 09:37:27.814.
+Test Suite 'TailSyncTests.xctest' started at 2026-11-06 09:37:27.815.
+Test Suite 'ApiClientCancellationTests' started at 2026-11-06 09:37:27.815.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testAudioControlsCarryTheSessionGenerationAndRejectMalformedSnapshots]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testAudioControlsCarryTheSessionGenerationAndRejectMalformedSnapshots]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testAuthenticatedSocketStableErrorsReachTheLocalizedClientBoundary]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testAuthenticatedSocketStableErrorsReachTheLocalizedClientBoundary]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testCancelledBeforeConnectionDoesNotCreateASocket]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testCancelledBeforeConnectionDoesNotCreateASocket]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testCanonicalSavePreservesAnUnsubmittedSliderAndDedicatedShortcutEdit]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testCanonicalSavePreservesAnUnsubmittedSliderAndDedicatedShortcutEdit]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testConnectionModeFailedSavePreservesLastServerSnapshot]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testConnectionModeFailedSavePreservesLastServerSnapshot]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testConnectionModeSaveDoesNotSendStaleSettingsAndUsesServerSnapshot]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testConnectionModeSaveDoesNotSendStaleSettingsAndUsesServerSnapshot]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncIntentKeepsPersistedStateAndReportsBothLocales]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncIntentKeepsPersistedStateAndReportsBothLocales]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncSaveRebasesKnownSettingsWhenReadbackFails]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncSaveRebasesKnownSettingsWhenReadbackFails]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncSaveRefreshesSettingsAfterDedicatedShortcutChange]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFailedSyncSaveRefreshesSettingsAfterDedicatedShortcutChange]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFiftyPreviewSwitchesReleaseTheirRealSocket]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testFiftyPreviewSwitchesReleaseTheirRealSocket]' passed (0.006 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLateCancellationCannotShutDownAReusedDescriptor]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLateCancellationCannotShutDownAReusedDescriptor]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLegacyAcknowledgedSyncIsNotRolledBackWhenReadbackFails]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLegacyAcknowledgedSyncIsNotRolledBackWhenReadbackFails]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLegacyDaemonTextPreviewErrorUsesJsonCompatibilityPath]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLegacyDaemonTextPreviewErrorUsesJsonCompatibilityPath]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesAcceptsMacOSPlatform]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesAcceptsMacOSPlatform]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesRejectsNonMacOSPlatform]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesRejectsNonMacOSPlatform]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesRejectsOldSchema]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testLocalCapabilitiesRejectsOldSchema]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testPagedHistoryReadCarriesRequestIdAndCancelsToRealEOF]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testPagedHistoryReadCarriesRequestIdAndCancelsToRealEOF]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testPairingStartWaitsPastTheDefaultLocalTimeout]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cbd0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc48a12f0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cbd0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc48a0de0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3cbd0>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cd90 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc4da2ee0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.ApiClientCancellationTests testPairingStartWaitsPastTheDefaultLocalTimeout]' passed (6.611 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testRepeatedSettingsSavesPreserveAnUneditedExternalField]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testRepeatedSettingsSavesPreserveAnUneditedExternalField]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testResourceArchiveUsesTheLongTimeoutAndKeepsPartialResultsHonest]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cd90 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc4da2c70 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3cd90>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.ApiClientCancellationTests testResourceArchiveUsesTheLongTimeoutAndKeepsPartialResultsHonest]' passed (3.206 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testRestoreDecodesSavedContentReportWithoutClaimingMissingImagesWereCopied]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testRestoreDecodesSavedContentReportWithoutClaimingMissingImagesWereCopied]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsFieldIntentCanRestoreAValueEqualToTheOldFallback]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsFieldIntentCanRestoreAValueEqualToTheOldFallback]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsPatchCarriesOnlyTheChangedEditableFields]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsPatchCarriesOnlyTheChangedEditableFields]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsPatchSendsOnlyIntentsAndReturnsTheCanonicalSnapshot]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSettingsPatchSendsOnlyIntentsAndReturnsTheCanonicalSnapshot]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSixtyFourMiBBinaryPreviewCompletesAtDeclaredLengthWithoutWaitingForEOF]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cd20 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc48950e0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSixtyFourMiBBinaryPreviewCompletesAtDeclaredLengthWithoutWaitingForEOF]' passed (2.049 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSourcePacketImportDecodesAnHonestPartialReport]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSourcePacketImportDecodesAnHonestPartialReport]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSourcePacketImportKeepsTargetAndCancellationIdentityOnTheSocket]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSourcePacketImportKeepsTargetAndCancellationIdentityOnTheSocket]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSyncSaveReturnsFreshSettingsAfterDedicatedShortcutChange]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSyncSaveReturnsFreshSettingsAfterDedicatedShortcutChange]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSyncToggleKeepsUsingTheDedicatedCommand]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testSyncToggleKeepsUsingTheDedicatedCommand]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ApiClientCancellationTests testThumbnailRetriesStableBusyEnvelopeWithoutDependingOnDisplayLanguage]' started.
+Test Case '-[TailSyncTests.ApiClientCancellationTests testThumbnailRetriesStableBusyEnvelopeWithoutDependingOnDisplayLanguage]' passed (0.051 seconds).
+Test Suite 'ApiClientCancellationTests' passed at 2026-11-06 09:37:39.754.
+	 Executed 30 tests, with 0 failures (0 unexpected) in 11.937 (11.939) seconds
+Test Suite 'AppBehaviorTests' started at 2026-11-06 09:37:39.754.
+Test Case '-[TailSyncTests.AppBehaviorTests testApiServerErrorsPreserveTheirDiagnosticMessage]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testApiServerErrorsPreserveTheirDiagnosticMessage]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testArrivalNotificationsContainOnlyLocalizedTypeAndSourceAndArePassive]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testArrivalNotificationsContainOnlyLocalizedTypeAndSourceAndArePassive]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testChangingLanguagePublishesTheLocaleChangeNotification]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testChangingLanguagePublishesTheLocaleChangeNotification]' passed (0.034 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testConfigureApplicationMenuRedirectsSettingsKeyEquivalent]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testConfigureApplicationMenuRedirectsSettingsKeyEquivalent]' passed (0.006 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testConnectionsMenuActionAndLocalizationStrings]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testConnectionsMenuActionAndLocalizationStrings]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testDaemonRecoveryStartsAfterReadinessAndResetsOnEveryLaunch]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testDaemonRecoveryStartsAfterReadinessAndResetsOnEveryLaunch]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testDaemonShutdownPolicyKeepsInteractiveExitUnderTwoSeconds]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testDaemonShutdownPolicyKeepsInteractiveExitUnderTwoSeconds]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewStringsExistInBothSupportedLanguages]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewStringsExistInBothSupportedLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetHandlesStandaloneAndMissingRows]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetHandlesStandaloneAndMissingRows]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetUsesFirstFileForCollapsedBatch]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetUsesFirstFileForCollapsedBatch]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetUsesFocusedFileWhenBatchExpanded]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testHistoryPreviewTargetUsesFocusedFileWhenBatchExpanded]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testInteractiveContentDoesNotMakeTheWindowDraggable]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testInteractiveContentDoesNotMakeTheWindowDraggable]' passed (0.021 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testIrohOnlyConnectionModeDecodesWithoutFallingBack]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testIrohOnlyConnectionModeDecodesWithoutFallingBack]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testIrohRouteRttCapabilityDefaultsAndExplicitValues]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testIrohRouteRttCapabilityDefaultsAndExplicitValues]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testKeychainAuthorizationWaitAndDeniedStartupDoNotTriggerRelaunches]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testKeychainAuthorizationWaitAndDeniedStartupDoNotTriggerRelaunches]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testNotificationCursorRecoveryDetectsGapsAndRestarts]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testNotificationCursorRecoveryDetectsGapsAndRestarts]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testPairingRejectionsExplainHowToOpenTheOtherDevice]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testPairingRejectionsExplainHowToOpenTheOtherDevice]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testPairingStatusPollingDoesNotDependOnSwiftUISceneActivity]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testPairingStatusPollingDoesNotDependOnSwiftUISceneActivity]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testPeerLatencyPlanDeduplicatesRepeatedRouteIdentifiers]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testPeerLatencyPlanDeduplicatesRepeatedRouteIdentifiers]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testPeerLatencyPlanPreservesCoreRouteOrder]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testPeerLatencyPlanPreservesCoreRouteOrder]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testSettingsRedirectKeepsTheStatusItemWindowOpen]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testSettingsRedirectKeepsTheStatusItemWindowOpen]' passed (0.008 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testSingleInstanceLockAllowsOnlyOneOwner]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testSingleInstanceLockAllowsOnlyOneOwner]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testStatusMenuOpensHistoryForAppKitDefinedLeftClick]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testStatusMenuOpensHistoryForAppKitDefinedLeftClick]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testTerminationPreventsAllDaemonActivity]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testTerminationPreventsAllDaemonActivity]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testThemeVersionConfirmationStringsExistInBothSupportedLanguages]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testThemeVersionConfirmationStringsExistInBothSupportedLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.AppBehaviorTests testUnknownConnectionModeFallsBackToAutomatic]' started.
+Test Case '-[TailSyncTests.AppBehaviorTests testUnknownConnectionModeFallsBackToAutomatic]' passed (0.000 seconds).
+Test Suite 'AppBehaviorTests' passed at 2026-11-06 09:37:39.827.
+	 Executed 26 tests, with 0 failures (0 unexpected) in 0.072 (0.073) seconds
+Test Suite 'CompositeRestoreLocalizationTests' started at 2026-11-06 09:37:39.827.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testACaptureThatCouldNotBeSavedIsExplained]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testACaptureThatCouldNotBeSavedIsExplained]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testEveryRestoreCodeIsLocalisedInBothLanguages]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testEveryRestoreCodeIsLocalisedInBothLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testIncompleteResourcesPointsAtTheBackupCopyEntries]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testIncompleteResourcesPointsAtTheBackupCopyEntries]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testNegotiatedSocketErrorsKeepRestoreIdentityAndLocaliseIt]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testNegotiatedSocketErrorsKeepRestoreIdentityAndLocaliseIt]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testOnlyPublishedIsPresentedAsACompletedCopy]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testOnlyPublishedIsPresentedAsACompletedCopy]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testTheAdvancedSubmenuAndResourceStatusLabelsAreLocalised]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testTheAdvancedSubmenuAndResourceStatusLabelsAreLocalised]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testTheRecopyActionIsLocalised]' started.
+Test Case '-[TailSyncTests.CompositeRestoreLocalizationTests testTheRecopyActionIsLocalised]' passed (0.000 seconds).
+Test Suite 'CompositeRestoreLocalizationTests' passed at 2026-11-06 09:37:39.828.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'CompositeRestoreMenuTests' started at 2026-11-06 09:37:39.828.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testAdvancedSubmenuStaysForIncompleteRichOrLiveRevoke]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testAdvancedSubmenuStaysForIncompleteRichOrLiveRevoke]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testAnItemWithNothingToOfferShowsNoMenu]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testAnItemWithNothingToOfferShowsNoMenu]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testDamagedOrTruncatedStatesAreNotMasked]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testDamagedOrTruncatedStatesAreNotMasked]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testExplicitRestoreFormatsFollowAvailableRepresentations]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testExplicitRestoreFormatsFollowAvailableRepresentations]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testExternalReferencesShowResourcesMissingInsteadOfGenericIncomplete]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testExternalReferencesShowResourcesMissingInsteadOfGenericIncomplete]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testLiveRevokeRemainsAvailableAfterArchivalCompletes]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testLiveRevokeRemainsAvailableAfterArchivalCompletes]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testMaintenanceEntriesStayAvailableForIncompleteHtml]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testMaintenanceEntriesStayAvailableForIncompleteHtml]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testMaintenanceEntriesStayUnavailableForNativeOnlyAndCompleteItems]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testMaintenanceEntriesStayUnavailableForNativeOnlyAndCompleteItems]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testSavedImagesDoNotShowMissingResourcesForOtherExternalDependencies]' started.
+Test Case '-[TailSyncTests.CompositeRestoreMenuTests testSavedImagesDoNotShowMissingResourcesForOtherExternalDependencies]' passed (0.000 seconds).
+Test Suite 'CompositeRestoreMenuTests' passed at 2026-11-06 09:37:39.829.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'ConfigurationIsolationTests' started at 2026-11-06 09:37:39.829.
+Test Case '-[TailSyncTests.ConfigurationIsolationTests testIsolatedGUIReadsTheSameRootAsDaemon]' started.
+Test Case '-[TailSyncTests.ConfigurationIsolationTests testIsolatedGUIReadsTheSameRootAsDaemon]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ConfigurationIsolationTests testNormalLaunchKeepsTheExistingConfigurationPath]' started.
+Test Case '-[TailSyncTests.ConfigurationIsolationTests testNormalLaunchKeepsTheExistingConfigurationPath]' passed (0.000 seconds).
+Test Suite 'ConfigurationIsolationTests' passed at 2026-11-06 09:37:39.829.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'DocumentPreviewContractTests' started at 2026-11-06 09:37:39.829.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testControlledDocumentSurvivesBinaryTransportModelSplit]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testControlledDocumentSurvivesBinaryTransportModelSplit]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testFrameHeaderRejectsMetadataBeyondTheSharedBudget]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testFrameHeaderRejectsMetadataBeyondTheSharedBudget]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testOwnerGenerationRequestAndEntryMismatchFailClosed]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testOwnerGenerationRequestAndEntryMismatchFailClosed]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testSharedDocumentCorpusMatchesTheGeneratedDecoder]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cd20 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc4894c30 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3cd20>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testSharedDocumentCorpusMatchesTheGeneratedDecoder]' passed (0.649 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testSharedFrameMetadataCorpusMatchesTheRealDecoder]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testSharedFrameMetadataCorpusMatchesTheRealDecoder]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUnclaimedAssetsAndTrailingBytesFailClosed]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUnclaimedAssetsAndTrailingBytesFailClosed]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUnknownModelVersionAndInvalidUnionFailClosed]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUnknownModelVersionAndInvalidUnionFailClosed]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUppercaseMetadataDigestCannotBypassAssetPayloadValidation]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUppercaseMetadataDigestCannotBypassAssetPayloadValidation]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUTF8ByteAndBlockCapsUseGeneratedProductionDecoder]' started.
+Test Case '-[TailSyncTests.DocumentPreviewContractTests testUTF8ByteAndBlockCapsUseGeneratedProductionDecoder]' passed (0.039 seconds).
+Test Suite 'DocumentPreviewContractTests' passed at 2026-11-06 09:37:40.520.
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.690 (0.691) seconds
+Test Suite 'FilterBarRenderTests' started at 2026-11-06 09:37:40.520.
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderBuiltinThemeCardsWithDistinctPresentations]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderBuiltinThemeCardsWithDistinctPresentations]' passed (0.066 seconds).
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderCustomDateRangeRow]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderCustomDateRangeRow]' passed (0.060 seconds).
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderFilterBarAtSupportedWindowWidths]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderFilterBarAtSupportedWindowWidths]' passed (0.069 seconds).
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderFilterMenuBodies]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testRenderFilterMenuBodies]' passed (0.027 seconds).
+Test Case '-[TailSyncTests.FilterBarRenderTests testSearchLayoutExpandsForDisplayTypographyAndAccessibilityScale]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testSearchLayoutExpandsForDisplayTypographyAndAccessibilityScale]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.FilterBarRenderTests testSearchTextFieldUsesNativePromptAndFontAwareBaselineAtMaximumAccessibilityScale]' started.
+Test Case '-[TailSyncTests.FilterBarRenderTests testSearchTextFieldUsesNativePromptAndFontAwareBaselineAtMaximumAccessibilityScale]' passed (0.002 seconds).
+Test Suite 'FilterBarRenderTests' passed at 2026-11-06 09:37:40.745.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.224 (0.225) seconds
+Test Suite 'GlobalShortcutTests' started at 2026-11-06 09:37:40.745.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyMentionsRestoreFailures]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyMentionsRestoreFailures]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyReregistersAnUnchangedShortcutWithoutPersisting]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyReregistersAnUnchangedShortcutWithoutPersisting]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyRestoresThePreviousShortcutWhenPersistenceFails]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyRestoresThePreviousShortcutWhenPersistenceFails]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyRestoresThePreviousShortcutWhenRegistrationConflicts]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplyRestoresThePreviousShortcutWhenRegistrationConflicts]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplySucceedsAndRegistersOnlyTheNewShortcut]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testApplySucceedsAndRegistersOnlyTheNewShortcut]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testCapturedKeysRoundTripThroughTheParser]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testCapturedKeysRoundTripThroughTheParser]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testFailedShortcutRegistrationCanBeCancelledWithEscape]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testFailedShortcutRegistrationCanBeCancelledWithEscape]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testFormatsStoredShortcutsUsingMacKeyboardSymbols]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testFormatsStoredShortcutsUsingMacKeyboardSymbols]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testNumpadEightAndNineUseTheirCarbonKeyCodes]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testNumpadEightAndNineUseTheirCarbonKeyCodes]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testParsesDigitAndFunctionKeys]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testParsesDigitAndFunctionKeys]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testParsesTheDefaultCombination]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testParsesTheDefaultCombination]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testRejectsMultipleMainKeys]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testRejectsMultipleMainKeys]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testRejectsUnsupportedKeysAndModifiers]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testRejectsUnsupportedKeysAndModifiers]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testRequiresAtLeastOneModifier]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testRequiresAtLeastOneModifier]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.GlobalShortcutTests testResetUsesTheModelShortcutDefaults]' started.
+Test Case '-[TailSyncTests.GlobalShortcutTests testResetUsesTheModelShortcutDefaults]' passed (0.000 seconds).
+Test Suite 'GlobalShortcutTests' passed at 2026-11-06 09:37:40.749.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.003 (0.004) seconds
+Test Suite 'HistoryBatchPresentationTests' started at 2026-11-06 09:37:40.749.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testCompleteSingleFileHasNoGroupHeaderEvenWithBatchID]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testCompleteSingleFileHasNoGroupHeaderEvenWithBatchID]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testFilteredMultiFileBatchKeepsHeaderWithOneVisibleFile]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testFilteredMultiFileBatchKeepsHeaderWithOneVisibleFile]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testIncompleteBatchKeepsWarningWithOneReceivedFile]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testIncompleteBatchKeepsWarningWithOneReceivedFile]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testLegacyMultiFileBatchUsesVisibleRowsWhenCountsAreMissing]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testLegacyMultiFileBatchUsesVisibleRowsWhenCountsAreMissing]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testLegacySingleFileWithoutCountsHasNoGroupHeader]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testLegacySingleFileWithoutCountsHasNoGroupHeader]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testMultiFileBatchHeaderAppearsOnlyAtStart]' started.
+Test Case '-[TailSyncTests.HistoryBatchPresentationTests testMultiFileBatchHeaderAppearsOnlyAtStart]' passed (0.000 seconds).
+Test Suite 'HistoryBatchPresentationTests' passed at 2026-11-06 09:37:40.749.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HistoryCategoryCompatibilityTests' started at 2026-11-06 09:37:40.749.
+Test Case '-[TailSyncTests.HistoryCategoryCompatibilityTests testLegacyTechnicalLabelsDecodeAsOneCodeCategory]' started.
+Test Case '-[TailSyncTests.HistoryCategoryCompatibilityTests testLegacyTechnicalLabelsDecodeAsOneCodeCategory]' passed (0.000 seconds).
+Test Suite 'HistoryCategoryCompatibilityTests' passed at 2026-11-06 09:37:40.749.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'HistoryFormatRoundtripTests' started at 2026-11-06 09:37:40.749.
+Test Case '-[TailSyncTests.HistoryFormatRoundtripTests testNativeHistoryFramesReachTheirActualRenderers]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Tests/TailSyncTests/HistoryFormatRoundtripTests.swift:20: -[TailSyncTests.HistoryFormatRoundtripTests testNativeHistoryFramesReachTheirActualRenderers] : Test skipped - Opt-in acceptance: run the Rust native format matrix first
+Test Case '-[TailSyncTests.HistoryFormatRoundtripTests testNativeHistoryFramesReachTheirActualRenderers]' skipped (0.001 seconds).
+Test Suite 'HistoryFormatRoundtripTests' passed at 2026-11-06 09:37:40.750.
+	 Executed 1 test, with 1 test skipped and 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HistoryKeyboardIntegrationTests' started at 2026-11-06 09:37:40.750.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testBoundaryPagingAndPageZeroUpReturnToSearch]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testBoundaryPagingAndPageZeroUpReturnToSearch]' passed (0.257 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteDeletesSelectedRowOnceAndKeepsAdjacentSelection]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteDeletesSelectedRowOnceAndKeepsAdjacentSelection]' passed (0.178 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteFailureKeepsSelectionAndAllowsRetry]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteFailureKeepsSelectionAndAllowsRetry]' passed (0.278 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeletePreservesSearchEditingCompositionAndStaleQuery]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeletePreservesSearchEditingCompositionAndStaleQuery]' passed (0.288 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteProtectsFavoritesAndUsesFavoritesDeletion]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCommandDeleteProtectsFavoritesAndUsesFavoritesDeletion]' passed (0.330 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCoveredHostKeepsPreviewOpenAndFollowingSelectionForBothCollections]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cef0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc48fc3f0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testCoveredHostKeepsPreviewOpenAndFollowingSelectionForBothCollections]' passed (0.735 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testDisappearingViewCancelsTheInFlightRead]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testDisappearingViewCancelsTheInFlightRead]' passed (0.275 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testFailedPageKeepsOldPageUsableAndNumberTargetsOldRows]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testFailedPageKeepsOldPageUsableAndNumberTargetsOldRows]' passed (0.138 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testFavoritesKeepsSearchFocusAndDoesNotEnableNewShortcuts]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testFavoritesKeepsSearchFocusAndDoesNotEnableNewShortcuts]' passed (0.105 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenDebounceDoesNotStartAReadAndReopensAtPageZero]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenDebounceDoesNotStartAReadAndReopensAtPageZero]' passed (0.469 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenPagingReadResumesTheRequestedPage]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenPagingReadResumesTheRequestedPage]' passed (0.128 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenWindowCancelsTheInFlightRead]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHiddenWindowCancelsTheInFlightRead]' passed (0.286 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHistoryStartsInListAndFReturnsToSearchWithoutTakingDigits]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testHistoryStartsInListAndFReturnsToSearchWithoutTakingDigits]' passed (0.074 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLateNonCooperativeQueryCannotInstallResults]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cef0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc48fc5d0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/FDE23FFE-9E6E-4078-A12E-DCCB64A75092/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3cef0>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLateNonCooperativeQueryCannotInstallResults]' passed (1.204 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLateQueryResponseCannotReplaceNewerResults]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLateQueryResponseCannotReplaceNewerResults]' passed (1.015 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLeftRightSelectPageFirstAndBlockNumbersUntilPageCommits]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cda0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3bc21c0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testLeftRightSelectPageFirstAndBlockNumbersUntilPageCommits]' passed (0.179 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testNumberingExcludesCollapsedBatchFilesAndRestartsOnNextPage]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testNumberingExcludesCollapsedBatchFilesAndRestartsOnNextPage]' passed (0.198 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testNumberRestoresCorrespondingStableIDAndSharesTheRestoreLock]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testNumberRestoresCorrespondingStableIDAndSharesTheRestoreLock]' passed (0.101 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testPreviewFollowsSelectionWithoutStealingFocusAndEscapeClosesItFirst]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testPreviewFollowsSelectionWithoutStealingFocusAndEscapeClosesItFirst]' passed (0.227 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testRealHistoryViewFirstDownArrowSearchAndRestoreLock]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testRealHistoryViewFirstDownArrowSearchAndRestoreLock]' passed (0.210 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testRestoreFailureKeepsQueryAndStableSelectionAndAllowsRetry]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testRestoreFailureKeepsQueryAndStableSelectionAndAllowsRetry]' passed (0.222 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testStartingTourReplacesLoadedRealRowsAndNeverRestoresOrDeletesThem]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testStartingTourReplacesLoadedRealRowsAndNeverRestoresOrDeletesThem]' passed (0.322 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTabFromListEntersDeepReadPreviewForTheSelectedRow]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTabFromListEntersDeepReadPreviewForTheSelectedRow]' passed (0.100 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTourDiscardsARealQueryThatCompletesAfterModeChanges]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3cda0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3bc2760 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3cda0>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTourDiscardsARealQueryThatCompletesAfterModeChanges]' passed (0.981 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTypedQueryCannotRestoreOldRowsDuringDebounceOrFailedRequest]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTypedQueryCannotRestoreOldRowsDuringDebounceOrFailedRequest]' passed (0.313 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTypingCancelsTheInFlightReadBeforeTheDebounceReplacement]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardIntegrationTests testTypingCancelsTheInFlightReadBeforeTheDebounceReplacement]' passed (0.523 seconds).
+Test Suite 'HistoryKeyboardIntegrationTests' passed at 2026-11-06 09:37:49.892.
+	 Executed 26 tests, with 0 failures (0 unexpected) in 9.140 (9.142) seconds
+Test Suite 'HistoryKeyboardNavigationTests' started at 2026-11-06 09:37:49.892.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCaretAndRowFocusResolveBuiltInAndCustomThemeTokens]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCaretAndRowFocusResolveBuiltInAndCustomThemeTokens]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandDeleteRequiresOnlyCommandAndSuppressesHeldKey]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandDeleteRequiresOnlyCommandAndSuppressesHeldKey]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingForNavigationAndRestoreKeys]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingForNavigationAndRestoreKeys]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingKeepsArrowRepeatButSuppressesRepeatedSpace]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingKeepsArrowRepeatButSuppressesRepeatedSpace]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingRejectsTypingAndUnownedModifierCombinations]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testCommandEventMappingRejectsTypingAndUnownedModifierCombinations]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testFocusSearchAndListChangeActualWindowFirstResponder]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testFocusSearchAndListChangeActualWindowFirstResponder]' passed (0.007 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testListShortcutsDoNotInterceptSearchFieldEditing]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testListShortcutsDoNotInterceptSearchFieldEditing]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testListShortcutsParseDigitsNumpadSearchAndPagesWithoutRepeats]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testListShortcutsParseDigitsNumpadSearchAndPagesWithoutRepeats]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testMarkedTextIsHardGateForEverySearchDelegateCommand]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testMarkedTextIsHardGateForEverySearchDelegateCommand]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeFieldEditorDispatchesUpDownReturnAndEscapeToHandler]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeFieldEditorDispatchesUpDownReturnAndEscapeToHandler]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeFieldEditorSpaceRemainsSearchTextRatherThanPreview]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeFieldEditorSpaceRemainsSearchTextRatherThanPreview]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchDownTransfersFirstResponderWithoutSkippingFirstID]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchDownTransfersFirstResponderWithoutSkippingFirstID]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchFieldUsesThemeColorForInsertionPoint]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchFieldUsesThemeColorForInsertionPoint]' passed (0.004 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchSelectionUsesThemeAndRestoresSharedEditorDefaults]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testNativeSearchSelectionUsesThemeAndRestoresSharedEditorDefaults]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcileFallsBackWhenSelectedIDDisappearsAndClearsEmptyResults]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcileFallsBackWhenSelectedIDDisappearsAndClearsEmptyResults]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcileInitiallySelectsFirstStableIDWithoutChangingFocus]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcileInitiallySelectsFirstStableIDWithoutChangingFocus]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcilePreservesStableIDAcrossRefreshReorderAndFiltering]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testReconcilePreservesStableIDAcrossRefreshReorderAndFiltering]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSearchDelegateConsumesOnlyOwnedCommandsWithoutMarkedText]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSearchDelegateConsumesOnlyOwnedCommandsWithoutMarkedText]' passed (0.005 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSearchDelegateWithoutHandlerFallsBackOnlyForReturn]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSearchDelegateWithoutHandlerFallsBackOnlyForReturn]' passed (0.004 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSessionDoesNotRetainNativeResponders]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testSessionDoesNotRetainNativeResponders]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testThemeChangeUpdatesActiveEditorWithoutChangingCompositionOrSelection]' started.
+Test Case '-[TailSyncTests.HistoryKeyboardNavigationTests testThemeChangeUpdatesActiveEditorWithoutChangingCompositionOrSelection]' passed (0.005 seconds).
+Test Suite 'HistoryKeyboardNavigationTests' passed at 2026-11-06 09:37:49.948.
+	 Executed 21 tests, with 0 failures (0 unexpected) in 0.055 (0.057) seconds
+Test Suite 'HistoryPreviewBinaryTests' started at 2026-11-06 09:37:49.948.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testDecodesAValidTextFrame]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testDecodesAValidTextFrame]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testDecodesRawRgbaDimensionsForAnImageFrame]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testDecodesRawRgbaDimensionsForAnImageFrame]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testLegacyPreviewFallbackOnlyAcceptsAnExplicitUnknownCommand]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testLegacyPreviewFallbackOnlyAcceptsAnExplicitUnknownCommand]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRejectsAFrameWithMismatchedPayloadLength]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRejectsAFrameWithMismatchedPayloadLength]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRejectsMalformedMetadataBeforeReceivingPayload]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRejectsMalformedMetadataBeforeReceivingPayload]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRequestIdentityAndTrailingBytesAreRejected]' started.
+Test Case '-[TailSyncTests.HistoryPreviewBinaryTests testRequestIdentityAndTrailingBytesAreRejected]' passed (0.000 seconds).
+Test Suite 'HistoryPreviewBinaryTests' passed at 2026-11-06 09:37:49.949.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HistoryPreviewDocumentReadingTests' started at 2026-11-06 09:37:49.950.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testComfortableReadingWidthTracksWindowResizing]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testComfortableReadingWidthTracksWindowResizing]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testDocumentSearchBoundsMatchRetention]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testDocumentSearchBoundsMatchRetention]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testReadingChangesKeepSelectionAndDoNotReturnLongDocumentsToTheTop]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testReadingChangesKeepSelectionAndDoNotReturnLongDocumentsToTheTop]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testSavedTextSizeUpdatesTheNativeDocumentWithoutHidingTheToolbar]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testSavedTextSizeUpdatesTheNativeDocumentWithoutHidingTheToolbar]' passed (0.145 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testSearchNavigatesUnicodeMatchesAndSurvivesReadingChanges]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testSearchNavigatesUnicodeMatchesAndSurvivesReadingChanges]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testTextSizePreservesHeadingRatiosLinksTablesAndImageAttachments]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentReadingTests testTextSizePreservesHeadingRatiosLinksTablesAndImageAttachments]' passed (0.001 seconds).
+Test Suite 'HistoryPreviewDocumentReadingTests' passed at 2026-11-06 09:37:50.146.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.196 (0.196) seconds
+Test Suite 'HistoryPreviewDocumentTests' started at 2026-11-06 09:37:50.146.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testBudgetNoticeSurvivesLaterSmallImageAndUnavailablePlacement]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testBudgetNoticeSurvivesLaterSmallImageAndUnavailablePlacement]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCancellationBurstCoalescesInsteadOfBuildingAnUnboundedTaskChain]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCancellationBurstCoalescesInsteadOfBuildingAnUnboundedTaskChain]' passed (0.600 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCancelledMaterializerHoldsItsAdmissionUntilActualWorkerExit]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3ff50 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3991170 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCancelledMaterializerHoldsItsAdmissionUntilActualWorkerExit]' passed (0.226 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCloseCancelsTheActiveDocumentRequestAndClearsState]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCloseCancelsTheActiveDocumentRequestAndClearsState]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCodeQuoteAndLinkRunsPreserveTheOriginalText]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCodeQuoteAndLinkRunsPreserveTheOriginalText]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testControlledDocumentKeepsTextStylesOrderAndEmptyTableCells]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testControlledDocumentKeepsTextStylesOrderAndEmptyTableCells]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCorruptAssetBytesDegradeToAPlaceholderWithADecodeWarning]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testCorruptAssetBytesDegradeToAPlaceholderWithADecodeWarning]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentItemInstallsOnlyAfterBackendValidation]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentItemInstallsOnlyAfterBackendValidation]' passed (0.011 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentLinkDelegateConsumesAnOpenerFailureWithoutDefaultRetry]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentLinkDelegateConsumesAnOpenerFailureWithoutDefaultRetry]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentTextViewAndAccessibilityDeclarationsAreReadOnlyAndTestable]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDocumentTextViewAndAccessibilityDeclarationsAreReadOnlyAndTestable]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDuplicatePartialReasonsCollapseToASingleNotice]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testDuplicatePartialReasonsCollapseToASingleNotice]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testGenerationStaysMonotonicAcrossViewModelRecreation]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testGenerationStaysMonotonicAcrossViewModelRecreation]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHeadingLevelsClampIntoTheThreeReadingLevels]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHeadingLevelsClampIntoTheThreeReadingLevels]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHeadingQuoteCodeAndListDepthProduceReadingSemantics]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHeadingQuoteCodeAndListDepthProduceReadingSemantics]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHighlightUsesReadableContrastAndKeepsExplicitColours]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHighlightUsesReadableContrastAndKeepsExplicitColours]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHistoryRefreshChecksTheSavedStampBeforeReloadingWithoutRestoring]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testHistoryRefreshChecksTheSavedStampBeforeReloadingWithoutRestoring]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testInvalidBackendValidationFailsClosedWithoutInstall]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testInvalidBackendValidationFailsClosedWithoutInstall]' passed (0.012 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testKnownNoticeStylesMatchTheWindowsRenderer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testKnownNoticeStylesMatchTheWindowsRenderer]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testLateMissingCapabilityCannotLoadLegacyOrClearNewRequest]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testLateMissingCapabilityCannotLoadLegacyOrClearNewRequest]' passed (0.130 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testLateSavedStampValidationDoesNotResurrectAClosedPreview]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testLateSavedStampValidationDoesNotResurrectAClosedPreview]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testMissingCapabilityFallsBackToTheLegacyTextPath]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testMissingCapabilityFallsBackToTheLegacyTextPath]' passed (0.011 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testMissingReadingFieldsKeepTheLegacyLayout]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testMissingReadingFieldsKeepTheLegacyLayout]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testNativeAnalysisUnavailableIsABodyLossWarning]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testNativeAnalysisUnavailableIsABodyLossWarning]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testNestedOrderedListResumesItsParentCounter]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testNestedOrderedListResumesItsParentCounter]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOrderedListRestartsAfterBulletGroupLikeTheWindowsRenderer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOrderedListRestartsAfterBulletGroupLikeTheWindowsRenderer]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOrdinaryExplicitColoursRemainReadableAcrossAppearanceChanges]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOrdinaryExplicitColoursRemainReadableAcrossAppearanceChanges]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOwnerReachesTheDocumentRequest]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testOwnerReachesTheDocumentRequest]' passed (0.011 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testPlaceholderCopySeparatesUnsavedImagesFromUnrenderableOnes]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testPlaceholderCopySeparatesUnsavedImagesFromUnrenderableOnes]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRealWarningsSurviveForMissingImageTruncationStructureBudgetAndProvenance]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRealWarningsSurviveForMissingImageTruncationStructureBudgetAndProvenance]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRepeatedPlacementsAreChargedIndividuallyAndDegradeToPlaceholders]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRepeatedPlacementsAreChargedIndividuallyAndDegradeToPlaceholders]' passed (0.025 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRetainedQuotaIncludesModelAndDecodedPlacements]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testRetainedQuotaIncludesModelAndDecodedPlacements]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSafeDocumentLinkPolicyRejectsUnsafeTargets]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSafeDocumentLinkPolicyRejectsUnsafeTargets]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSafeLinkIsAttachedAndOpensOnlyThroughTheInjectedOpener]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSafeLinkIsAttachedAndOpensOnlyThroughTheInjectedOpener]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSamePartialCodeKeepsDistinctDetails]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSamePartialCodeKeepsDistinctDetails]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSavedResourceNotificationDuringLoadingIsAppliedAfterTheCandidateSettles]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testSavedResourceNotificationDuringLoadingIsAppliedAfterTheCandidateSettles]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testStaleDocumentResultNeverInstallsAndSendsCancel]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testStaleDocumentResultNeverInstallsAndSendsCancel]' passed (0.033 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testStylesPartialAloneRaisesOnlyASimplificationDiagnostic]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testStylesPartialAloneRaisesOnlyASimplificationDiagnostic]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnavailableFirstImageKeepsItsPlaceholderWithoutPromotingTheSecond]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnavailableFirstImageKeepsItsPlaceholderWithoutPromotingTheSecond]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnknownPartialCodeStaysReachableAsADiagnostic]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnknownPartialCodeStaysReachableAsADiagnostic]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnreadableExplicitHighlightColoursChangeOnlyThePreview]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnreadableExplicitHighlightColoursChangeOnlyThePreview]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnreportedImageAvailabilityStillRaisesAWarning]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnreportedImageAvailabilityStillRaisesAWarning]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnsupportedMarkupStaysAWarningEvenWhenStylesWereSimplified]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnsupportedMarkupStaysAWarningEvenWhenStylesWereSimplified]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnsupportedRunsAndStylesPartialProduceHonestNotices]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testUnsupportedRunsAndStylesPartialProduceHonestNotices]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testWarningSummaryKeysDeduplicateRepeatedCategories]' started.
+Test Case '-[TailSyncTests.HistoryPreviewDocumentTests testWarningSummaryKeysDeduplicateRepeatedCategories]' passed (0.000 seconds).
+Test Suite 'HistoryPreviewDocumentTests' passed at 2026-11-06 09:37:51.358.
+	 Executed 44 tests, with 0 failures (0 unexpected) in 1.210 (1.212) seconds
+Test Suite 'HistoryPreviewKeyboardWindowTests' started at 2026-11-06 09:37:51.358.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableFieldKeepsPlainReturnButCommandReturnUsesHostRestore]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Tests/TailSyncTests/HistoryPreviewKeyboardWindowTests.swift:212: warning: -[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableFieldKeepsPlainReturnButCommandReturnUsesHostRestore] : Adding '<private>' as a subview of NSHostingController.view is not supported and may result in a broken view hierarchy. Add your view above NSHostingController.view in a common superview or insert it into your SwiftUI content in a NSViewRepresentable instead.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableFieldKeepsPlainReturnButCommandReturnUsesHostRestore]' passed (0.265 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableMarkedTextDefersReturnCommandReturnEscapeAndNavigation]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Tests/TailSyncTests/HistoryPreviewKeyboardWindowTests.swift:245: warning: -[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableMarkedTextDefersReturnCommandReturnEscapeAndNavigation] : Adding '<private>' as a subview of NSHostingController.view is not supported and may result in a broken view hierarchy. Add your view above NSHostingController.view in a common superview or insert it into your SwiftUI content in a NSViewRepresentable instead.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEditableMarkedTextDefersReturnCommandReturnEscapeAndNavigation]' passed (0.056 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEscapeClosesPreviewReturnsKeyToHostAndInvokesOnReturn]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testEscapeClosesPreviewReturnsKeyToHostAndInvokesOnReturn]' passed (0.060 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusEntersRenderedReadOnlyContentForDeepReading]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusEntersRenderedReadOnlyContentForDeepReading]' passed (0.054 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusShowsAllocatedWindowEvenWhenNotYetVisible]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusShowsAllocatedWindowEvenWhenNotYetVisible]' passed (0.064 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusWhileLoadingEntersContentWhenItArrives]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testFocusWhileLoadingEntersContentWhenItArrives]' passed (0.169 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testHostedRestoreStateSuppressesReturnWhileRestoringAndAllowsRetry]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testHostedRestoreStateSuppressesReturnWhileRestoringAndAllowsRetry]' passed (0.056 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testNativeKeyOwnershipAcrossPassivePresentationFocusAndEscape]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Tests/TailSyncTests/HistoryPreviewKeyboardWindowTests.swift:30: -[TailSyncTests.HistoryPreviewKeyboardWindowTests testNativeKeyOwnershipAcrossPassivePresentationFocusAndEscape] : Test skipped - Native key-window ownership requires an active GUI test host; opt in with TAILSYNC_GUI_FOCUS_TESTS=1 for real-machine acceptance
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testNativeKeyOwnershipAcrossPassivePresentationFocusAndEscape]' skipped (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testNativeWindowCloseDisposesSensitiveContentAndHostedRestore]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testNativeWindowCloseDisposesSensitiveContentAndHostedRestore]' passed (0.060 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testOwnerSwitchIsolatesFocusRestoreReturnStateAndClose]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testOwnerSwitchIsolatesFocusRestoreReturnStateAndClose]' passed (0.105 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPassivePresentationKeepsHostFirstResponderAcrossSelectionUpdates]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPassivePresentationKeepsHostFirstResponderAcrossSelectionUpdates]' passed (0.085 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPendingDeepFocusDoesNotOverrideUserEditing]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Tests/TailSyncTests/HistoryPreviewKeyboardWindowTests.swift:108: warning: -[TailSyncTests.HistoryPreviewKeyboardWindowTests testPendingDeepFocusDoesNotOverrideUserEditing] : Adding '<private>' as a subview of NSHostingController.view is not supported and may result in a broken view hierarchy. Add your view above NSHostingController.view in a common superview or insert it into your SwiftUI content in a NSViewRepresentable instead.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPendingDeepFocusDoesNotOverrideUserEditing]' passed (0.272 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPreviewReturnAndCommandReturnDispatchCurrentIDToHostRestore]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testPreviewReturnAndCommandReturnDispatchCurrentIDToHostRestore]' passed (0.078 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testProgrammaticCloseClearsWindowContentCallbacksAndSessionAndRecreatesWindow]' started.
+Test Case '-[TailSyncTests.HistoryPreviewKeyboardWindowTests testProgrammaticCloseClearsWindowContentCallbacksAndSessionAndRecreatesWindow]' passed (0.081 seconds).
+Test Suite 'HistoryPreviewKeyboardWindowTests' passed at 2026-11-06 09:37:52.763.
+	 Executed 14 tests, with 1 test skipped and 0 failures (0 unexpected) in 1.404 (1.405) seconds
+Test Suite 'HistoryPreviewLayoutTests' started at 2026-11-06 09:37:52.763.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testEveryCustomPreviewToolbarRendersAtMinimumWidth]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3ff50 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3991320 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/A23FC646-066B-4096-A5BF-0819BC7422C4/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3ff50>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testEveryCustomPreviewToolbarRendersAtMinimumWidth]' passed (0.648 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testModifierScrollOverlayIsMouseTransparent]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testModifierScrollOverlayIsMouseTransparent]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFControllerReleasesPendingSearchAndObservers]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFControllerReleasesPendingSearchAndObservers]' passed (0.224 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFPreviewReusesPreparedDocumentAndDefersThumbnailRendering]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Sources/TailSync/Views/HistoryPreviewDocumentViews.swift:75: warning: -[TailSyncTests.HistoryPreviewLayoutTests testPDFPreviewReusesPreparedDocumentAndDefersThumbnailRendering] : Publishing changes from within view updates is not allowed, this will cause undefined behavior.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFPreviewReusesPreparedDocumentAndDefersThumbnailRendering]' passed (0.093 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFSearchStartsAsynchronouslyAfterDebounce]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testPDFSearchStartsAsynchronouslyAfterDebounce]' passed (0.210 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testReattachingPDFViewDoesNotRepublishUnchangedState]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testReattachingPDFViewDoesNotRepublishUnchangedState]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testSwitchingToCodeKeepsTextToolbarControlsVisible]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testSwitchingToCodeKeepsTextToolbarControlsVisible]' passed (0.718 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextAndMarkdownPreviewsInstallModifierWheelFontControls]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextAndMarkdownPreviewsInstallModifierWheelFontControls]' passed (0.025 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextPreviewCanRestoreWrappingAfterHorizontalLayout]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextPreviewCanRestoreWrappingAfterHorizontalLayout]' passed (0.033 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextPreviewWrapsLongLinesAtTheViewportWidthByDefault]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testTextPreviewWrapsLongLinesAtTheViewportWidthByDefault]' passed (0.018 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutClampsExtremeLongStrips]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutClampsExtremeLongStrips]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutPreservesModerateAspectRatios]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutPreservesModerateAspectRatios]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutRendersSquaresAsSquares]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutRendersSquaresAsSquares]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutSurvivesDegenerateSizes]' started.
+Test Case '-[TailSyncTests.HistoryPreviewLayoutTests testThumbnailLayoutSurvivesDegenerateSizes]' passed (0.000 seconds).
+Test Suite 'HistoryPreviewLayoutTests' passed at 2026-11-06 09:37:54.736.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 1.972 (1.973) seconds
+Test Suite 'HistoryPreviewModelTests' started at 2026-11-06 09:37:54.736.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testCodeStylerProducesDistinctSemanticColours]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testCodeStylerProducesDistinctSemanticColours]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testFormatDetectionSelectsDedicatedRenderers]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testFormatDetectionSelectsDedicatedRenderers]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testImageViewportFitsRotationAndAccumulatesDrags]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testImageViewportFitsRotationAndAccumulatesDrags]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testInteractivePDFAndSearchControlsKeepTheirSpaceKey]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testInteractivePDFAndSearchControlsKeepTheirSpaceKey]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testLegacyTextPreviewErrorsUseSafeFailureClassification]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testLegacyTextPreviewErrorsUseSafeFailureClassification]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testLogicalLineIndexUsesTextKitUtf16Offsets]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testLogicalLineIndexUsesTextKitUtf16Offsets]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testMarkdownDocumentPreservesCommonBlockStructure]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testMarkdownDocumentPreservesCommonBlockStructure]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testMarkdownRemovesResourcesAndUnsafeLinkSchemes]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testMarkdownRemovesResourcesAndUnsafeLinkSchemes]' passed (0.055 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testModifierScrollPolicyConsumesOnlyLocalCommandOrControlWheelEvents]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testModifierScrollPolicyConsumesOnlyLocalCommandOrControlWheelEvents]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testPresentationFilesUseTheDocumentPreviewWindow]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testPresentationFilesUseTheDocumentPreviewWindow]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testTextFontPreferenceDefaultsToReadableSizeAndClampsValues]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testTextFontPreferenceDefaultsToReadableSizeAndClampsValues]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testTypedRemoteErrorsDriveFailureClassification]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testTypedRemoteErrorsDriveFailureClassification]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testWindowSizePolicyMatchesRendererNeeds]' started.
+Test Case '-[TailSyncTests.HistoryPreviewModelTests testWindowSizePolicyMatchesRendererNeeds]' passed (0.000 seconds).
+Test Suite 'HistoryPreviewModelTests' passed at 2026-11-06 09:37:54.794.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.058 (0.058) seconds
+Test Suite 'HistoryPreviewStoreTests' started at 2026-11-06 09:37:54.794.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testNonUtf8SvgIsRejected]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testNonUtf8SvgIsRejected]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPackedImageMaterializesAsInMemoryPng]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPackedImageMaterializesAsInMemoryPng]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPdfMaterializesInMemoryAndDocxUsesPrivateQuickLookFile]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPdfMaterializesInMemoryAndDocxUsesPrivateQuickLookFile]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPowerPointMaterializesToPrivateQuickLookFilesAndRejectsWrongSignatures]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testPowerPointMaterializesToPrivateQuickLookFilesAndRejectsWrongSignatures]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testRejectsOversizedAndOutsideDeletionTargets]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testRejectsOversizedAndOutsideDeletionTargets]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testRejectsSymlinkPreviewRoot]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testRejectsSymlinkPreviewRoot]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSanitizedNameCannotEscapeAsPathOrControlCharacter]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSanitizedNameCannotEscapeAsPathOrControlCharacter]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSanitizedNameFitsFilesystemBudgetAndPreservesExtension]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSanitizedNameFitsFilesystemBudgetAndPreservesExtension]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testScreenshotSizedRawRGBAImageMaterializesInMemory]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testScreenshotSizedRawRGBAImageMaterializesInMemory]' passed (0.013 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSessionCloseRemovesDocxQuickLookFileButKeepsTextInMemory]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSessionCloseRemovesDocxQuickLookFileButKeepsTextInMemory]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testStartupCleanupRemovesHiddenAndVisibleStaleFiles]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testStartupCleanupRemovesHiddenAndVisibleStaleFiles]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSvgMaterializesAsEscapedSourceInMemory]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testSvgMaterializesAsEscapedSourceInMemory]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testTextMaterializationStaysInMemory]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testTextMaterializationStaysInMemory]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testWriteUsesPrivatePermissionsAndCloseRemovesOnlyPreviewFile]' started.
+Test Case '-[TailSyncTests.HistoryPreviewStoreTests testWriteUsesPrivatePermissionsAndCloseRemovesOnlyPreviewFile]' passed (0.001 seconds).
+Test Suite 'HistoryPreviewStoreTests' passed at 2026-11-06 09:37:54.816.
+	 Executed 14 tests, with 0 failures (0 unexpected) in 0.021 (0.022) seconds
+Test Suite 'HistoryPreviewViewModelTests' started at 2026-11-06 09:37:54.816.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testActiveMarkupSVGNeverReachesTheWebRenderer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testActiveMarkupSVGNeverReachesTheWebRenderer]' passed (0.099 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testBatchNavigationLoadsIdsOutsideTheHistoryPage]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testBatchNavigationLoadsIdsOutsideTheHistoryPage]' passed (0.022 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testCloseDeletesInstalledDocxMaterial]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testCloseDeletesInstalledDocxMaterial]' passed (0.011 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testImageClassifiedCompositeBinaryPayloadUsesTheImageRenderer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testImageClassifiedCompositeBinaryPayloadUsesTheImageRenderer]' passed (0.011 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testNewPresentationDiscardsAStaleLoad]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3ece0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/51B2273D-C272-4FF8-AB32-656991C6A5CD/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3eba610 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testNewPresentationDiscardsAStaleLoad]' passed (0.179 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testNonSVGEntriesNeverReachTheWebRenderer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testNonSVGEntriesNeverReachTheWebRenderer]' passed (0.065 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testOversizedSVGClassifiesToTooLargeWithoutRendering]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testOversizedSVGClassifiesToTooLargeWithoutRendering]' passed (0.067 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRejectedExternalTargetCannotEnableTrustOrLeaveRendererBusy]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRejectedExternalTargetCannotEnableTrustOrLeaveRendererBusy]' passed (0.066 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRenderFailureFallsBackAndRetryRecovers]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRenderFailureFallsBackAndRetryRecovers]' passed (0.024 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRestorePublishesSuccessFeedback]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRestorePublishesSuccessFeedback]' passed (0.022 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRetryRecoversAfterTypedPayloadFailure]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testRetryRecoversAfterTypedPayloadFailure]' passed (0.022 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGExternalReferenceSummaryClassifiesHosts]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGExternalReferenceSummaryClassifiesHosts]' passed (0.024 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGLoadFailureKeepsInMemorySourceViewer]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGLoadFailureKeepsInMemorySourceViewer]' passed (0.167 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGLoadUpgradesSourceToBrowserEngineImageMaterial]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGLoadUpgradesSourceToBrowserEngineImageMaterial]' passed (0.013 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGRenderKeepsPreviousMaterialOnTrustRerenderFailure]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testSVGRenderKeepsPreviousMaterialOnTrustRerenderFailure]' passed (0.077 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTextOnlyCompositesKeepTheTextAndCodePreviewPath]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTextOnlyCompositesKeepTheTextAndCodePreviewPath]' passed (0.034 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTrustEnableCommitsOnlyAfterSuccessfulRender]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTrustEnableCommitsOnlyAfterSuccessfulRender]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTrustingExternalResourcesReRendersAndResetsPerEntry]' started.
+Test Case '-[TailSyncTests.HistoryPreviewViewModelTests testTrustingExternalResourcesReRendersAndResetsPerEntry]' passed (0.034 seconds).
+Test Suite 'HistoryPreviewViewModelTests' passed at 2026-11-06 09:37:55.776.
+	 Executed 18 tests, with 0 failures (0 unexpected) in 0.959 (0.960) seconds
+Test Suite 'HistoryPreviewWebViewSVGRendererTests' started at 2026-11-06 09:37:55.776.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testDocumentHTMLCarriesRestrictiveCSPAndEmbedsSource]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testDocumentHTMLCarriesRestrictiveCSPAndEmbedsSource]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testExternalReferenceExtractionCoversAttributesAndCSS]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testExternalReferenceExtractionCoversAttributesAndCSS]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testExtractorCoversSrcsetAndHTMLEntityEncodedURLs]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testExtractorCoversSrcsetAndHTMLEntityEncodedURLs]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testRealWebViewBlocksMetaRefreshNavigation]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testRealWebViewBlocksMetaRefreshNavigation]' passed (0.196 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testRealWebViewSnapshotRasterizesStaticSVG]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testRealWebViewSnapshotRasterizesStaticSVG]' passed (0.147 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedCSPOnlyListsDisclosedEligibleHosts]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedCSPOnlyListsDisclosedEligibleHosts]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedCSPPreservesAnExplicitHTTPSPort]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedCSPPreservesAnExplicitHTTPSPort]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedDocumentHTMLOpensNetworkContentButNeverScripts]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustedDocumentHTMLOpensNetworkContentButNeverScripts]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustEligibilityRefusesLocalhostHostnames]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustEligibilityRefusesLocalhostHostnames]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustEligibilityRequiresHTTPSAndPublicLiteralIPs]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testTrustEligibilityRequiresHTTPSAndPublicLiteralIPs]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeClampsToDimensionAndPixelBudgets]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeClampsToDimensionAndPixelBudgets]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeIgnoresPartialRelativeAndWrongAttributes]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeIgnoresPartialRelativeAndWrongAttributes]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeReadsIntrinsicDimensionsWithUnits]' started.
+Test Case '-[TailSyncTests.HistoryPreviewWebViewSVGRendererTests testViewportSizeReadsIntrinsicDimensionsWithUnits]' passed (0.000 seconds).
+Test Suite 'HistoryPreviewWebViewSVGRendererTests' passed at 2026-11-06 09:37:56.121.
+	 Executed 13 tests, with 0 failures (0 unexpected) in 0.345 (0.345) seconds
+Test Suite 'HistoryResourceArchiveFeedbackTests' started at 2026-11-06 09:37:56.121.
+Test Case '-[TailSyncTests.HistoryResourceArchiveFeedbackTests testArchiveFeedbackIsLocalisedAndNeverPromotesPartialOrUnknownResources]' started.
+Test Case '-[TailSyncTests.HistoryResourceArchiveFeedbackTests testArchiveFeedbackIsLocalisedAndNeverPromotesPartialOrUnknownResources]' passed (0.000 seconds).
+Test Suite 'HistoryResourceArchiveFeedbackTests' passed at 2026-11-06 09:37:56.122.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'HistoryRestoreRetryIdentityTests' started at 2026-11-06 09:37:56.122.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testAnExistingOriginalMustStillHaveTheSameContent]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testAnExistingOriginalMustStillHaveTheSameContent]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDeletedContentDoesNotProduceAStaleRestoreOrResurrectIt]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDeletedContentDoesNotProduceAStaleRestoreOrResurrectIt]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDistinctOriginalsOrMissingClosureCannotRebind]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDistinctOriginalsOrMissingClosureCannotRebind]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDuplicateCaptureRebindsTheRetryToTheExistingContent]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testDuplicateCaptureRebindsTheRetryToTheExistingContent]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testEmptyHashAndWrongTypeCannotGuessAReplacement]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testEmptyHashAndWrongTypeCannotGuessAReplacement]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testLegacySamePortableHashCannotRebindAcrossRows]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testLegacySamePortableHashCannotRebindAcrossRows]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testSameCaptureRepreparesNewArchiveButRejectsChangedCapture]' started.
+Test Case '-[TailSyncTests.HistoryRestoreRetryIdentityTests testSameCaptureRepreparesNewArchiveButRejectsChangedCapture]' passed (0.000 seconds).
+Test Suite 'HistoryRestoreRetryIdentityTests' passed at 2026-11-06 09:37:56.123.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HistoryRowDiagnosticsTests' started at 2026-11-06 09:37:56.123.
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testDiagnosticsExposeCountsNativeOnlyCompletenessAndWithheld]' started.
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testDiagnosticsExposeCountsNativeOnlyCompletenessAndWithheld]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testDiagnosticsNeverLeakRawIdentifiers]' started.
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testDiagnosticsNeverLeakRawIdentifiers]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testEveryDiagnosticsStringIsLocalisedInBothLanguages]' started.
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testEveryDiagnosticsStringIsLocalisedInBothLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testTheRowKeepsIntegrityWordingAndHidesCountsOnly]' started.
+Test Case '-[TailSyncTests.HistoryRowDiagnosticsTests testTheRowKeepsIntegrityWordingAndHidesCountsOnly]' passed (0.000 seconds).
+Test Suite 'HistoryRowDiagnosticsTests' passed at 2026-11-06 09:37:56.123.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'HistoryRowInteractionTests' started at 2026-11-06 09:37:56.123.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testDraggingBeyondLongPressThresholdCancelsFavorite]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testDraggingBeyondLongPressThresholdCancelsFavorite]' passed (0.754 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testEscapeClosesOnlyAnExistingPreview]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testEscapeClosesOnlyAnExistingPreview]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFavoriteFillStaysCompleteAfterThePressEnds]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFavoriteFillStaysCompleteAfterThePressEnds]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFavoriteHapticPolicyRequiresPressureCapableInput]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFavoriteHapticPolicyRequiresPressureCapableInput]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFirstClickSelectsAndSecondClickRestoresWithoutGestureCompetition]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testFirstClickSelectsAndSecondClickRestoresWithoutGestureCompetition]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testLongPressCommitsFavoriteWithoutFallingThroughToRestore]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc4d3ece0 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/51B2273D-C272-4FF8-AB32-656991C6A5CD/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc3b37030 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+CoreData: warning: Caught exception trying to load store metadata during error recovery: NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: addPersistentStoreWithType:configuration:URL:options:error: returned error NSCocoaErrorDomain (4097)
+CoreData: error: userInfo:
+CoreData: error: 	NSUnderlyingException : NSXPCStoreServerEndpointFactory failed to provide an endpoint
+CoreData: error: 	NSUnderlyingError : Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: storeType: NSXPCStore
+CoreData: error: configuration: (null)
+CoreData: error: URL: file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/51B2273D-C272-4FF8-AB32-656991C6A5CD/AddressBook-v22.abcddb
+CoreData: annotation: options:
+CoreData: annotation: 	NSReadOnlyPersistentStoreOption : 0
+CoreData: annotation: 	NSXPCStoreServerEndpointFactory : <CNCDRemotePersistentStoreEndpointFactory: 0x7cc4d3ece0>
+CoreData: annotation: 	skipModelCheck : 1
+CoreData: annotation: 	NSPersistentHistoryTrackingKey : 1
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testLongPressCommitsFavoriteWithoutFallingThroughToRestore]' passed (0.672 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testModifiedAndRepeatedSpaceDoNotOpenPreview]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testModifiedAndRepeatedSpaceDoNotOpenPreview]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testPendingFavoriteMutationWinsOverAStaleHistoryRefresh]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testPendingFavoriteMutationWinsOverAStaleHistoryRefresh]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testSpaceOnSelectedRowOpensPreviewExactlyOnce]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testSpaceOnSelectedRowOpensPreviewExactlyOnce]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testSwiftUIOverlayInstallsAFullSizeInteractiveResponder]' started.
+Test Case '-[TailSyncTests.HistoryRowInteractionTests testSwiftUIOverlayInstallsAFullSizeInteractiveResponder]' passed (0.004 seconds).
+Test Suite 'HistoryRowInteractionTests' passed at 2026-11-06 09:37:57.562.
+	 Executed 10 tests, with 0 failures (0 unexpected) in 1.438 (1.439) seconds
+Test Suite 'HistoryThumbnailCacheTests' started at 2026-11-06 09:37:57.562.
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testCacheDoesNotServeStalePixelsForANewRevision]' started.
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testCacheDoesNotServeStalePixelsForANewRevision]' passed (0.004 seconds).
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testDisplayMetadataRejectsUnknownVersionsAndKinds]' started.
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testDisplayMetadataRejectsUnknownVersionsAndKinds]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testOwnerIsolationAndRealBitmapBudgetIgnorePointSize]' started.
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testOwnerIsolationAndRealBitmapBudgetIgnorePointSize]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testThumbnailKeyBindsIdentityAndClassifierVersion]' started.
+Test Case '-[TailSyncTests.HistoryThumbnailCacheTests testThumbnailKeyBindsIdentityAndClassifierVersion]' passed (0.000 seconds).
+Test Suite 'HistoryThumbnailCacheTests' passed at 2026-11-06 09:37:57.567.
+	 Executed 4 tests, with 0 failures (0 unexpected) in 0.005 (0.005) seconds
+Test Suite 'LaunchAtLoginControllerTests' started at 2026-11-06 09:37:57.567.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testApprovalStateStaysRequestedAndCanOpenSystemSettings]' started.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testApprovalStateStaysRequestedAndCanOpenSystemSettings]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testEnablingAndDisablingTracksSystemRegistration]' started.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testEnablingAndDisablingTracksSystemRegistration]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testNeverSeenServiceCanBeRegisteredFromNotFoundState]' started.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testNeverSeenServiceCanBeRegisteredFromNotFoundState]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testRegistrationFailureFromNeverSeenStateShowsTheRealError]' started.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testRegistrationFailureFromNeverSeenStateShowsTheRealError]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testRegistrationFailureRollsBackToActualSystemState]' started.
+Test Case '-[TailSyncTests.LaunchAtLoginControllerTests testRegistrationFailureRollsBackToActualSystemState]' passed (0.000 seconds).
+Test Suite 'LaunchAtLoginControllerTests' passed at 2026-11-06 09:37:57.568.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'LocalContractTests' started at 2026-11-06 09:37:57.568.
+Test Case '-[TailSyncTests.LocalContractTests testApiClientUsesFixedStableErrorTextAndLegacyFallback]' started.
+Test Case '-[TailSyncTests.LocalContractTests testApiClientUsesFixedStableErrorTextAndLegacyFallback]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LocalContractTests testKnownStableErrorCodeUsesFixedPolicy]' started.
+Test Case '-[TailSyncTests.LocalContractTests testKnownStableErrorCodeUsesFixedPolicy]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LocalContractTests testProductionRustFixturesUseTheGeneratedDecoder]' started.
+Test Case '-[TailSyncTests.LocalContractTests testProductionRustFixturesUseTheGeneratedDecoder]' passed (0.009 seconds).
+Test Case '-[TailSyncTests.LocalContractTests testStableErrorCodesUseFixedEnglishAndChineseText]' started.
+Test Case '-[TailSyncTests.LocalContractTests testStableErrorCodesUseFixedEnglishAndChineseText]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LocalContractTests testSwiftRetainsFullUInt64ButRejectsFractionalAndBooleanRevisions]' started.
+Test Case '-[TailSyncTests.LocalContractTests testSwiftRetainsFullUInt64ButRejectsFractionalAndBooleanRevisions]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.LocalContractTests testUnknownStableErrorCodeMapsToInternalError]' started.
+Test Case '-[TailSyncTests.LocalContractTests testUnknownStableErrorCodeMapsToInternalError]' passed (0.000 seconds).
+Test Suite 'LocalContractTests' passed at 2026-11-06 09:37:57.578.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.009 (0.009) seconds
+Test Suite 'OnboardingTests' started at 2026-11-06 09:37:57.578.
+Test Case '-[TailSyncTests.OnboardingTests testBuiltInUpdatePreservesPermanentDismissal]' started.
+Test Case '-[TailSyncTests.OnboardingTests testBuiltInUpdatePreservesPermanentDismissal]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testCorruptOrOutOfRangeProgressFallsBackToWelcome]' started.
+Test Case '-[TailSyncTests.OnboardingTests testCorruptOrOutOfRangeProgressFallsBackToWelcome]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testDemoEntriesLoadThroughTheRealPreviewPipeline]' started.
+Test Case '-[TailSyncTests.OnboardingTests testDemoEntriesLoadThroughTheRealPreviewPipeline]' passed (0.187 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testDemoHistoryCoversEveryCategoryAndPreviewFamily]' started.
+Test Case '-[TailSyncTests.OnboardingTests testDemoHistoryCoversEveryCategoryAndPreviewFamily]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testEveryBundledStepHasBothLocalesAndActualWindowTargets]' started.
+Test Case '-[TailSyncTests.OnboardingTests testEveryBundledStepHasBothLocalesAndActualWindowTargets]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testFailedPersistenceDoesNotAcknowledgeTheTour]' started.
+Test Case '-[TailSyncTests.OnboardingTests testFailedPersistenceDoesNotAcknowledgeTheTour]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testHighlightUsesFullVisibleTargetAndClipsOnlyAtViewport]' started.
+Test Case '-[TailSyncTests.OnboardingTests testHighlightUsesFullVisibleTargetAndClipsOnlyAtViewport]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testInstallationIdentityTracksBundleReplacementAtTheSamePath]' started.
+Test Case '-[TailSyncTests.OnboardingTests testInstallationIdentityTracksBundleReplacementAtTheSamePath]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testLegacyDismissalIsAdoptedWithoutReopening]' started.
+Test Case '-[TailSyncTests.OnboardingTests testLegacyDismissalIsAdoptedWithoutReopening]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testNestedFavoritesTargetSurvivesSearchBarAndViewportAnchors]' started.
+Test Case '-[TailSyncTests.OnboardingTests testNestedFavoritesTargetSurvivesSearchBarAndViewportAnchors]' passed (0.009 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testPermanentDismissalCannotBeRestartedFromSettings]' started.
+Test Case '-[TailSyncTests.OnboardingTests testPermanentDismissalCannotBeRestartedFromSettings]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testPermanentDismissalSurvivesRelaunchAndResetsAfterReinstall]' started.
+Test Case '-[TailSyncTests.OnboardingTests testPermanentDismissalSurvivesRelaunchAndResetsAfterReinstall]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testProgressResumesWithoutAcknowledgingAndFinishPersists]' started.
+Test Case '-[TailSyncTests.OnboardingTests testProgressResumesWithoutAcknowledgingAndFinishPersists]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testRenderSpotlightOnActualConnectionControls]' started.
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/swift-ui/Sources/TailSync/Views/ConnectionsView.swift:82: warning: -[TailSyncTests.OnboardingTests testRenderSpotlightOnActualConnectionControls] : Accessing Environment<<private>>'s value outside of being installed on a View. This will always read the default value and will not update.
+Test Case '-[TailSyncTests.OnboardingTests testRenderSpotlightOnActualConnectionControls]' passed (0.264 seconds).
+Test Case '-[TailSyncTests.OnboardingTests testRoutesToRealWindowsAndResumesThenCanRestart]' started.
+Test Case '-[TailSyncTests.OnboardingTests testRoutesToRealWindowsAndResumesThenCanRestart]' passed (0.002 seconds).
+Test Suite 'OnboardingTests' passed at 2026-11-06 09:37:58.049.
+	 Executed 15 tests, with 0 failures (0 unexpected) in 0.471 (0.471) seconds
+Test Suite 'PairingFailureConsumptionTests' started at 2026-11-06 09:37:58.049.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testDirectTypedErrorBeatsAStalePolledStatus]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testDirectTypedErrorBeatsAStalePolledStatus]' passed (0.027 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testEveryPairingCommandKeepsFixedPolicyThroughTheRealSocket]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testEveryPairingCommandKeepsFixedPolicyThroughTheRealSocket]' passed (0.028 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testFutureStableCodeFallsBackToInternalPolicy]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testFutureStableCodeFallsBackToInternalPolicy]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLateTypedRemoteErrorDoesNotReplaceANewInviteInput]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLateTypedRemoteErrorDoesNotReplaceANewInviteInput]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLegacyStringPairingErrorKeepsTheTextFallback]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLegacyStringPairingErrorKeepsTheTextFallback]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLegacyWireCannotForgeTheLocallyNormalizedCodeCarrier]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testLegacyWireCannotForgeTheLocallyNormalizedCodeCarrier]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testMissingNullAndFutureKindsFallBackToLegacyText]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testMissingNullAndFutureKindsFallBackToLegacyText]' passed (0.027 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testNonPairingServiceKeepsPlainServerError]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testNonPairingServiceKeepsPlainServerError]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testNonStringKindIsRejected]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testNonStringKindIsRejected]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testPolledStatusKindWinsOverContradictoryText]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testPolledStatusKindWinsOverContradictoryText]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteFailureIsClearedByTheNextOperation]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteFailureIsClearedByTheNextOperation]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteInviteCreationUsesTheTypedDescription]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteInviteCreationUsesTheTypedDescription]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteStartPairingUsesTheTypedDescription]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testRemoteStartPairingUsesTheTypedDescription]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testReplacedRemoteOperationCannotClearBusyOrPublishAnOldError]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testReplacedRemoteOperationCannotClearBusyOrPublishAnOldError]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testSocketFixtureDoesNotRetainAnUnownedListeningServer]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testSocketFixtureDoesNotRetainAnUnownedListeningServer]' passed (0.101 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testStartPairingKeepsTypedCodeAndIgnoresContradictoryText]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testStartPairingKeepsTypedCodeAndIgnoresContradictoryText]' passed (0.026 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testTransportKindStaysConservative]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testTransportKindStaysConservative]' passed (0.027 seconds).
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testTypedDirectErrorDescriptionFollowsTheCodeInBothLanguages]' started.
+Test Case '-[TailSyncTests.PairingFailureConsumptionTests testTypedDirectErrorDescriptionFollowsTheCodeInBothLanguages]' passed (0.027 seconds).
+Test Suite 'PairingFailureConsumptionTests' passed at 2026-11-06 09:37:58.550.
+	 Executed 18 tests, with 0 failures (0 unexpected) in 0.499 (0.500) seconds
+Test Suite 'PairingRecoveryTests' started at 2026-11-06 09:37:58.550.
+Test Case '-[TailSyncTests.PairingRecoveryTests testOldDaemonPairingStatusStillDecodes]' started.
+Test Case '-[TailSyncTests.PairingRecoveryTests testOldDaemonPairingStatusStillDecodes]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.PairingRecoveryTests testPendingSummaryDoesNotImplyLocalTrust]' started.
+Test Case '-[TailSyncTests.PairingRecoveryTests testPendingSummaryDoesNotImplyLocalTrust]' passed (0.000 seconds).
+Test Suite 'PairingRecoveryTests' passed at 2026-11-06 09:37:58.550.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.000 (0.000) seconds
+Test Suite 'RemotePairingDeepLinkTests' started at 2026-11-06 09:37:58.550.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testNewOperationInvalidatesOldPreview]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testNewOperationInvalidatesOldPreview]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testNewValidInviteReplacesAnOlderUnconsumedInvite]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testNewValidInviteReplacesAnOlderUnconsumedInvite]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testPairingFailureReplacesSuccessfulPreview]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testPairingFailureReplacesSuccessfulPreview]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testReceivedInviteExpandsThePairingInput]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testReceivedInviteExpandsThePairingInput]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testUnrelatedOrIncompleteURLsNeverEnterTheInbox]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testUnrelatedOrIncompleteURLsNeverEnterTheInbox]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testValidInviteIsStoredAndTakenExactlyOnce]' started.
+Test Case '-[TailSyncTests.RemotePairingDeepLinkTests testValidInviteIsStoredAndTakenExactlyOnce]' passed (0.000 seconds).
+Test Suite 'RemotePairingDeepLinkTests' passed at 2026-11-06 09:37:58.551.
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.000 (0.001) seconds
+Test Suite 'SVGPreviewPolicyFixtureTests' started at 2026-11-06 09:37:58.551.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testCSPDirectiveDictionaryPolicy]' started.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testCSPDirectiveDictionaryPolicy]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testCSPMatchesSharedFixturesExactly]' started.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testCSPMatchesSharedFixturesExactly]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testReferenceExtractionMatchesSharedFixtures]' started.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testReferenceExtractionMatchesSharedFixtures]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testTrustEligibilityMatchesSharedFixtures]' started.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testTrustEligibilityMatchesSharedFixtures]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testVisualEligibilityMatchesSharedFixtures]' started.
+Test Case '-[TailSyncTests.SVGPreviewPolicyFixtureTests testVisualEligibilityMatchesSharedFixtures]' passed (0.000 seconds).
+Test Suite 'SVGPreviewPolicyFixtureTests' passed at 2026-11-06 09:37:58.552.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'SettingsNetworkImagesTests' started at 2026-11-06 09:37:58.552.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testDefaultIsDisabled]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testDefaultIsDisabled]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testEncodingCarriesFieldForBackendAndRoundTrips]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testEncodingCarriesFieldForBackendAndRoundTrips]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testExplicitValuesDecode]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testExplicitValuesDecode]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testFailedToggleSaveRollsBackToPersistedDisabledValue]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testFailedToggleSaveRollsBackToPersistedDisabledValue]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testLegacySettingsWithoutFieldDecodeAsDisabled]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testLegacySettingsWithoutFieldDecodeAsDisabled]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testLocalizedLabelsExistForBothLanguages]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testLocalizedLabelsExistForBothLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testToggleSaveReachesUpdateSettingsWithTheFlag]' started.
+Test Case '-[TailSyncTests.SettingsNetworkImagesTests testToggleSaveReachesUpdateSettingsWithTheFlag]' passed (0.000 seconds).
+Test Suite 'SettingsNetworkImagesTests' passed at 2026-11-06 09:37:58.554.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.001 (0.002) seconds
+Test Suite 'SettingsSnapshotObserverTests' started at 2026-11-06 09:37:58.554.
+Test Case '-[TailSyncTests.SettingsSnapshotObserverTests testOtherWindowSnapshotUpdatesCleanFieldsAndPreservesPendingEdits]' started.
+Test Case '-[TailSyncTests.SettingsSnapshotObserverTests testOtherWindowSnapshotUpdatesCleanFieldsAndPreservesPendingEdits]' passed (0.161 seconds).
+Test Case '-[TailSyncTests.SettingsSnapshotObserverTests testOwnSaveNotificationDoesNotUndoThePreservedSliderDraft]' started.
+Test Case '-[TailSyncTests.SettingsSnapshotObserverTests testOwnSaveNotificationDoesNotUndoThePreservedSliderDraft]' passed (0.097 seconds).
+Test Suite 'SettingsSnapshotObserverTests' passed at 2026-11-06 09:37:58.812.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.258 (0.258) seconds
+Test Suite 'ThemeTests' started at 2026-11-06 09:37:58.812.
+Test Case '-[TailSyncTests.ThemeTests testAssetCommitPolicyRejectsOldThemeDigestAndGeneration]' started.
+Test Case '-[TailSyncTests.ThemeTests testAssetCommitPolicyRejectsOldThemeDigestAndGeneration]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testCanvasFallbackCommitPolicyRejectsASelectionThatChangedDuringResolution]' started.
+Test Case '-[TailSyncTests.ThemeTests testCanvasFallbackCommitPolicyRejectsASelectionThatChangedDuringResolution]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testInterfaceScaleOverridesThemeMetrics]' started.
+Test Case '-[TailSyncTests.ThemeTests testInterfaceScaleOverridesThemeMetrics]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testReducedTransparencyMakesColorsOpaqueAndRemovesShadows]' started.
+Test Case '-[TailSyncTests.ThemeTests testReducedTransparencyMakesColorsOpaqueAndRemovesShadows]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolutionCommitPolicyRejectsOutOfOrderAndStaleResponses]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolutionCommitPolicyRejectsOutOfOrderAndStaleResponses]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolutionFailureFallsBackOnlyForTheCurrentRequestAndActiveTheme]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolutionFailureFallsBackOnlyForTheCurrentRequestAndActiveTheme]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedPairDecoderRejectsMixedCoreSnapshots]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedPairDecoderRejectsMixedCoreSnapshots]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterFallsBackForMissingOrMalformedTokens]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterFallsBackForMissingOrMalformedTokens]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterMapsComponentStates]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterMapsComponentStates]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterMapsSemanticTokens]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterMapsSemanticTokens]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterPreservesRgbAndAlphaColors]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterPreservesRgbAndAlphaColors]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterRetainsDarkStructuralTokens]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterRetainsDarkStructuralTokens]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterRetainsEveryInteractiveButtonState]' started.
+Test Case '-[TailSyncTests.ThemeTests testResolvedV2AdapterRetainsEveryInteractiveButtonState]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testStatusItemLogoDoesNotMutateTheCachedThemeImage]' started.
+Test Case '-[TailSyncTests.ThemeTests testStatusItemLogoDoesNotMutateTheCachedThemeImage]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testStructuredThemeErrorRetainsTheCompleteCoreContract]' started.
+Test Case '-[TailSyncTests.ThemeTests testStructuredThemeErrorRetainsTheCompleteCoreContract]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeAssetsAreDecodedAtTheirDisplayBound]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeAssetsAreDecodedAtTheirDisplayBound]' passed (0.007 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeCardLayoutProvidesAFullCardTargetAndUsableActions]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeCardLayoutProvidesAFullCardTargetAndUsableActions]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeCardPreviewResolvesTheThemeBeingPresented]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeCardPreviewResolvesTheThemeBeingPresented]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeFallbackWarningRequiresALoadedCatalogueAndMissingSelection]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeFallbackWarningRequiresALoadedCatalogueAndMissingSelection]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemePackageSemanticVersionRelations]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemePackageSemanticVersionRelations]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeRefreshCommitPolicyRejectsAnOutOfOrderDescriptorSnapshot]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeRefreshCommitPolicyRejectsAnOutOfOrderDescriptorSnapshot]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeResolutionCacheIdentityIncludesHighContrast]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeResolutionCacheIdentityIncludesHighContrast]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeStartupRetryRecoversWhenDaemonBecomesReady]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeStartupRetryRecoversWhenDaemonBecomesReady]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testThemeStartupRetryStopsAfterItsBoundedAttemptCount]' started.
+Test Case '-[TailSyncTests.ThemeTests testThemeStartupRetryStopsAfterItsBoundedAttemptCount]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testUnresolvedStartupThemeKeepsAccentLabelsDistinctFromTheirBackground]' started.
+Test Case '-[TailSyncTests.ThemeTests testUnresolvedStartupThemeKeepsAccentLabelsDistinctFromTheirBackground]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThemeTests testV2SelectionUsesExactDescriptorId]' started.
+Test Case '-[TailSyncTests.ThemeTests testV2SelectionUsesExactDescriptorId]' passed (0.000 seconds).
+Test Suite 'ThemeTests' passed at 2026-11-06 09:37:58.823.
+	 Executed 26 tests, with 0 failures (0 unexpected) in 0.010 (0.011) seconds
+Test Suite 'ThirdPartyImageAccessTests' started at 2026-11-06 09:37:58.823.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testCancelledOrMissingSourceGrantDoesNotEnableTheSwitch]' started.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testCancelledOrMissingSourceGrantDoesNotEnableTheSwitch]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testExistingGrantLoadsAsOnAndFailedRevocationKeepsItOn]' started.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testExistingGrantLoadsAsOnAndFailedRevocationKeepsItOn]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testPermissionMessagesExplainAutomaticLocationInBothLanguages]' started.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testPermissionMessagesExplainAutomaticLocationInBothLanguages]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testRevokedBookmarkRefreshClearsTheOldEnabledMessage]' started.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testRevokedBookmarkRefreshClearsTheOldEnabledMessage]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testSwitchStaysOffUntilSystemGrantAndCanBeRevoked]' started.
+Test Case '-[TailSyncTests.ThirdPartyImageAccessTests testSwitchStaysOffUntilSystemGrantAndCanBeRevoked]' passed (0.000 seconds).
+Test Suite 'ThirdPartyImageAccessTests' passed at 2026-11-06 09:37:58.825.
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.001 (0.001) seconds
+Test Suite 'TrustedCSPFailClosedTests' started at 2026-11-06 09:37:58.825.
+Test Case '-[TailSyncTests.TrustedCSPFailClosedTests testUndisclosedHostIsNotFetchedInTrustedMode]' started.
+CoreData: error: Unable to create token NSXPCConnection.  NSXPCStoreServerEndpointFactory 0x7cc3cbf150 -newEndpointWithError returned error Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}
+CoreData: error: NSXPCStoreConnectionManager failed to initialize any connections for store at file:///Users/local-user/Library/Application%20Support/AddressBook/Sources/51B2273D-C272-4FF8-AB32-656991C6A5CD/AddressBook-v22.abcddb with error = Error Domain=NSCocoaErrorDomain Code=4097 "无法与帮助程序通信。" UserInfo={NSUnderlyingError=0x7cc385adf0 {Error Domain=NSCocoaErrorDomain Code=4097 "connection to service named com.apple.contactsd.persistence" UserInfo={NSDebugDescription=connection to service named com.apple.contactsd.persistence}}}
+Test Case '-[TailSyncTests.TrustedCSPFailClosedTests testUndisclosedHostIsNotFetchedInTrustedMode]' passed (0.778 seconds).
+Test Suite 'TrustedCSPFailClosedTests' passed at 2026-11-06 09:37:59.603.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.778 (0.778) seconds
+Test Suite 'WindowLifecycleTests' started at 2026-11-06 09:37:59.603.
+Test Case '-[TailSyncTests.WindowLifecycleTests testClosingHistoryKeepsFavoritesWindowOpen]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testClosingHistoryKeepsFavoritesWindowOpen]' passed (0.068 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryCollectionsUseIndependentVisibilityNotifications]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryCollectionsUseIndependentVisibilityNotifications]' passed (0.000 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPinStatePersistsAndUpdatesAttachedWindow]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPinStatePersistsAndUpdatesAttachedWindow]' passed (0.003 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPolicyMovesNormalWindowToTheActiveSpace]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPolicyMovesNormalWindowToTheActiveSpace]' passed (0.002 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPolicyPinsWindowAboveOtherWindowsAcrossSpaces]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testHistoryWindowPolicyPinsWindowAboveOtherWindowsAcrossSpaces]' passed (0.001 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testPreviewLifecycleFollowsOnlyItsActiveCollectionWindow]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testPreviewLifecycleFollowsOnlyItsActiveCollectionWindow]' passed (0.023 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testPreviewWindowIsRecreatedAfterClose]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testPreviewWindowIsRecreatedAfterClose]' passed (0.036 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testShowConnectionsPresentsWindowWithCorrectTitleAndDimensions]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testShowConnectionsPresentsWindowWithCorrectTitleAndDimensions]' passed (0.019 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testShowHistoryCallsCompletionAfterWindowIsPresented]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testShowHistoryCallsCompletionAfterWindowIsPresented]' passed (0.027 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testTransientWindowDetachesOwnerAndContentWhenClosed]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testTransientWindowDetachesOwnerAndContentWhenClosed]' passed (0.025 seconds).
+Test Case '-[TailSyncTests.WindowLifecycleTests testTransientWindowReportsVisibilityChangesOncePerState]' started.
+Test Case '-[TailSyncTests.WindowLifecycleTests testTransientWindowReportsVisibilityChangesOncePerState]' passed (0.004 seconds).
+Test Suite 'WindowLifecycleTests' passed at 2026-11-06 09:37:59.812.
+	 Executed 11 tests, with 0 failures (0 unexpected) in 0.208 (0.209) seconds
+Test Suite 'TailSyncTests.xctest' passed at 2026-11-06 09:37:59.812.
+	 Executed 436 tests, with 2 tests skipped and 0 failures (0 unexpected) in 31.975 (31.997) seconds
+Test Suite 'All tests' passed at 2026-11-06 09:37:59.812.
+	 Executed 436 tests, with 2 tests skipped and 0 failures (0 unexpected) in 31.975 (31.998) seconds
+◇ Test run started.
+↳ Testing Library Version: 2403
+↳ Target Platform: arm64e-apple-macos14.0
+✔ Test run with 0 tests in 0 suites passed after 0.001 seconds.

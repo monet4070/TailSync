@@ -1,6 +1,7 @@
 use super::{
-    apply_settings_update, decode_hex_key, validate_key_bytes, CreateOutcome, DataKey, DekCache,
-    KeyStore, KeyStoreError, Settings, SettingsUpdateError, SettingsValidationError, DEK_SIZE,
+    apply_settings_patch, apply_settings_update, decode_hex_key, validate_key_bytes, CreateOutcome,
+    DataKey, DekCache, KeyStore, KeyStoreError, Settings, SettingsPatch, SettingsUpdateError,
+    SettingsValidationError, DEK_SIZE,
 };
 use crate::db;
 use std::sync::{
@@ -270,9 +271,15 @@ fn encryption_keys_must_be_exactly_32_bytes() {
 }
 
 #[test]
-fn test_dek_is_limited_to_cargo_platform_test_executables() {
+fn test_dek_is_limited_to_known_cargo_test_executables() {
     assert!(super::is_cargo_test_harness_executable(
         std::path::Path::new("/workspace/target/debug/deps/tailsync_lib-b130076dc5f25812")
+    ));
+    assert!(super::is_cargo_test_harness_executable(
+        std::path::Path::new("/workspace/target/debug/deps/tailsync_runtime-b130076dc5f25812.exe")
+    ));
+    assert!(super::is_cargo_test_harness_executable(
+        std::path::Path::new("/workspace/target/debug/deps/archive_sync-b130076dc5f25812")
     ));
     for path in [
         "/workspace/target/debug/tailsync",
@@ -280,10 +287,36 @@ fn test_dek_is_limited_to_cargo_platform_test_executables() {
         "/workspace/target/debug/deps/tailsync_lib-not-a-hash",
         "/workspace/target/debug/deps/tailsync_core-b130076dc5f25812",
         "/workspace/target/release/deps/tailsync-b130076dc5f25812",
+        "/Applications/TailSync.app/Contents/MacOS/tailsyncd",
+        "/workspace/target/debug/archive_sync-b130076dc5f25812",
+        "/workspace/target/debug/deps/archive_sync-not-a-hash",
+        "/workspace/target/debug/deps/unknown_test-b130076dc5f25812",
     ] {
         assert!(!super::is_cargo_test_harness_executable(
             std::path::Path::new(path)
         ));
+    }
+}
+
+#[test]
+fn cargo_integration_targets_are_isolated_from_user_keys_and_data() {
+    let core = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for directory in [core.join("tests"), core.join("../tailsync-runtime/tests")] {
+        for entry in std::fs::read_dir(directory).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension() != Some(std::ffi::OsStr::new("rs")) {
+                continue;
+            }
+            let target = path.file_stem().unwrap().to_str().unwrap();
+            for suffix in ["", ".exe"] {
+                let executable =
+                    format!("/workspace/target/debug/deps/{target}-b130076dc5f25812{suffix}");
+                assert!(
+                    super::is_cargo_test_harness_executable(std::path::Path::new(&executable)),
+                    "integration target can reach the user keychain: {target}"
+                );
+            }
+        }
     }
 }
 
@@ -314,6 +347,7 @@ fn missing_settings_use_defaults() {
     let settings = Settings::load_from_path(&path).unwrap();
     assert_eq!(settings.history_limit, Settings::default().history_limit);
     assert!(settings.trusted_peer_keys.is_empty());
+    assert!(!settings.auto_save_network_images);
 }
 
 #[cfg(target_os = "windows")]
@@ -400,23 +434,70 @@ fn macos_keychain_create_and_read_round_trip_without_cli_or_tty() {
 }
 
 #[test]
-fn legacy_settings_default_to_an_empty_trust_store() {
-    let settings: Settings = serde_json::from_str(
+fn legacy_settings_preserve_safe_defaults_when_loaded() {
+    let dir = temp_data_dir("legacy-no-auto-save");
+    let path = write_config(
+        &dir,
+        r#"{
+            "notifications_enabled": true,
+            "progress_bar_enabled": true,
+            "history_limit": 100,
+            "enabled_peers": {},
+            "language": "en"
+        }"#,
+    );
+
+    let loaded = Settings::load_from_path(&path).unwrap();
+    assert!(!loaded.auto_save_network_images);
+    assert!(loaded.trusted_peer_keys.is_empty());
+    assert!(loaded.trusted_peer_addresses.is_empty());
+    assert!(loaded.paired_peer_endpoints.is_empty());
+    assert_eq!(loaded.sync_shortcut, "CommandOrControl+Shift+S");
+    assert_eq!(loaded.history_shortcut, "CommandOrControl+Shift+H");
+    assert_eq!(loaded.connection_mode, "auto");
+
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn auto_save_network_images_round_trips_through_save_and_load() {
+    let dir = temp_data_dir("auto-save-round-trip");
+    for enabled in [true, false] {
+        let settings = Settings {
+            auto_save_network_images: enabled,
+            ..Settings::default()
+        };
+        let path = write_config(&dir, &serde_json::to_string_pretty(&settings).unwrap());
+
+        let loaded = Settings::load_from_path(&path).unwrap();
+        assert_eq!(loaded.auto_save_network_images, enabled);
+
+        let encoded = serde_json::to_value(&loaded).unwrap();
+        assert_eq!(
+            encoded.get("auto_save_network_images"),
+            Some(&serde_json::Value::Bool(enabled))
+        );
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn auto_save_network_images_rejects_non_boolean_values() {
+    let error = serde_json::from_str::<Settings>(
         r#"{
             "notifications_enabled": true,
             "progress_bar_enabled": true,
             "history_limit": 100,
             "enabled_peers": {},
             "language": "en",
-            "connection_mode": "lan"
+            "auto_save_network_images": "yes"
         }"#,
     )
-    .unwrap();
-    assert!(settings.trusted_peer_keys.is_empty());
-    assert!(settings.trusted_peer_addresses.is_empty());
-    assert!(settings.paired_peer_endpoints.is_empty());
-    assert_eq!(settings.sync_shortcut, "CommandOrControl+Shift+S");
-    assert_eq!(settings.history_shortcut, "CommandOrControl+Shift+H");
+    .unwrap_err();
+    assert!(
+        error.to_string().contains("boolean"),
+        "unexpected error: {error}"
+    );
 }
 
 #[test]
@@ -447,6 +528,42 @@ fn paired_peer_address_is_persisted_and_removed_with_pairing() {
     assert!(settings
         .remember_peer_address_without_save("windows", "lan", "not-an-ip")
         .is_err());
+}
+
+/// S3-P1-3: the audit claimed an unauthenticated discovery broadcast could rewrite a
+/// trusted device's persisted address. `remember_peer_address*` refuses to record
+/// anything for a hostname that is not trusted, so discovery has no path into the
+/// persisted route table at all — the claim does not reproduce, and this test is the
+/// evidence for excluding it rather than adding address-provenance state.
+#[test]
+fn remembering_an_address_for_an_untrusted_hostname_persists_nothing() {
+    let mut settings = Settings::default();
+
+    assert!(
+        !settings
+            .remember_peer_address_without_save("stranger", "lan", "192.168.1.99")
+            .unwrap(),
+        "an untrusted hostname must not gain a remembered route"
+    );
+    assert!(
+        settings.trusted_peer_addresses.is_empty(),
+        "nothing may be persisted for an untrusted hostname"
+    );
+
+    // The same holds once trust is gone: a revoked hostname cannot update its route.
+    settings
+        .trusted_peer_keys
+        .insert("trusted".into(), "key".into());
+    assert!(settings
+        .remember_peer_address_without_save("trusted", "lan", "192.168.1.20")
+        .unwrap());
+    settings.trusted_peer_keys.remove("trusted");
+    assert!(
+        !settings
+            .remember_peer_address_without_save("trusted", "lan", "10.0.0.9")
+            .unwrap(),
+        "a revoked hostname must not be able to write a new route"
+    );
 }
 
 #[test]
@@ -569,22 +686,6 @@ fn legacy_manual_connection_mode_maps_to_lan() {
         "tailscale_only"
     );
     assert_eq!(super::normalize_connection_mode("invalid".into()), "auto");
-}
-
-#[test]
-fn legacy_settings_without_connection_mode_default_to_auto() {
-    let settings: Settings = serde_json::from_str(
-        r#"{
-            "notifications_enabled": true,
-            "progress_bar_enabled": true,
-            "history_limit": 100,
-            "enabled_peers": {},
-            "language": "en"
-        }"#,
-    )
-    .unwrap();
-
-    assert_eq!(settings.connection_mode, "auto");
 }
 
 #[test]
@@ -970,6 +1071,19 @@ fn user_update_preserves_server_owned_settings() {
     assert_eq!(updated.paired_peer_endpoints, current.paired_peer_endpoints);
 }
 
+#[test]
+fn user_update_carries_auto_save_network_images() {
+    let current = Settings::default();
+    let requested = Settings {
+        auto_save_network_images: true,
+        ..Settings::default()
+    };
+
+    let updated = current.prepare_user_update(requested).unwrap();
+
+    assert!(updated.auto_save_network_images);
+}
+
 #[tokio::test]
 async fn settings_update_persists_and_applies_db_limits() {
     let root = std::env::temp_dir().join(format!(
@@ -1165,6 +1279,92 @@ async fn settings_update_does_not_commit_when_persistence_fails() {
 }
 
 #[tokio::test]
+async fn settings_update_persists_auto_save_network_images() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-settings-auto-save-{:016x}",
+        rand::random::<u64>()
+    ));
+    let database = std::sync::Arc::new(tokio::sync::Mutex::new(
+        db::HistoryDB::open_at(&root).unwrap(),
+    ));
+    let settings = std::sync::Arc::new(tokio::sync::Mutex::new(Settings::default()));
+    let persisted = std::sync::Arc::new(Mutex::new(Vec::new()));
+    let persisted_writer = persisted.clone();
+    let persist = move |seen: &Settings| -> Result<(), String> {
+        persisted_writer
+            .lock()
+            .unwrap()
+            .push(seen.auto_save_network_images);
+        Ok(())
+    };
+    let requested = Settings {
+        auto_save_network_images: true,
+        ..Settings::default()
+    };
+
+    apply_settings_update(&settings, &database, requested, &persist, None)
+        .await
+        .unwrap();
+
+    assert!(settings.lock().await.auto_save_network_images);
+    assert_eq!(persisted.lock().unwrap().as_slice(), &[true]);
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_update_keeps_auto_save_value_when_persistence_fails() {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-settings-auto-save-failed-{:016x}",
+        rand::random::<u64>()
+    ));
+    let database = std::sync::Arc::new(tokio::sync::Mutex::new(
+        db::HistoryDB::open_at(&root).unwrap(),
+    ));
+    let settings = std::sync::Arc::new(tokio::sync::Mutex::new(Settings::default()));
+    let fail_persist =
+        |_settings: &Settings| -> Result<(), String> { Err("simulated save failure".to_string()) };
+    let requested = Settings {
+        auto_save_network_images: true,
+        ..Settings::default()
+    };
+
+    let error = apply_settings_update(&settings, &database, requested, &fail_persist, None)
+        .await
+        .unwrap_err();
+
+    assert!(
+        matches!(error, SettingsUpdateError::Persist(ref message) if message == "simulated save failure")
+    );
+    assert!(!settings.lock().await.auto_save_network_images);
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn auto_save_toggle_does_not_wait_for_unrelated_history_limit_enforcement() {
+    let settings = tokio::sync::Mutex::new(Settings::default());
+    let database = tokio::sync::Mutex::new(db::HistoryDB::new_unavailable().unwrap());
+    let held = database.lock().await;
+    let requested = Settings {
+        auto_save_network_images: true,
+        ..Settings::default()
+    };
+    let result = tokio::time::timeout(
+        std::time::Duration::from_millis(100),
+        apply_settings_update(&settings, &database, requested, &|_| Ok(()), None),
+    )
+    .await;
+    drop(held);
+    assert!(
+        result.is_ok(),
+        "A persisted toggle waited for unrelated database work"
+    );
+    assert!(result.unwrap().is_ok());
+    assert!(settings.lock().await.auto_save_network_images);
+}
+
+#[tokio::test]
 async fn settings_update_reports_connection_mode_changes() {
     let root = std::env::temp_dir().join(format!(
         "tailsync-settings-mode-{:016x}",
@@ -1201,6 +1401,308 @@ async fn settings_update_reports_connection_mode_changes() {
         !outcome.mode_changed,
         "requesting the current mode again must not report a change"
     );
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+fn patch_database(label: &str) -> (std::path::PathBuf, Arc<tokio::sync::Mutex<db::HistoryDB>>) {
+    let root = std::env::temp_dir().join(format!(
+        "tailsync-settings-patch-{label}-{:016x}",
+        rand::random::<u64>()
+    ));
+    let database = Arc::new(tokio::sync::Mutex::new(
+        db::HistoryDB::open_at(&root).unwrap(),
+    ));
+    (root, database)
+}
+
+fn patch_from(json: serde_json::Value) -> SettingsPatch {
+    SettingsPatch::from_json_value(json).expect("valid settings patch")
+}
+
+#[test]
+fn settings_patch_fields_match_the_derived_schema() {
+    let schema = serde_json::to_value(schemars::schema_for!(SettingsPatch)).unwrap();
+    let mut properties = schema["properties"]
+        .as_object()
+        .expect("patch schema properties")
+        .keys()
+        .cloned()
+        .collect::<Vec<_>>();
+    properties.sort();
+    let mut declared = SettingsPatch::FIELDS
+        .iter()
+        .map(|field| (*field).to_string())
+        .collect::<Vec<_>>();
+    declared.sort();
+    assert_eq!(declared, properties);
+    assert_eq!(schema["additionalProperties"], serde_json::json!(false));
+}
+
+#[tokio::test]
+async fn settings_patch_merges_two_stale_windows_in_either_order() {
+    for reverse in [false, true] {
+        let (root, database) = patch_database(if reverse { "reverse" } else { "forward" });
+        let settings = Arc::new(tokio::sync::Mutex::new(Settings::default()));
+        // Both windows read the same snapshot before either of them saves.
+        let stale = settings.lock().await.clone();
+        assert_eq!(stale.history_limit, 100);
+        assert_eq!(stale.connection_mode, "auto");
+        let persist = |_settings: &Settings| -> Result<(), String> { Ok(()) };
+
+        let limit = patch_from(serde_json::json!({ "history_limit": 250 }));
+        let mode = patch_from(serde_json::json!({ "connection_mode": "lan_only" }));
+        let mut outcome = None;
+        for patch in if reverse {
+            [mode, limit]
+        } else {
+            [limit, mode]
+        } {
+            outcome = Some(
+                apply_settings_patch(&settings, &database, patch, &persist)
+                    .await
+                    .unwrap(),
+            );
+        }
+        let outcome = outcome.unwrap();
+
+        let committed = settings.lock().await.clone();
+        assert_eq!(committed.history_limit, 250);
+        assert_eq!(committed.connection_mode, "lan_only");
+        assert_eq!(
+            outcome.persisted, committed,
+            "canonical snapshot must match"
+        );
+        assert_eq!(
+            outcome.mode_changed, !reverse,
+            "only the patch that names the mode may report a mode change"
+        );
+        assert_eq!(outcome.connection_mode, "lan_only");
+        drop(database);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+}
+
+#[tokio::test]
+async fn settings_patch_rejects_fields_owned_by_other_commands() {
+    let (root, database) = patch_database("protected");
+    let mut original = Settings::default();
+    original
+        .trusted_peer_keys
+        .insert("paired-device".into(), "pinned-key".into());
+    original.enabled_peers.insert("paired-device".into(), true);
+    original.storage_root = Some("/tmp/tailsync-storage".into());
+    original.sync_shortcut = "Control+Shift+Z".into();
+    let settings = Arc::new(tokio::sync::Mutex::new(original.clone()));
+
+    for rejected in [
+        serde_json::json!({ "sync_enabled": false }),
+        serde_json::json!({ "sync_shortcut": "Control+Shift+Q" }),
+        serde_json::json!({ "history_shortcut": "Control+Shift+Q" }),
+        serde_json::json!({ "enabled_peers": { "peer": false } }),
+        serde_json::json!({ "storage_root": "/tmp/elsewhere" }),
+        serde_json::json!({ "trusted_peer_keys": { "peer": "key" } }),
+        serde_json::json!({ "trusted_peer_addresses": { "peer": { "lan": "1.2.3.4" } } }),
+        serde_json::json!({ "paired_peer_endpoints": { "peer": "1.2.3.4" } }),
+        serde_json::json!({ "unexpected_field": "private-value" }),
+    ] {
+        let error = SettingsPatch::from_json_value(rejected.clone()).unwrap_err();
+        assert!(
+            error.starts_with("invalid request json: update_settings expects a patch"),
+            "{error}"
+        );
+        assert!(
+            !error.contains("private-value"),
+            "the rejection must not echo values: {error}"
+        );
+        assert!(
+            !error.contains("pinned-key") && !error.contains("/tmp/"),
+            "the rejection must not echo values: {error}"
+        );
+    }
+    assert_eq!(*settings.lock().await, original, "state must not move");
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_patch_rejects_invalid_values_without_persisting() {
+    let (root, database) = patch_database("invalid");
+    let settings = Arc::new(tokio::sync::Mutex::new(Settings::default()));
+    let persisted = Arc::new(AtomicUsize::new(0));
+    let counter = persisted.clone();
+    let persist = move |_settings: &Settings| -> Result<(), String> {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    };
+
+    for invalid in [
+        serde_json::json!({ "history_limit": 5 }),
+        serde_json::json!({ "history_limit": 501 }),
+        serde_json::json!({ "storage_quota_bytes": 1024u64 }),
+        serde_json::json!({ "language": "fr" }),
+        serde_json::json!({ "connection_mode": "bogus" }),
+    ] {
+        let patch = patch_from(invalid.clone());
+        let error = apply_settings_patch(&settings, &database, patch, &persist)
+            .await
+            .unwrap_err();
+        assert!(
+            matches!(error, SettingsUpdateError::Validation(_)),
+            "{invalid} must be rejected: {error}"
+        );
+    }
+    assert_eq!(persisted.load(Ordering::SeqCst), 0);
+    assert_eq!(*settings.lock().await, Settings::default());
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_patch_does_not_commit_when_persistence_fails() {
+    let (root, database) = patch_database("persist-failure");
+    let original = Settings::default();
+    let settings = Arc::new(tokio::sync::Mutex::new(original.clone()));
+    let persist = |_settings: &Settings| -> Result<(), String> { Err("disk full".into()) };
+
+    let patch = patch_from(serde_json::json!({
+        "notifications_enabled": false,
+        "auto_save_network_images": true,
+    }));
+    let error = apply_settings_patch(&settings, &database, patch, &persist)
+        .await
+        .unwrap_err();
+    assert!(matches!(error, SettingsUpdateError::Persist(_)));
+    assert_eq!(*settings.lock().await, original);
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_patch_persists_auto_save_network_images_and_keeps_it_on_failure() {
+    let (root, database) = patch_database("auto-save");
+    let settings = Arc::new(tokio::sync::Mutex::new(Settings::default()));
+    let persist = |_settings: &Settings| -> Result<(), String> { Ok(()) };
+
+    let patch = patch_from(serde_json::json!({ "auto_save_network_images": true }));
+    let outcome = apply_settings_patch(&settings, &database, patch, &persist)
+        .await
+        .unwrap();
+    assert!(outcome.persisted.auto_save_network_images);
+    assert!(settings.lock().await.auto_save_network_images);
+
+    let failing = |_settings: &Settings| -> Result<(), String> { Err("read-only".into()) };
+    let patch = patch_from(serde_json::json!({ "auto_save_network_images": false }));
+    apply_settings_patch(&settings, &database, patch, &failing)
+        .await
+        .unwrap_err();
+    assert!(
+        settings.lock().await.auto_save_network_images,
+        "a failed save must keep the committed auto-save value"
+    );
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_patch_never_changes_shortcuts_or_sync_state() {
+    let (root, database) = patch_database("no-shortcuts");
+    let original = Settings {
+        sync_shortcut: "Control+Shift+Z".into(),
+        history_shortcut: "Control+Shift+Y".into(),
+        sync_enabled: false,
+        ..Settings::default()
+    };
+    let settings = Arc::new(tokio::sync::Mutex::new(original.clone()));
+    let persist = |_settings: &Settings| -> Result<(), String> { Ok(()) };
+
+    let patch = patch_from(serde_json::json!({
+        "notifications_enabled": false,
+        "progress_bar_enabled": false,
+    }));
+    let outcome = apply_settings_patch(&settings, &database, patch, &persist)
+        .await
+        .unwrap();
+    assert!(!outcome.mode_changed);
+    assert!(!outcome.persisted.notifications_enabled);
+    assert!(!outcome.persisted.progress_bar_enabled);
+    assert_eq!(outcome.persisted.sync_shortcut, "Control+Shift+Z");
+    assert_eq!(outcome.persisted.history_shortcut, "Control+Shift+Y");
+    assert!(!outcome.persisted.sync_enabled);
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
+async fn settings_patch_keeps_server_owned_state_while_applying_user_fields() {
+    let (root, database) = patch_database("server-owned");
+    let mut original = Settings::default();
+    original
+        .trusted_peer_keys
+        .insert("paired-device".into(), "pinned-key".into());
+    original.enabled_peers.insert("paired-device".into(), true);
+    original.storage_root = Some("/tmp/tailsync-storage".into());
+    let settings = Arc::new(tokio::sync::Mutex::new(original.clone()));
+    let persist = |_settings: &Settings| -> Result<(), String> { Ok(()) };
+
+    let patch = patch_from(serde_json::json!({ "language": "zh-CN" }));
+    let outcome = apply_settings_patch(&settings, &database, patch, &persist)
+        .await
+        .unwrap();
+    assert_eq!(outcome.persisted.language, "zh-CN");
+    assert_eq!(
+        outcome.persisted.trusted_peer_keys,
+        original.trusted_peer_keys
+    );
+    assert_eq!(outcome.persisted.enabled_peers, original.enabled_peers);
+    assert_eq!(outcome.persisted.storage_root, original.storage_root);
+    drop(database);
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+/// Compatibility pin for the retained whole-snapshot helper, and the reason the
+/// window surfaces must send finite patches: two windows that each send the
+/// snapshot they read will roll back fields the other one changed. Here the
+/// second (stale) snapshot restores `history_limit` to 100 after the first
+/// window set it to 250.
+#[tokio::test]
+async fn legacy_full_snapshot_helper_still_replaces_whole_snapshots() {
+    let (root, database) = patch_database("legacy-snapshot");
+    let settings = Arc::new(tokio::sync::Mutex::new(Settings::default()));
+    let stale = settings.lock().await.clone();
+    let persist = |_settings: &Settings| -> Result<(), String> { Ok(()) };
+
+    apply_settings_update(
+        &settings,
+        &database,
+        Settings {
+            history_limit: 250,
+            ..stale.clone()
+        },
+        &persist,
+        None,
+    )
+    .await
+    .unwrap();
+    apply_settings_update(
+        &settings,
+        &database,
+        Settings {
+            connection_mode: "lan_only".into(),
+            ..stale
+        },
+        &persist,
+        None,
+    )
+    .await
+    .unwrap();
+
+    let committed = settings.lock().await.clone();
+    assert_eq!(
+        committed.history_limit, 100,
+        "a stale whole snapshot still overwrites an unrelated field"
+    );
+    assert_eq!(committed.connection_mode, "lan_only");
     drop(database);
     std::fs::remove_dir_all(root).unwrap();
 }

@@ -1,0 +1,219 @@
+    Blocking waiting for file lock on build directory
+   Compiling fastrand v2.5.0
+   Compiling futures-lite v2.6.1
+   Compiling backon v1.6.0
+   Compiling n0-future v0.3.2
+   Compiling n0-watcher v1.0.0
+   Compiling iroh-dns v1.1.0
+   Compiling netwatch v0.19.3
+   Compiling portmapper v0.19.3
+   Compiling iroh-relay v1.1.0
+   Compiling iroh v1.1.0
+   Compiling tailsync-core v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/rust-core)
+   Compiling tailsync-runtime v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-runtime)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 32.29s
+     Running unittests src/lib.rs (target/debug/deps/tailsync_runtime-3ba6b17d42e817a4)
+
+running 94 tests
+test automatic_image_archive::tests::enabling_during_a_capture_retry_does_not_authorize_the_existing_observation ... ok
+test automatic_image_archive::tests::first_publish_download_respects_observation_ticket_origin_and_size_budget ... ok
+test automatic_image_archive::tests::committed_notification_survives_cancellation_of_the_waiter ... ok
+test automatic_image_archive::tests::a_second_worker_cannot_bypass_the_single_active_job_limit ... ok
+test automatic_image_archive::tests::first_publish_public_network_images ... ignored, public-network acceptance; set TAILSYNC_PUBLIC_IMAGE_URLS to a JSON array
+test automatic_image_archive::tests::a_manual_archive_supersedes_queued_automatic_work_before_another_request ... ok
+test automatic_image_archive::tests::delete_and_clear_hooks_cancel_running_work_and_revoke_capture_tickets ... ok
+test automatic_image_archive::tests::disabling_cancels_active_and_pending_jobs_without_late_commit ... ok
+test automatic_image_archive::tests::disabling_or_cancelling_first_publish_stops_fetch_without_late_result ... ok
+test content_analysis::tests::mac_html_resource_extraction_has_verified_provenance ... ok
+test content_analysis::tests::native_tasks_use_saved_rtfd_bytes_and_keep_item_boundaries ... ok
+test content_analysis::tests::normalized_html_provenance_rejects_changed_body_resources_bindings_and_missing_source ... ok
+test content_analysis::tests::provenance_requires_a_captured_source_for_the_derived_item ... ok
+test content_analysis::tests::qq_resource_extraction_proves_the_whole_message_and_rejects_substitution ... ok
+test content_analysis::tests::rtfd_html_resource_extraction_has_verified_provenance ... ok
+test automatic_image_archive::tests::disabled_and_legacy_history_never_download_without_a_new_local_capture ... ok
+test contracts::tests::current_capabilities_are_stable_and_json_safe ... ok
+test contracts::tests::every_pairing_kind_maps_to_a_fixed_code_that_ignores_its_display_text ... ok
+test contracts::tests::known_stable_error_codes_use_fixed_policy ... ok
+test contracts::tests::legacy_classifier_does_not_infer_codes_from_private_details ... ok
+test contracts::tests::pairing_codes_are_never_retryable_and_survive_the_wire ... ok
+test contracts::tests::stable_error_classifier_covers_public_categories ... ok
+test contracts::tests::stable_errors_have_fixed_policy_and_discard_legacy_details ... ok
+test contracts::tests::thumbnail_contention_and_changed_snapshot_keep_the_fixed_retry_policy ... ok
+test contracts::tests::unknown_stable_error_codes_fail_closed_to_internal_error ... ok
+test content_analysis::tests::windows_cf_html_normalization_has_verified_provenance ... ok
+test automatic_image_archive::tests::deletion_and_authority_replacement_reject_queued_work_before_network ... ok
+test automatic_image_archive::tests::origin_ticket_capacity_and_deduplication_are_enforced_before_dispatch ... ok
+test document_preview::tests::document_preview_cancellation_returns_an_error ... ok
+test document_preview::tests::document_preview_rejects_a_mutation_that_lands_after_prepare ... ok
+test document_preview::tests::document_preview_rejects_a_non_composite_entry ... ok
+test document_preview::tests::document_preview_returns_a_decodable_frame_for_a_composite ... ok
+test document_preview::tests::document_preview_stamp_is_bound_to_the_database_instance ... ok
+test document_preview::tests::document_preview_stamp_is_invalidated_by_deletion ... ok
+test document_preview::tests::frame_rejects_a_truncated_or_trailing_payload ... ok
+test document_preview::tests::frame_round_trips_and_rejects_unknown_versions_and_kinds ... ok
+test document_preview::tests::document_preview_stamp_survives_favorite_and_changes_on_archive_update ... ok
+test document_preview::tests::document_preview_waits_on_the_database_lock_cancellably ... ok
+test document_preview::tests::shared_frame_metadata_corpus_uses_the_real_codec ... ok
+test execution::tests::dropped_read_releases_a_worker_waiting_on_the_database_lock ... ok
+test execution::tests::runs_operation_with_database_guard_inside_blocking_worker ... ok
+test document_preview::tests::dropping_the_preview_future_cancels_the_analysis_worker ... ok
+test history::archive_tests::cancelled_archive_operation_never_commits ... ok
+test document_preview::tests::reading_semantics_survive_preview_frames_and_database_reopen_without_rewriting_originals ... ok
+test document_preview::tests::rtf_reading_styles_use_original_bytes_without_an_available_native_helper ... ok
+test automatic_image_archive::tests::first_publish_keeps_completed_images_when_a_later_image_times_out ... ok
+test automatic_image_archive::tests::first_publish_has_a_fixed_deadline_and_releases_its_capture_slot ... ok
+test automatic_image_archive::tests::reopening_the_same_record_with_identical_identity_invalidates_its_capture_authority ... ok
+test history::archive_tests::archive_operation_commits_a_derived_layer_without_touching_the_base ... ok
+test history::archive_tests::network_image_download_keeps_real_missing_images_partial ... ok
+test automatic_image_archive::tests::successful_archive_notifies_once_and_preserves_original_content ... ok
+test history::archive_tests::o04_review_an_archived_row_reuses_its_resources_without_network_or_revision_change ... ok
+test history::archive_tests::network_image_download_reports_success_for_saved_forum_image_and_retry ... ok
+test automatic_image_archive::tests::shutdown_and_worker_abort_cancel_active_archive ... ok
+test history::tests::failed_mutation_does_not_publish_a_revision ... ok
+test history::tests::client_cancellation_after_commit_does_not_drop_notification ... ok
+test history::tests::image_payload_rejects_non_image_entries_before_decrypting ... ok
+test history::tests::request_defaults_are_applied_at_the_use_case_seam ... ok
+test history::archive_tests::o04_review_partial_retry_fetches_only_the_missing_image ... ok
+test history::tests::native_only_restore_payload_keeps_the_recorded_shape ... ok
+test history::archive_tests::o04_review_reopen_during_fetch_rejects_the_late_commit ... ok
+test notification_events::tests::file_batch_counts_once_and_authenticated_sources_do_not_merge_by_name ... ok
+test notification_events::tests::overflow_is_explicit_and_errors_remain_separate_events ... ok
+test notification_events::tests::receive_events_survive_local_history_changes_and_reused_history_ids ... ok
+test notification_text::tests::notification_text_contains_only_type_peer_and_counts ... ok
+test peer_refresh::coordinator::tests::failure_reuses_candidates_without_replaying_old_health ... ok
+test history::tests::o01_explicit_conversion_cannot_pollute_default_original_restore ... ok
+test peer_refresh::coordinator::tests::remembered_routes_are_probed_even_when_discovery_fails ... ok
+test peer_refresh::coordinator::tests::reset_and_shutdown_resolve_waiters_without_false_success ... ok
+test peer_refresh::coordinator::tests::stale_mode_and_same_mode_reset_cannot_commit_any_side_effect ... ok
+test peer_refresh::tests::stale_generation_or_mode_cannot_complete_a_refresh_waiter ... ok
+test preview::tests::frame_contains_versioned_header_and_exact_payload ... ok
+test history::tests::restore_payload_reads_the_core_entry_once_without_transport_policy ... ok
+test history::tests::successful_mutation_publishes_after_commit_inside_the_worker ... ok
+test history::tests::o01_incomplete_originals_refuse_default_but_keep_explicit_compatibility ... ok
+test history::archive_tests::o04_review_cancellation_and_drop_release_database_waiters ... ok
+test source_context::tests::export_ticket_validates_and_never_overwrites_existing_files ... ok
+test history::tests::o11_daemon_validates_held_identity_under_the_payload_lock ... ok
+test history::tests::wcap_windows_incomplete_originals_restore_the_portable_projection ... ok
+test source_context::tests::packet_file_refuses_symlinks_special_files_and_changed_identity ... ok
+test preview::tests::image_classified_composite_binary_preview_contains_pixels_not_summary ... ok
+test peer_refresh::coordinator::tests::one_thousand_requests_have_one_pending_wake ... ok
+test source_context::tests::grant_is_one_use_revocable_and_expiring ... ok
+test source_context::tests::revoke_cancels_a_consumed_inflight_import ... ok
+test source_context::tests::import_refuses_a_different_selected_history_row ... ok
+test source_context::tests::grant_expiry_and_origin_binding_are_enforced ... ok
+test source_context::tests::source_context_import_binds_packet_once_and_reports_complete ... ok
+test history::tests::chunked_search_preserves_legacy_offset_filter_and_has_more ... ok
+test source_context::tests::source_context_import_is_blocked_by_revoke_supersede_and_unknown_fields ... ok
+test preview::tests::screenshot_sized_image_frame_strips_packed_dimensions_without_base64 ... ok
+test source_context::tests::source_context_import_is_partial_and_rejects_tampering ... ok
+test source_context::tests::completed_grants_release_capacity_without_authorizing_replay ... ok
+test source_context::tests::waiting_import_refuses_revoke_expiry_cancellation_and_reopened_authority ... ok
+test automatic_image_archive::tests::first_publish_finalizes_partial_images_within_the_total_deadline ... ok
+
+test result: ok. 93 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 1.96s
+
+     Running tests/archive_sync.rs (target/debug/deps/archive_sync-3618ca334086422d)
+
+running 5 tests
+test queue_is_bounded_coalesces_and_rejects_deleted_or_replaced_authority ... ok
+test isolated_store_roots_are_unique_for_back_to_back_calls ... ok
+test first_event_freezes_downloaded_images_preserves_native_source_and_accepts_only_later_missing_images ... ok
+test download_hooks_and_real_archive_frames_complete_one_history_then_reopen_offline ... ok
+test binding_is_exact_and_catches_a_manual_archive_saved_before_the_base_was_queued ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/content_analysis.rs (target/debug/deps/content_analysis-dee05129981dec4f)
+
+running 16 tests
+test cancellation_stops_the_worker_before_it_returns_facts ... ok
+test first_image_missing_is_located_and_not_replaced_by_the_second ... ok
+test helper_cannot_reassign_the_saved_source_to_another_item ... ok
+test aborting_a_db_lock_waiter_releases_the_worker_not_the_callers_token ... ok
+test deadline_cancels_and_joins_the_real_worker_then_releases_admission ... ok
+test duplicate_reference_keeps_both_positions ... ok
+test archived_overlay_is_analyzed_without_replacing_original_identity ... ok
+test analysis_leaves_the_stored_identity_and_original_untouched ... ok
+test deleted_entry_is_rejected_as_stale ... ok
+test a_second_analysis_is_refused_while_one_is_running ... ok
+test helper_facts_replace_the_native_summary_for_a_native_only_capture ... ok
+test missing_entry_is_reported_as_unavailable ... ok
+test multi_item_archive_keeps_item_boundaries ... ok
+test node_order_and_first_image_survive_the_production_read_path ... ok
+test pipeline_pressure_refuses_analysis_before_owned_reads ... ok
+test retained_analysis_keeps_memory_and_authority_until_drop ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.28s
+
+     Running tests/history_display.rs (target/debug/deps/history_display-aa577cbc685ba153)
+
+running 6 tests
+test text_only_composites_keep_text_preview_and_share_one_code_filter ... ok
+test cancelling_and_aborting_lock_waiters_never_pollute_another_callers_token ... ok
+test bounded_rebuild_preserves_originals_and_unifies_filters_search_favorites_counts ... ok
+test reopen_and_deleted_rows_reject_old_thumbnail_authority_and_release_memory ... ok
+test cancelled_rebuild_and_stale_analysis_cannot_commit ... ok
+test saved_native_only_attachment_is_a_document_and_thumbnail_without_portable_images ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/native_html_display.rs (target/debug/deps/native_html_display-3218fe11d90162a4)
+
+running 1 test
+test saved_native_html_document_keeps_image_text_and_verified_provenance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/network_originals.rs (target/debug/deps/network_originals-056c6b47a7e4862b)
+
+running 5 tests
+test manual_network_archive_persists_all_three_original_bodies_and_refresh_identity ... ok
+test failed_network_image_retry_merges_originals_instead_of_replacing_the_first ... ok
+test automatic_capture_queue_uses_the_same_original_persistence_transaction ... ok
+test retry_checks_retained_wire_bytes_before_attempting_a_database_merge ... ok
+test repeated_large_images_remain_a_valid_partial_archive_after_retry ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.99s
+
+     Running tests/o06_restore_plan.rs (target/debug/deps/o06_restore_plan-ab0dad9f6658e812)
+
+running 17 tests
+test export_native_web_article_consumer_fixtures ... ignored, native acceptance fixture export; set TAILSYNC_WEB_ARTICLE_NATIVE_DIR
+test o06_native_only_menu_does_not_offer_a_default_restore_with_known_missing_resources ... ok
+test o06_foreign_archive_uses_complete_compatibility_without_publishing_private_types ... ok
+test o06_partial_unknown_and_no_effect_never_become_completed_restore_or_retry ... ok
+test browser_image_with_caption_keeps_document_body_instead_of_selecting_standalone_png ... ok
+test rich_text_complete_source_context_keeps_original_html_and_formatting ... ok
+test native_attachment_preparation_failure_never_writes_the_clipboard ... ok
+test rich_text_missing_image_keeps_saved_format_without_mutating_history ... ok
+test o06_archived_bindings_materialize_as_separate_output_without_mutating_originals ... ok
+test browser_image_restore_uses_saved_png_without_claiming_html_was_repaired ... ok
+test o06_changed_os_revision_declines_before_any_write ... ok
+test readable_restore_publishes_once_despite_unused_page_dependencies ... ok
+test rich_text_available_content_reports_only_a_complete_selected_publication ... ok
+test o06_newer_restore_cancels_an_older_plan_waiting_for_publication ... ok
+test rich_text_windows_source_context_restores_available_content_through_native_publication ... ok
+test o06_missing_or_external_resources_never_report_whole_group_success ... ok
+test web_article_default_selection_matches_history_on_both_native_targets_without_reordering_images ... ok
+
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/qq_display.rs (target/debug/deps/qq_display-8efd67d297e7133a)
+
+running 1 test
+test qq_history_list_is_a_readable_document_with_both_images_and_provenance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/repair_regressions.rs (target/debug/deps/repair_regressions-b029ac738e1ed6da)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests tailsync_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

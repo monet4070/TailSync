@@ -35,6 +35,8 @@ vi.mock("../tailsyncClient", async (importOriginal) => {
 });
 
 const mockSettings: SettingsData = {
+  auto_save_network_images: false,
+  lazy_clipboard_enabled: true,
   connection_mode: "auto",
   sync_enabled: true,
   history_limit: 100,

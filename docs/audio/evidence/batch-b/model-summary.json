@@ -1,0 +1,399 @@
+{
+  "schema": 1,
+  "scope": "offline model only; no acoustic or device support acceptance",
+  "cases": 385,
+  "sources": [
+    {
+      "path": "artifacts/audio-mvp/batch-b-20261107/closed-loop-raw.json",
+      "sha256": "c32c00fe16bbb1a44c5cbe5b655c71104b56a85aed200cb27adf4d7e6c99a983",
+      "cases": 369,
+      "assumptions": {
+        "age": "chosen source-frame generation to callback consumption, approximate span labels; excludes acoustic alignment and PLC",
+        "app_pcm_rate": 48000,
+        "channels": 2,
+        "datagram_charge_bytes": 312,
+        "link_bits_per_second": 2000000,
+        "max_drain": 3,
+        "processing": "real production Opus/Sinc; real callback accounting; no physical driver/ADC/DAC latency",
+        "ring_frames": 3840,
+        "transport": "bounded oldest-eviction queues; no QUIC congestion controller/OS scheduling",
+        "worker_tick_ms": 5
+      }
+    },
+    {
+      "path": "artifacts/audio-mvp/batch-b-20261107/long-clock-raw.json",
+      "sha256": "8e7835cfaa65cb9c2b6927afbc1e96c99fc6d02222def10713bba03361c15cf8",
+      "cases": 4,
+      "assumptions": {
+        "age": "chosen source-frame generation to callback consumption, approximate span labels; excludes acoustic alignment and PLC",
+        "app_pcm_rate": 48000,
+        "channels": 2,
+        "datagram_charge_bytes": 312,
+        "link_bits_per_second": 2000000,
+        "max_drain": 3,
+        "processing": "real production Opus/Sinc; real callback accounting; no physical driver/ADC/DAC latency",
+        "ring_frames": 3840,
+        "transport": "bounded oldest-eviction queues; no QUIC congestion controller/OS scheduling",
+        "worker_tick_ms": 5
+      }
+    },
+    {
+      "path": "artifacts/audio-mvp/batch-b-20261107/observed-output-raw.json",
+      "sha256": "e415f2638ea90d2cc62a0c0245c89158af63a10a8436bab60640b7e2cd32f280",
+      "cases": 12,
+      "assumptions": {
+        "age": "chosen source-frame generation to callback consumption, approximate span labels; excludes acoustic alignment and PLC",
+        "app_pcm_rate": 48000,
+        "channels": 2,
+        "datagram_charge_bytes": 312,
+        "link_bits_per_second": 2000000,
+        "max_drain": 3,
+        "processing": "real production Opus/Sinc; real callback accounting; no physical driver/ADC/DAC latency",
+        "ring_frames": 3840,
+        "transport": "bounded oldest-eviction queues; no QUIC congestion controller/OS scheduling",
+        "worker_tick_ms": 5
+      }
+    }
+  ],
+  "pcm_capacity_violations": 0,
+  "sinc_bound_violations": 0,
+  "stale_device_pcm_frames": 0,
+  "independent_wait_capacity_table": [
+    {
+      "scenario": "tail40",
+      "wait_ms": 20,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail40",
+      "wait_ms": 30,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail40",
+      "wait_ms": 40,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail40",
+      "wait_ms": 60,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail40",
+      "wait_ms": 80,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail70",
+      "wait_ms": 20,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail70",
+      "wait_ms": 30,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail70",
+      "wait_ms": 40,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail70",
+      "wait_ms": 60,
+      "capacity_frames": 16,
+      "deadline_missing": 36,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "tail70",
+      "wait_ms": 80,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "loss1",
+      "wait_ms": 20,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "loss1",
+      "wait_ms": 30,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "loss1",
+      "wait_ms": 40,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "loss1",
+      "wait_ms": 60,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "loss1",
+      "wait_ms": 80,
+      "capacity_frames": 16,
+      "deadline_missing": 12,
+      "scheduler_skipped": 0,
+      "native_underruns": 0
+    },
+    {
+      "scenario": "stall35",
+      "wait_ms": 20,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 33,
+      "native_underruns": 30
+    },
+    {
+      "scenario": "stall35",
+      "wait_ms": 30,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 33,
+      "native_underruns": 30
+    },
+    {
+      "scenario": "stall35",
+      "wait_ms": 40,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 33,
+      "native_underruns": 30
+    },
+    {
+      "scenario": "stall35",
+      "wait_ms": 60,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 33,
+      "native_underruns": 30
+    },
+    {
+      "scenario": "stall35",
+      "wait_ms": 80,
+      "capacity_frames": 16,
+      "deadline_missing": 0,
+      "scheduler_skipped": 33,
+      "native_underruns": 30
+    }
+  ],
+  "clean_failures": [
+    {
+      "config": {
+        "callback_device_frames": 2048,
+        "callback_phase_us": 0,
+        "device_ppm": 0,
+        "device_rate": 44100,
+        "jitter_capacity_frames": 16,
+        "label": "long_callback_latency_candidate",
+        "pcm_target_ms": 20,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 600,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 0,
+        "wait_ms": 20
+      },
+      "native_underruns": 2,
+      "first_underrun_second": 73
+    },
+    {
+      "config": {
+        "callback_device_frames": 2048,
+        "callback_phase_us": 0,
+        "device_ppm": 0,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "long_callback_latency_candidate",
+        "pcm_target_ms": 20,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 600,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 0,
+        "wait_ms": 20
+      },
+      "native_underruns": 2,
+      "first_underrun_second": 73
+    },
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": 0,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "independent_clock_latency_candidate",
+        "pcm_target_ms": 20,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 180,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 100,
+        "wait_ms": 20
+      },
+      "native_underruns": 0,
+      "first_underrun_second": null
+    },
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": 0,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "independent_clock_continuity_80",
+        "pcm_target_ms": 40,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 180,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 100,
+        "wait_ms": 80
+      },
+      "native_underruns": 0,
+      "first_underrun_second": null
+    }
+  ],
+  "long_clock_runs": [
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": 300,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "long_clock_candidate",
+        "pcm_target_ms": 20,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 1800,
+        "send_buffer_bytes": 2400,
+        "source_ppm": -300,
+        "wait_ms": 20
+      },
+      "steady_underruns": 0,
+      "slope_ms_per_second": 0.0001647286224355362,
+      "pcm_peak_frames": 1453
+    },
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": -300,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "long_clock_candidate",
+        "pcm_target_ms": 20,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 1800,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 300,
+        "wait_ms": 20
+      },
+      "steady_underruns": 0,
+      "slope_ms_per_second": -0.00012547836478859307,
+      "pcm_peak_frames": 1928
+    },
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": 300,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "long_clock_candidate",
+        "pcm_target_ms": 40,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 1800,
+        "send_buffer_bytes": 2400,
+        "source_ppm": -300,
+        "wait_ms": 80
+      },
+      "steady_underruns": 0,
+      "slope_ms_per_second": 0.00016426500903731544,
+      "pcm_peak_frames": 2413
+    },
+    {
+      "config": {
+        "callback_device_frames": 480,
+        "callback_phase_us": 0,
+        "device_ppm": -300,
+        "device_rate": 48000,
+        "jitter_capacity_frames": 16,
+        "label": "long_clock_candidate",
+        "pcm_target_ms": 40,
+        "prime_ms": null,
+        "receive_before_tick": true,
+        "receive_buffer_bytes": 9600,
+        "scenario": "clean",
+        "seconds": 1800,
+        "send_buffer_bytes": 2400,
+        "source_ppm": 300,
+        "wait_ms": 80
+      },
+      "steady_underruns": 0,
+      "slope_ms_per_second": -0.0001237050978515422,
+      "pcm_peak_frames": 2888
+    }
+  ]
+}

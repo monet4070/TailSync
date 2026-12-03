@@ -1,0 +1,16 @@
+{
+  "kind": "bounded synthetic CPU load",
+  "workers": 2,
+  "seconds": 40,
+  "start_utc": "2026-11-06T09:09:16.000114+00:00",
+  "processes": [
+    56826,
+    56827
+  ],
+  "elapsed": 40.000592334000004,
+  "exit_codes": [
+    0,
+    0
+  ],
+  "end_utc": "2026-11-06T09:09:56.000677+00:00"
+}

@@ -1,0 +1,83 @@
+    Blocking waiting for file lock on build directory
+   Compiling objc2-exception-helper v0.1.1
+   Compiling ring v0.17.14
+   Compiling snow v0.10.0
+   Compiling libsqlite3-sys v0.38.2
+   Compiling objc2 v0.6.4
+   Compiling tailsync v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/src-tauri)
+   Compiling rusqlite v0.40.2
+   Compiling block2 v0.6.2
+   Compiling rustls-webpki v0.103.15
+   Compiling rcgen v0.14.10
+   Compiling dispatch2 v0.3.1
+   Compiling objc2-core-foundation v0.3.2
+   Compiling rustls v0.23.45
+   Compiling objc2-foundation v0.3.2
+   Compiling objc2-core-video v0.3.2
+   Compiling objc2-core-text v0.3.2
+   Compiling objc2-core-graphics v0.3.2
+   Compiling objc2-security v0.3.2
+   Compiling objc2-system-configuration v0.3.2
+   Compiling netdev v0.46.2
+   Compiling netwatch v0.19.3
+   Compiling tokio-rustls v0.26.5
+   Compiling rustls-platform-verifier v0.7.0
+   Compiling noq-proto v1.2.0
+   Compiling quinn-proto v0.11.19
+   Compiling hyper-rustls v0.27.9
+   Compiling hickory-net v0.26.2
+   Compiling reqwest v0.13.4
+   Compiling tokio-websockets v0.13.3
+   Compiling portmapper v0.19.3
+   Compiling hickory-resolver v0.26.2
+   Compiling iroh-dns v1.1.0
+   Compiling quinn v0.11.12
+   Compiling noq v1.2.0
+   Compiling iroh-relay v1.1.0
+   Compiling iroh v1.1.0
+   Compiling objc2-core-data v0.3.2
+   Compiling objc2-cloud-kit v0.3.2
+   Compiling objc2-quartz-core v0.3.2
+   Compiling objc2-core-image v0.3.2
+   Compiling mac-notification-sys v0.6.15
+   Compiling notify-rust v4.18.0
+   Compiling objc2-app-kit v0.3.2
+   Compiling tailsync-core v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/rust-core)
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+   Compiling tailsync-runtime v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-runtime)
+   Compiling objc2-web-kit v0.3.2
+   Compiling tao v0.35.3
+   Compiling window-vibrancy v0.6.0
+   Compiling muda v0.19.3
+   Compiling objc2-osa-kit v0.3.2
+   Compiling rfd v0.16.0
+   Compiling arboard v3.6.1
+   Compiling osakit v0.3.1
+   Compiling tauri-runtime v2.11.3
+   Compiling wry v0.55.1
+   Compiling tauri-runtime-wry v2.11.4
+   Compiling tauri v2.11.5
+   Compiling tauri-plugin-fs v2.5.2
+   Compiling tauri-plugin-notification v2.4.0
+   Compiling tauri-plugin-clipboard-manager v2.3.3
+   Compiling tauri-plugin-updater v2.11.0
+   Compiling tauri-plugin-shell v2.3.6
+   Compiling tauri-plugin-dialog v2.7.3
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 57.33s
+     Running unittests src/lib.rs (macos/src-tauri/target/debug/deps/tailsync_lib-da6e58d74b55c00b)
+
+running 1 test
+
+thread 'audio::tests::bundled_worker_accepts_host_interface_environment' (5449380) panicked at src/../../../shared/platform-audio.rs:1151:79:
+called `Result::unwrap()` on an `Err` value: audio network environment changed
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test audio::tests::bundled_worker_accepts_host_interface_environment ... FAILED
+
+failures:
+
+failures:
+    audio::tests::bundled_worker_accepts_host_interface_environment
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 189 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `--lib`

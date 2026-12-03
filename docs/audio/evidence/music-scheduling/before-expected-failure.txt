@@ -1,0 +1,21 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.46s
+     Running unittests src/lib.rs (target/debug/deps/tailsync_audio-06519951ec84d660)
+
+running 1 test
+
+thread 'jitter::tests::brief_scheduler_delay_keeps_available_music_frames' (5533925) panicked at shared/tailsync-audio/src/jitter.rs:232:9:
+assertion `left == right` failed
+  left: 2
+ right: 1
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test jitter::tests::brief_scheduler_delay_keeps_available_music_frames ... FAILED
+
+failures:
+
+failures:
+    jitter::tests::brief_scheduler_delay_keeps_available_music_frames
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p tailsync-audio --lib`

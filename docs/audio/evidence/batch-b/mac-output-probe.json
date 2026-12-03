@@ -1,0 +1,1 @@
+{"callbacks":250,"capture":false,"device_buffer_frames":null,"device_default_period_100ns":null,"device_minimum_period_100ns":null,"device_mix_rate":null,"device_padding_frames":null,"energy":0.0,"max_callback_gap_us":10734,"max_callback_samples":1024,"sample_rate":48000.0,"samples":0,"scope":"silent output or explicit capture probe; not an acoustic measurement"}

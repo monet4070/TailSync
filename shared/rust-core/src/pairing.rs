@@ -33,6 +33,8 @@ pub enum PairingError {
     SelfPairing,
     #[error("Invalid pairing interface")]
     InvalidInterface,
+    #[error("Pairing is unavailable in the selected connection mode")]
+    ModeDisallowed,
     #[error("No pairing verification is awaiting confirmation")]
     NoVerification,
     #[error("Pairing session is no longer active")]
@@ -86,7 +88,7 @@ pub fn derive_verification_code(
     Ok(format!("{:06}", u64::from_be_bytes(output) % 1_000_000))
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum PairingPhase {
     Disabled,
@@ -101,7 +103,7 @@ pub enum PairingPhase {
     Locked,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct PairingPeerStatus {
     pub hostname: String,
     pub address: String,
@@ -109,9 +111,22 @@ pub struct PairingPeerStatus {
     pub verification_code: String,
     pub local_confirmed: bool,
     pub remote_confirmed: bool,
+    /// Monotonic identifier of the active pairing session displayed to the
+    /// user. Omitted when absent so older shells still decode cleanly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub session_id: Option<u64>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
+pub struct PendingPairingSummary {
+    pub hostname: String,
+    pub address: String,
+    pub interface: String,
+    pub fingerprint: String,
+    pub locally_trusted: bool,
+}
+
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
 pub struct PairingStatus {
     pub pairing_enabled: bool,
     pub phase: PairingPhase,
@@ -121,6 +136,13 @@ pub struct PairingStatus {
     pub max_failures: u8,
     pub peer: Option<PairingPeerStatus>,
     pub error: Option<String>,
+    /// Finite classification of the failure that produced `error`, when the
+    /// producer knew one. Omitted entirely when there is no classification, so
+    /// an older shell model that never heard of the field still decodes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_kind: Option<PairingFailureKind>,
+    pub pending: Vec<PendingPairingSummary>,
+    pub pending_store_unavailable: bool,
 }
 
 #[doc(hidden)]
@@ -147,6 +169,29 @@ enum PairingAction {
     Cancel,
 }
 
+pub struct ManualPairingAttempt {
+    serial: u64,
+    ended: watch::Receiver<Option<PairingFailure>>,
+}
+
+impl ManualPairingAttempt {
+    pub async fn ended(&mut self) -> Option<PairingFailure> {
+        if self.ended.borrow().is_some() {
+            return self.ended.borrow().clone();
+        }
+        let _ = self.ended.changed().await;
+        self.ended.borrow().clone()
+    }
+}
+
+struct ManualPairingState {
+    serial: u64,
+    client_id: Option<String>,
+    owns_window: bool,
+    installed_session: Option<u64>,
+    _lifetime: watch::Sender<Option<PairingFailure>>,
+}
+
 struct PairingState {
     enabled: bool,
     phase: PairingPhase,
@@ -155,10 +200,16 @@ struct PairingState {
     failed_attempts: u8,
     peer: Option<PairingPeerStatus>,
     error: Option<String>,
+    /// Same-source classification of `error`. `None` means either the producer
+    /// had no structural source or the current state has no failure.
+    failure_kind: Option<PairingFailureKind>,
     generation: u64,
     session_id: u64,
+    verification_deadline: Option<Instant>,
     control: Option<mpsc::Sender<PairingAction>>,
     session_direction: Option<PairingDirection>,
+    manual: Option<ManualPairingState>,
+    cancelled_manual_ids: std::collections::VecDeque<String>,
 }
 
 pub struct PairingManager {
@@ -169,14 +220,38 @@ pub struct PairingManager {
     window_duration: Duration,
     max_failures: u8,
     persist_trust: bool,
+    /// Pairings this device confirmed but has not yet seen the peer persist.
+    /// Held across restarts in production, in memory only when `persist_trust`
+    /// is off so a test never writes to the real data directory.
+    pending: Mutex<PendingTrustStore>,
+    /// Test-only seam. Promotion parks here between its session check and its
+    /// settings write, so a test can prove that nothing else — in particular a
+    /// cancellation — can complete inside that window.
+    #[cfg(test)]
+    promotion_gate: Mutex<Option<Arc<PromotionGate>>>,
 }
 
+#[cfg(test)]
+pub(crate) struct PromotionGate {
+    pub entered: tokio::sync::Notify,
+    pub release: tokio::sync::Notify,
+}
+
+mod commit;
+mod failure;
 pub mod invite;
 mod manager;
+mod pending;
+
+pub use failure::{PairingFailure, PairingFailureKind};
 
 pub use invite::{
     InviteClaim, InviteError, InviteHello, RemoteInviteState, RemoteInviteStatus,
     RemotePairingInvite, RemotePairingInviteManager, DEFAULT_INVITE_TTL,
+};
+pub use pending::{
+    store_path as pending_trust_store_path, PendingTrustPhase, PendingTrustRecord,
+    PendingTrustStore,
 };
 
 /// Installs an inbound pairing session for an accepted connection (T110
@@ -244,3 +319,7 @@ pub async fn install_pairing_session_with_invite(
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_commit;
+#[cfg(test)]
+mod tests_pending;

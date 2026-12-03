@@ -10,7 +10,6 @@
 use crate::db::HistoryDB;
 use crate::protocol::{MAX_IMAGE_PAYLOAD_SIZE, MAX_TEXT_PAYLOAD_SIZE};
 use base64::Engine;
-use chrono::DateTime;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
@@ -146,7 +145,7 @@ pub fn begin_import(
     incoming_dir: &Path,
     params: &BeginImportParams,
 ) -> Result<BeginImportResult, ImportError> {
-    DateTime::parse_from_rfc3339(&params.time).map_err(|_| ImportError::InvalidTimestamp)?;
+    crate::timestamp::parse_rfc3339(&params.time).map_err(|_| ImportError::InvalidTimestamp)?;
     if params.description.len() > 1024 {
         return Err(ImportError::DescriptionTooLong);
     }

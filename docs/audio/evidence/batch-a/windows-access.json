@@ -1,0 +1,24 @@
+{
+  "status": "RESOLVED_AND_NATIVE_PASS",
+  "user_confirmed_available": true,
+  "tailscale_peer_online": true,
+  "attempts": [
+    {
+      "route": "existing_tailscale",
+      "port": 22,
+      "result": "connect timeout"
+    },
+    {
+      "route": "existing_lan",
+      "port": 22,
+      "result": "connect timeout"
+    }
+  ],
+  "native_worker_build": "PASS",
+  "native_cpu_and_stop": "PASS",
+  "target_cpu_api_typecheck": "passed: Windows 0.62.2, x86_64-pc-windows-gnu, exact source functions",
+  "host_full_cross_check": "unavailable: missing x86_64-w64-mingw32-gcc",
+  "note": "No installed Windows package was modified.",
+  "resolution": "User enabled OpenSSH; reused existing pinned host key and authorized key; native isolated test task completed and was removed",
+  "installed_package_modified": false
+}

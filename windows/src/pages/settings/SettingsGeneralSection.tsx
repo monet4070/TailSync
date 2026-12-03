@@ -15,7 +15,7 @@ export function SettingsGeneralSection({
   update,
 }: SettingsGeneralSectionProps) {
   return (
-    <section className="setting-group">
+    <section data-tour="general" className="setting-group">
       <div className="setting-group-header">
         <h3>{t("settings.general")}</h3>
         <p>{t("settings.generalDescription")}</p>
@@ -34,6 +34,25 @@ export function SettingsGeneralSection({
             type="checkbox"
             checked={settings.sync_enabled}
             onChange={(event) => void setGlobalSync(event.target.checked)}
+          />
+          <div className="toggle-track" />
+        </label>
+      </div>
+
+      <div
+        className="setting-row setting-row--toggle"
+        onClick={() => void update({ lazy_clipboard_enabled: !settings.lazy_clipboard_enabled })}
+      >
+        <div className="setting-row-info">
+          <span>{t("settings.lazyClipboard")}</span>
+          <small>{t("settings.lazyClipboardDescription")}</small>
+        </div>
+        <label className="toggle" onClick={(event) => event.stopPropagation()}>
+          <input
+            type="checkbox"
+            aria-label={t("settings.lazyClipboard")}
+            checked={settings.lazy_clipboard_enabled}
+            onChange={(event) => void update({ lazy_clipboard_enabled: event.target.checked })}
           />
           <div className="toggle-track" />
         </label>

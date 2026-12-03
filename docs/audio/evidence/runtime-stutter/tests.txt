@@ -1,0 +1,55 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+   Compiling tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.24s
+     Running unittests src/lib.rs (target/debug/deps/tailsync_audio-06519951ec84d660)
+
+running 32 tests
+test jitter::tests::brief_scheduler_delay_keeps_available_music_frames ... ok
+test jitter::tests::available_native_pcm_allows_bounded_recovery_of_a_twenty_five_ms_stall ... ok
+test ipc::tests::rejects_oversized_and_truncated_lines ... ok
+test jitter::tests::experimental_buffer_bounds_reject_unbounded_or_unplayable_values ... ok
+test jitter::tests::forward_discontinuity_resumes_live_audio_instead_of_permanent_plc ... ok
+test ipc::tests::fragmented_line_survives_select_cancellation ... ok
+test jitter::tests::longer_buffer_recovers_a_delayed_packet_but_does_not_invent_a_lost_one ... ok
+test jitter::tests::initial_burst_starts_recent_audio_without_active_stream_resyncs ... ok
+test jitter::tests::initial_backlog_does_not_keep_postponing_startup_deadline ... ok
+test jitter::tests::native_headroom_does_not_preserve_very_old_audio_or_overfill_the_ring ... ok
+test jitter::tests::scheduler_skips_report_missing_decoder_time_and_bound_reset_threshold ... ok
+test lan::tests::rejects_overlay_public_loopback_and_self ... ok
+test jitter::tests::reorder_duplicate_loss_and_expiration ... ok
+test media::tests::rejects_unapproved_relays_and_oversized_descriptors ... ok
+test media::tests::unrelated_interface_change_does_not_end_selected_iroh_stream ... ok
+test pcm::tests::pcm_sign_extension_mono_duplication_and_stereo_order ... ok
+test pcm::tests::underrun_and_recovery_preserve_stereo_and_have_bounded_edges ... ok
+test pcm::timeline_tests::delayed_loopback_does_not_duplicate_synthetic_silence ... ok
+test quality::tests::healthy_reordered_route_passes_without_clock_sync ... ok
+test quality::tests::no_data_and_out_of_range_samples_cannot_pass ... ok
+test quality::tests::rejects_loss_bursts_and_network_latency_independently ... ok
+test codec::tests::resampler_reset_does_not_leak_previous_tone_into_new_timeline ... ok
+test wire::tests::rejects_every_truncation_and_stale_session ... ok
+test transport::tests::mutual_tls_datagram_and_wrong_identity ... ok
+test codec::tests::stereo_signal_roundtrip_and_plc ... ok
+test codec::tests::burst_loss_fades_voiced_tails_without_changing_healthy_or_isolated_loss ... ok
+test codec::tests::downsampling_filters_ultrasonic_aliases ... ok
+test codec::tests::receiver_pipeline_recovers_after_loss_and_resync_without_old_tone ... ok
+test jitter::tests::twenty_minutes_with_one_and_three_percent_loss_and_reordering ... ok
+test codec::tests::normalizes_44100_and_bounds_clock_correction ... ok
+test jitter::tests::eight_hours_simulated_source_clock_drift_stays_bounded ... ok
+test media::tests::ephemeral_iroh_media_is_pinned_and_preflight_captures_no_audio ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.87s
+
+     Running unittests src/main.rs (target/debug/deps/tailsync_audio_worker-4eb84235d5c88a1f)
+
+running 2 tests
+test native::tests::callback_overflow_keeps_stereo_pairs_and_playback_underflow_fades_output ... ok
+test runtime::tests::media_timer_isolated_from_busy_transport_executor ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.03s
+
+   Doc-tests tailsync_audio
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,4 +1,10 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { GuidedTour } from "../onboarding/GuidedTour";
+import { demoHistoryPage, demoLogicalKey, isDemoEntry } from "../onboarding/demo";
+import { readTour, TOUR_EVENT, TOUR_KEY } from "../onboarding/tourState";
+import onboardingGuide from "../../../shared/onboarding/guide.json";
+import { useRestoreActivity } from "../hooks/useRestoreActivity";
+import { StableIpcError } from "../utils/stableIpcError";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import {
   cancelFileBatch,
   clearHistory,
@@ -15,6 +21,11 @@ import {
   openPreviewWindow,
   syncPreviewWindowMinimized,
   restoreEntry,
+  archiveEntryImages,
+  sourceContextGrantCreate,
+  sourceContextGrantRevoke,
+  sourceContextImport,
+  sourceContextExportTicket,
   restoreFileBatch,
   setHistoryFavorite,
   type FileProgress,
@@ -23,13 +34,19 @@ import {
   type HistoryCollection,
   type HistoryEntry,
   type MigrationDiagnostics,
+  type SyncWarning,
 } from "../tailsyncClient";
+import { listen } from "@tauri-apps/api/event";
+import { open, save } from "@tauri-apps/plugin-dialog";
+import { HistoryImeGuard, historyShortcutNumber, isHistoryListTarget, visibleHistoryIds } from "../utils/historyKeyboard";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useTheme } from "../hooks/useTheme";
 import { useI18n } from "../hooks/useI18n";
 import { useTransient } from "../hooks/useTransient";
-import { useHistoryNotice } from "../hooks/useHistoryNotice";
+import { useHistoryNotice, type HistoryNotice } from "../hooks/useHistoryNotice";
+import { useSyncWarningNotice } from "../hooks/useSyncWarningNotice";
 import {
+  thumbnailKeyForEntry,
   useThumbnailCache,
 } from "../hooks/useThumbnailCache";
 import { buildHistoryQuery } from "../utils/historyQuery";
@@ -85,14 +102,17 @@ function logicalHistoryItemKey(entry: HistoryEntry): string {
 
 export function History({ collection = "all" }: HistoryProps) {
   const isFavoritesCollection = collection === "favorites";
+  const demoHidden = useRef(new Set<string>());
+  const demoFavorites = useRef(new Map<string, boolean>());
   const [entries, setEntries] = useState<HistoryEntry[]>([]);
   const favoriteMutations = useRef(new Map<string, boolean>());
+  const deleting = useRef(false);
   const [totalEntries, setTotalEntries] = useState<number | null>(0);
   const [hasMoreEntries, setHasMoreEntries] = useState(false);
   const [capabilities, setCapabilities] = useState<HistoryCapabilities | null>(null);
   const [migrationDiagnostics, setMigrationDiagnostics] = useState<MigrationDiagnostics | null>(null);
   const { thumbnails, loadThumbnail, retain: retainThumbnails, clear: clearThumbnails } =
-    useThumbnailCache(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES);
+    useThumbnailCache(MAX_CACHED_THUMBNAILS, MAX_CACHED_THUMBNAIL_BYTES / 2);
   const [keywordDraft, setKeywordDraft] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<"all" | HistoryCategory>("all");
@@ -102,6 +122,11 @@ export function History({ collection = "all" }: HistoryProps) {
   const [calendarNow, setCalendarNow] = useState(() => new Date());
   const calendarContextKey = useRef(localCalendarContextKey(calendarNow));
   const [page, setPage] = useState(0);
+  const committedPage = useRef(0);
+  const pageTurn = useRef<{ scope: string } | null>(null);
+  const skipReloadQuery = useRef<string | null>(null);
+  const [listFocused, setListFocused] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   const [pageAnimationRevision, setPageAnimationRevision] = useState(0);
   // `selectedId` is intentionally transient restore feedback.  Keep keyboard
   // focus independent so a row remains selected while the user navigates or
@@ -117,6 +142,13 @@ export function History({ collection = "all" }: HistoryProps) {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [historyNotice, showHistoryNotice, clearHistoryNotice] = useHistoryNotice();
+  const [failedRestore, setFailedRestore] = useState<{
+    id: number; format?: string; type: string; dataHash: string; identity: import("../types/localContracts.generated").HistoryIdentity | null; message: string;
+  } | null>(null);
+  const renderedHistoryNotice = useMemo<HistoryNotice | null>(() => failedRestore
+    ? { key: "restore-failed", level: "error", message: failedRestore.message, occurrences: 1 }
+    : historyNotice, [failedRestore, historyNotice]);
+  const [syncWarning, setSyncWarning] = useState<SyncWarning | null>(null);
   const newGlowTimers = useRef<Set<number>>(new Set());
 
   const lastVersion = useRef<number>(0);
@@ -129,9 +161,35 @@ export function History({ collection = "all" }: HistoryProps) {
   const [windowAlwaysOnTopPending, setWindowAlwaysOnTopPending] = useState(
     !isFavoritesCollection,
   );
+  const [lastSourceGrantId, setLastSourceGrantId] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const ime = useRef(new HistoryImeGuard());
+  const restoring = useRef(false);
+  const sessionActive = useRef(true);
+  const archiveRequestGeneration = useRef(0);
+  const previewOpen = useRef(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const previewRequestKey = useRef("");
+  const previewQueue = useRef(Promise.resolve());
+  const previewGeneration = useRef(0);
+  const { activeRef: externalRestoring } = useRestoreActivity(() => {
+    previewGeneration.current++;
+    previewRequestKey.current = "";
+  });
+  const pendingPageEdge = useRef<"first" | "last" | null>(null);
+  const closePreview = useCallback(async () => {
+    previewOpen.current = false;
+    setIsPreviewOpen(false);
+    previewGeneration.current++;
+    previewRequestKey.current = "";
+    await closePreviewWindow(collection);
+  }, [collection]);
   const closeHistory = useCallback(async () => {
+    sessionActive.current = false;
+    archiveRequestGeneration.current++;
     try {
-      await closePreviewWindow(collection);
+      await closePreview();
     } catch (error) {
       console.error("Could not close the preview window:", error);
     }
@@ -140,14 +198,14 @@ export function History({ collection = "all" }: HistoryProps) {
     } catch (error) {
       console.error("Could not release the history window:", error);
     }
-  }, [collection, isFavoritesCollection]);
+  }, [closePreview, isFavoritesCollection]);
   useEffect(() => () => {
     newGlowTimers.current.forEach(window.clearTimeout);
     newGlowTimers.current.clear();
   }, []);
   useEffect(() => {
-    retainThumbnails(new Set(entries.map((entry) => entry.id)));
-  }, [entries, retainThumbnails]);
+    retainThumbnails(new Set(entries.map(entry => thumbnailKeyForEntry(entry, collection))));
+  }, [collection, entries, retainThumbnails]);
   useEffect(() => {
     const refreshCalendar = () => {
       const nextNow = new Date();
@@ -170,7 +228,30 @@ export function History({ collection = "all" }: HistoryProps) {
   }, []);
 
   const { theme, themeAssetSlots } = useTheme();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const syncWarningKey = syncWarning && {
+    delivery_rejected: "history.deliveryRejected",
+    expired_event: "history.syncExpired",
+    lazy_paste_failed: "history.lazyPasteFailed",
+    composite_incomplete: "history.composite.syncIncomplete",
+    composite_apply_unknown: "history.composite.applyUnknown",
+    composite_partial: "history.composite.partial",
+    composite_superseded: "history.composite.superseded",
+    delivery_stalled: "history.syncStalled",
+    delivery_shutdown: "history.syncShutdown",
+    delivery_expired: "history.syncDeliveryExpired",
+    // Capture failure remains visible independently of delivery.
+    clipboard_unavailable: "history.clipboardUnavailable",
+    capture_failed: "history.captureFailed",
+    capture_origin_unknown: "history.captureOriginUnknown",
+    capture_not_shared: "history.captureNotShared",
+    warning_overflow: "history.warningOverflow",
+    capture_not_saved: "history.captureNotSaved",
+    receive_not_saved: "history.receiveNotSaved",
+  }[syncWarning.kind];
+  useSyncWarningNotice(syncWarning,
+    syncWarningKey ? t(syncWarningKey).replace("{peer}", syncWarning!.peer) : null,
+    renderedHistoryNotice, showHistoryNotice);
   const historyLoadErrorMessage = t("history.loadError");
   const showActionError = useCallback(() => {
     showHistoryNotice({
@@ -221,6 +302,44 @@ export function History({ collection = "all" }: HistoryProps) {
     }
   }, [customStartDate, customEndDate]);
 
+  const queryScopeKey = JSON.stringify([keywordDraft, selectedCategory, selectedDateFilter,
+    activeDateBounds, collection]);
+  const desiredQueryKey = JSON.stringify([keywordDraft, selectedCategory, selectedDateFilter,
+    activeDateBounds, page, collection]);
+  const desiredQuery = useRef(desiredQueryKey);
+  useLayoutEffect(() => { desiredQuery.current = desiredQueryKey; }, [desiredQueryKey]);
+  const loadedQuery = useRef("");
+  const [loadedQueryKey, setLoadedQueryKey] = useState("");
+  const focusList = useCallback(() => {
+    rootRef.current?.querySelector<HTMLElement>(".history-list")?.focus({ preventScroll: true });
+  }, []);
+  const cancelPageTurn = useCallback(() => {
+    if (!pageTurn.current) return;
+    historyRequests.current.invalidate();
+    pageTurn.current = null;
+    pendingPageEdge.current = null;
+    skipReloadQuery.current = desiredQuery.current === loadedQuery.current ? null : loadedQuery.current;
+    setPage(committedPage.current);
+    setLoading(false);
+  }, []);
+  const focusSearch = useCallback(() => {
+    cancelPageTurn();
+    searchRef.current?.focus({ preventScroll: true });
+    searchRef.current?.select();
+  }, [cancelPageTurn]);
+
+  useLayoutEffect(() => {
+    if (pageTurn.current && pageTurn.current.scope !== queryScopeKey) {
+      historyRequests.current.invalidate();
+      pageTurn.current = null;
+      pendingPageEdge.current = null;
+    }
+  }, [queryScopeKey]);
+
+  useLayoutEffect(() => {
+    if (!isFavoritesCollection) focusList();
+  }, [isFavoritesCollection, focusList]);
+
   /* ── Settings load ────────────────────────────────────────────── */
 
   const loadSettings = useCallback(async () => {
@@ -252,15 +371,23 @@ export function History({ collection = "all" }: HistoryProps) {
     }
   }, []);
 
-  const loadHistory = useCallback(async (options?: { detectNewEntries?: boolean }) => {
+  const loadHistory = useCallback(async (options?: { detectNewEntries?: boolean }): Promise<boolean> => {
     const detectNewEntries = options?.detectNewEntries ?? true;
+    const requestedQuery = desiredQueryKey;
+    if (keyword !== keywordDraft) return false;
+    // A failed/cancelled page turn restores the committed page without retrying
+    // that page automatically; explicit retry and later refreshes remain usable.
+    if (skipReloadQuery.current === requestedQuery) {
+      skipReloadQuery.current = null;
+      return false;
+    }
     const requestGeneration = historyRequests.current.begin();
     if (!activeDateBounds.valid) {
       setEntries([]);
       setTotalEntries(0);
       setHasMoreEntries(false);
       setLoading(false);
-      return;
+      return false;
     }
     setLoading(true);
     try {
@@ -274,15 +401,21 @@ export function History({ collection = "all" }: HistoryProps) {
         collection,
       );
       const queryKey = JSON.stringify(query);
-      const result = await getHistoryPage(query);
-      if (!historyRequests.current.isCurrent(requestGeneration)) return;
+      const result = readTour().active
+        ? demoHistoryPage(query, demoHidden.current, demoFavorites.current)
+        : await getHistoryPage(query, () => sessionActive.current && historyRequests.current.isCurrent(requestGeneration) && desiredQuery.current === requestedQuery);
+      if (!historyRequests.current.isCurrent(requestGeneration) || desiredQuery.current !== requestedQuery) return false;
 
       if (result.total !== null) {
         const normalizedPage = normalizeHistoryPage(page, result.total);
         if (normalizedPage !== page) {
           setPage(normalizedPage);
-          return;
+          return false;
         }
+      }
+      if (result.entries.length === 0 && page > 0) {
+        setPage(page - 1);
+        return false;
       }
 
       const queryChanged = lastQueryKey.current !== queryKey;
@@ -292,6 +425,10 @@ export function History({ collection = "all" }: HistoryProps) {
           ? entry
           : { ...entry, pinned: pendingFavorite };
       });
+      loadedQuery.current = requestedQuery;
+      committedPage.current = page;
+      pageTurn.current = null;
+      setLoadedQueryKey(requestedQuery);
       setEntries(reconciledEntries);
       setTotalEntries(result.total);
       setHasMoreEntries(result.has_more);
@@ -319,9 +456,15 @@ export function History({ collection = "all" }: HistoryProps) {
       }
       lastQueryKey.current = queryKey;
       prevIds.current = new Set(result.entries.map((entry) => entry.id));
-
+      return true;
     } catch (e) {
-      if (historyRequests.current.isCurrent(requestGeneration)) {
+      if (historyRequests.current.isCurrent(requestGeneration) && desiredQuery.current === requestedQuery) {
+        if (pageTurn.current) {
+          pageTurn.current = null;
+          pendingPageEdge.current = null;
+          skipReloadQuery.current = loadedQuery.current;
+          setPage(committedPage.current);
+        }
         console.error("Failed to load history:", e);
         showHistoryNotice({
           key: "history-load",
@@ -329,6 +472,7 @@ export function History({ collection = "all" }: HistoryProps) {
           message: historyLoadErrorMessage,
         });
       }
+      return false;
     } finally {
       if (historyRequests.current.isCurrent(requestGeneration)) {
         setLoading(false);
@@ -336,6 +480,8 @@ export function History({ collection = "all" }: HistoryProps) {
     }
   }, [
     activeDateBounds,
+    desiredQueryKey,
+    keywordDraft,
     capabilities,
     keyword,
     page,
@@ -344,6 +490,30 @@ export function History({ collection = "all" }: HistoryProps) {
     showHistoryNotice,
     historyLoadErrorMessage,
   ]);
+
+  useEffect(() => {
+    let wasActive = readTour().active;
+    const sync = () => {
+      const active = readTour().active;
+      if (active !== wasActive) {
+        wasActive = active;
+        historyRequests.current.invalidate();
+        archiveRequestGeneration.current++;
+        demoHidden.current.clear();
+        demoFavorites.current.clear();
+        setEntries([]);
+        setFocusedId(null);
+        setFailedRestore(null);
+        clearThumbnails();
+        void closePreview().catch(console.error);
+        void loadHistory({ detectNewEntries: false });
+      }
+    };
+    const storage = (event: StorageEvent) => { if (event.key === null || event.key === TOUR_KEY) sync(); };
+    window.addEventListener(TOUR_EVENT, sync);
+    window.addEventListener("storage", storage);
+    return () => { window.removeEventListener(TOUR_EVENT, sync); window.removeEventListener("storage", storage); };
+  }, [loadHistory, closePreview, clearThumbnails]);
 
   /* ── Polling ──────────────────────────────────────────────────── */
 
@@ -354,25 +524,10 @@ export function History({ collection = "all" }: HistoryProps) {
 
   useVisiblePolling(loadSettings, SETTINGS_POLL_MS);
   useRuntimeSnapshots(async (snapshot) => {
-    if (snapshot.history_version !== lastVersion.current) {
+    if (snapshot.history_version !== lastVersion.current && await loadHistory()) {
       lastVersion.current = snapshot.history_version;
-      await loadHistory();
     }
-    if (snapshot.sync_warning) {
-      const key = {
-        expired_event: "history.syncExpired",
-        delivery_stalled: "history.syncStalled",
-        delivery_shutdown: "history.syncShutdown",
-        delivery_expired: "history.syncDeliveryExpired",
-      }[snapshot.sync_warning.kind];
-      if (key) {
-        showHistoryNotice({
-          key: `sync-warning:${snapshot.sync_warning.kind}:${snapshot.sync_warning.peer}`,
-          level: "warning",
-          message: t(key).replace("{peer}", snapshot.sync_warning.peer),
-        });
-      }
-    }
+    setSyncWarning(snapshot.sync_warning ?? null);
     for (const notification of snapshot.notifications ?? []) {
       if (notification.level === "error") {
         showHistoryNotice({
@@ -400,6 +555,7 @@ export function History({ collection = "all" }: HistoryProps) {
   }, [keywordDraft]);
 
   useEffect(() => {
+    pendingPageEdge.current = null;
     setPage(0);
   }, [keyword, selectedCategory, selectedDateFilter, customStartDate, customEndDate]);
 
@@ -447,12 +603,13 @@ export function History({ collection = "all" }: HistoryProps) {
       await getCurrentWindow().setAlwaysOnTop(next);
       setWindowAlwaysOnTop(next);
       persistHistoryAlwaysOnTop(next);
+      await syncPreviewWindowMinimized(false, collection);
     } catch (error) {
       console.error("Could not change history-window always-on-top state:", error);
     } finally {
       setWindowAlwaysOnTopPending(false);
     }
-  }, [windowAlwaysOnTop, windowAlwaysOnTopPending]);
+  }, [collection, windowAlwaysOnTop, windowAlwaysOnTopPending]);
 
   useEffect(() => {
     const appWindow = getCurrentWindow();
@@ -493,101 +650,443 @@ export function History({ collection = "all" }: HistoryProps) {
     };
   }, [closeHistory, collection]);
 
-  // Filters, pagination, and deletions can replace the loaded page. Do not
-  // leave keyboard selection pointing at an entry that is no longer visible.
-  useEffect(() => {
-    const loadedIds = new Set(entries.map((entry) => entry.id));
-    if (focusedId !== null && !loadedIds.has(focusedId)) setFocusedId(null);
-  }, [entries, focusedId]);
+  const visibleIds = useMemo(() => visibleHistoryIds(entries, expandedBatches, calendarNow),
+    [entries, expandedBatches, calendarNow]);
+  const visibleIdsRef = useRef<number[]>([]);
+  useLayoutEffect(() => { visibleIdsRef.current = visibleIds; }, [visibleIds]);
+  const queryReady = keyword === keywordDraft && loadedQueryKey === desiredQueryKey;
+  const shortcutNumbers = useMemo(() => new Map(isFavoritesCollection ? [] :
+    visibleIds.slice(0, 6).map((id, index) => [id, index + 1])), [isFavoritesCollection, visibleIds]);
+  const turnPage = useCallback((direction: number, edge: "first" | "last" = "first") => {
+    if (!queryReady || loading || pageTurn.current || restoring.current || deleting.current || externalRestoring.current ||
+        (direction < 0 ? !hasPrev : !hasNext)) return;
+    // This ref closes the gap before React commits the new query/render.
+    pageTurn.current = { scope: queryScopeKey };
+    pendingPageEdge.current = edge;
+    setLoading(true);
+    setPage(page + direction);
+    focusList();
+  }, [queryReady, loading, hasPrev, hasNext, page, queryScopeKey, externalRestoring, focusList]);
 
-  /* ── Keyboard preview navigation ────────────────────────────── */
+  useEffect(() => {
+    if (!queryReady) return;
+    const edge = pendingPageEdge.current;
+    pendingPageEdge.current = null;
+    if (edge === "first") rootRef.current?.querySelector<HTMLElement>(".history-list")?.scrollTo?.({ top: 0 });
+    setFocusedId((current) => {
+      if (edge) return (edge === "last" ? visibleIds.at(-1) : visibleIds[0]) ?? null;
+      return current !== null && visibleIds.includes(current) ? current : visibleIds[0] ?? null;
+    });
+  }, [visibleIds, queryReady]);
 
   useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // Do not steal shortcuts from inputs/editors or from another handler.
-      // Modifier chords and auto-repeat are deliberately ignored as well.
-      if (
-        event.defaultPrevented ||
-        event.repeat ||
-        event.altKey ||
-        event.ctrlKey ||
-        event.metaKey ||
-        event.shiftKey
-      ) {
+    // Scroll only the minimum needed to keep the row visible, smoothly, so the
+    // list glides instead of jumping. Once the row reaches an edge it stays put
+    // and the list slides under it.
+    rootRef.current
+      ?.querySelector<HTMLElement>(`[data-id="${focusedId}"]`)
+      ?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [focusedId]);
+
+  useEffect(() => {
+    let disposed = false;
+    const stops: Array<() => void> = [];
+    const subscribe = (name: string, callback: () => void) => {
+      void listen(name, () => { if (!disposed) callback(); }).then((stop) => {
+        if (disposed) stop(); else stops.push(stop);
+      }).catch(console.error);
+    };
+    subscribe("tailsync://history-open", () => {
+      sessionActive.current = true;
+      archiveRequestGeneration.current++;
+      setFocusedId(visibleIdsRef.current[0] ?? null);
+      if (isFavoritesCollection) focusSearch();
+      else {
+        focusList();
+        rootRef.current?.querySelector<HTMLElement>(".history-list")?.scrollTo?.({ top: 0 });
+      }
+    });
+    subscribe("tailsync://preview-close", () => {
+      previewOpen.current = false;
+      setIsPreviewOpen(false);
+      previewGeneration.current++;
+      previewRequestKey.current = "";
+      if (sessionActive.current) {
+        rootRef.current?.querySelector<HTMLElement>(".history-list")?.focus({ preventScroll: true });
+      }
+    });
+    return () => { disposed = true; archiveRequestGeneration.current++; stops.forEach((stop) => stop()); };
+  }, [focusSearch, focusList, isFavoritesCollection]);
+
+  const showPreview = useCallback((takeFocus: boolean) => {
+    if (!sessionActive.current || !queryReady || focusedId === null || restoring.current || externalRestoring.current) return;
+    const targetId = resolvePreviewEntryId(focusedId, entries, expandedBatches);
+    if (targetId === null) return;
+    const batch = entries.find((entry) => entry.id === focusedId)?.batch_id ?? null;
+    const batchId = batch && !expandedBatches.has(batch) ? batch : null;
+    const key = JSON.stringify([targetId, batchId]);
+    if (!takeFocus && previewOpen.current && previewRequestKey.current === key) return;
+    previewOpen.current = true;
+    setIsPreviewOpen(true);
+    previewRequestKey.current = key;
+    const generation = previewGeneration.current;
+    // Serialize opens; skipped queued work cannot reopen after close/query replacement.
+    previewQueue.current = previewQueue.current.then(async () => {
+      if (generation !== previewGeneration.current || !previewOpen.current ||
+          restoring.current || externalRestoring.current || !sessionActive.current || desiredQuery.current !== loadedQuery.current || previewRequestKey.current !== key) return;
+      try {
+        await openPreviewWindow(targetId, batchId, collection, takeFocus);
+      } catch (error) {
+        if (generation !== previewGeneration.current) return;
+        console.error("Could not open preview:", error);
+        showActionError();
+      }
+    });
+  }, [collection, entries, expandedBatches, externalRestoring, focusedId, queryReady, showActionError]);
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    if (!queryReady && pendingPageEdge.current !== null) return;
+    if (!queryReady || focusedId === null) {
+      void closePreview().catch(console.error);
+    } else {
+      showPreview(false);
+    }
+  }, [isPreviewOpen, focusedId, queryReady, closePreview, showPreview]);
+
+  const restoreSelected = useCallback(async (id: number, keepOpen = true, format?: string, heldIdentity?: import("../types/localContracts.generated").HistoryIdentity | null, originalId?: number) => {
+    if (deleting.current || restoring.current || externalRestoring.current || pageTurn.current || !sessionActive.current || !queryReady || !visibleIds.includes(id)) return;
+    const entry = entries.find((entry) => entry.id === id);
+    if (!entry) return;
+    if (isDemoEntry(id)) {
+      if (!readTour().active) return;
+      flashSelectedId(id);
+      showHistoryNotice({ key: "demo-restore", level: "success", message: onboardingGuide.ui.demoRestore[locale.startsWith("zh") ? "zh-CN" : "en"] });
+      return;
+    }
+    if (readTour().active) return;
+    restoring.current = true;
+    setRestoreBusy(true);
+    setFailedRestore(null);
+    clearHistoryNotice();
+    previewGeneration.current++;
+    previewRequestKey.current = "";
+    try {
+      const report = await restoreEntry(id, format, heldIdentity ?? entry.composite?.identity, originalId ?? id);
+      setFailedRestore(null);
+      flashSelectedId(id);
+      showHistoryNotice({ key: "restore-success", level: report?.complete === false ? "warning" : "success", message: report?.complete === false
+        ? t("history.restore.availableContent").replace("{count}", String(report.missing_images))
+        : t("history.restored") });
+      if (!keepOpen && report?.complete !== false) await closeHistory();
+    } catch (error) {
+      console.error("Restore failed:", error);
+      const key = error instanceof StableIpcError ? error.messageKey : null;
+      if (key?.startsWith("history.restore.code.")) {
+        const canRecopy = ["history.restore.code.publish_partial", "history.restore.code.publish_unknown"].includes(key);
+        setFailedRestore(canRecopy ? {
+          id, format, type: entry.type, dataHash: entry.data_hash, identity: entry.composite?.identity ?? null, message: t(key),
+        } : null);
+        showHistoryNotice({ key: "restore-failed", level: "error", message: t(key) });
+      } else {
+        setFailedRestore(null);
+        showActionError();
+      }
+    } finally {
+      restoring.current = false;
+      setRestoreBusy(false);
+    }
+  }, [entries, externalRestoring, queryReady, visibleIds, flashSelectedId, clearHistoryNotice, showHistoryNotice, t, locale, closeHistory, showActionError]);
+
+  const handleArchiveImages = async (id: number) => {
+    if (readTour().active || isDemoEntry(id)) return;
+    if (deleting.current || restoring.current || externalRestoring.current || !sessionActive.current || !queryReady || !visibleIds.includes(id)) return;
+    const entry = entries.find((candidate) => candidate.id === id);
+    if (!entry) return;
+    restoring.current = true;
+    const generation = archiveRequestGeneration.current;
+    clearHistoryNotice();
+    try {
+      const report = await archiveEntryImages(id);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      const failureMessages = report.failures.slice(0, 8).map(failure => {
+        const reason = ["archive_not_http", "archive_user_info", "archive_not_public"].includes(failure.code)
+          ? "archiveBlocked" : ["archive_decode", "archive_mime"].includes(failure.code)
+          ? "archiveInvalid" : ["archive_too_many", "archive_too_large", "archive_total_budget"].includes(failure.code)
+          ? "archiveLimit" : "archiveUnavailable";
+        return `#${failure.image_index + 1}: ${t(`history.composite.${reason}`)}`;
+      });
+      showHistoryNotice({
+        key: "archive-images",
+        level: report.complete ? "success" : "error",
+        message: report.complete
+          ? t("history.composite.archiveDone")
+          : [t("history.composite.archivePartial"), ...failureMessages].join(" · "),
+      });
+      await loadHistory({ detectNewEntries: false });
+    } catch (error) {
+      console.error("Archive images failed:", error);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      showActionError();
+    } finally {
+      restoring.current = false;
+    }
+  };
+
+  const handleAuthorizeSource = async (id: number) => {
+    if (readTour().active || isDemoEntry(id)) return;
+    if (deleting.current || restoring.current || externalRestoring.current || !sessionActive.current || !queryReady || !visibleIds.includes(id)) return;
+    restoring.current = true;
+    const generation = archiveRequestGeneration.current;
+    clearHistoryNotice();
+    try {
+      const path = await save({ defaultPath: "tailsync-source-ticket.json" });
+      if (!path || !sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      const report = await sourceContextGrantCreate(id);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) {
+        await sourceContextGrantRevoke(report.grant_id);
         return;
       }
-
-      if (isEditableTarget(event.target)) return;
-      if (event.code !== "Space") return;
-
-      // Space is only handled when it has a selected history row.  This is
-      // important while the search input is focused and when the list is
-      // empty: the browser should retain its normal Space behaviour then.
-      if (focusedId === null) return;
-
-      const targetId = resolvePreviewEntryId(focusedId, entries, expandedBatches);
-      if (targetId === null) return;
-      const focusedEntry = entries.find((entry) => entry.id === focusedId);
-      const batchId = focusedEntry?.batch_id ?? null;
-      event.preventDefault();
-      void openPreviewWindow(
-        targetId,
-        batchId !== null && !expandedBatches.has(batchId) ? batchId : null,
-        collection,
-      ).catch((error: unknown) => {
-        console.error("Could not open the preview window:", error);
-        showActionError();
-      });
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [collection, entries, expandedBatches, focusedId, showActionError]);
-
-  /* ── Actions ──────────────────────────────────────────────────── */
-
-  const handleRestore = async (id: number) => {
-    try {
-      await restoreEntry(id);
-      flashSelectedId(id);
+      try {
+        await sourceContextExportTicket(path, report.ticket);
+      } catch (exportError) {
+        console.error("Source ticket export failed:", exportError);
+        try {
+          await sourceContextGrantRevoke(report.grant_id);
+        } catch {
+        }
+        if (sessionActive.current && archiveRequestGeneration.current === generation) showActionError();
+        return;
+      }
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) {
+        await sourceContextGrantRevoke(report.grant_id);
+        return;
+      }
+      setLastSourceGrantId(report.grant_id);
       showHistoryNotice({
-        key: "restore-success",
+        key: "source-context",
         level: "success",
-        message: t("history.restored"),
+        message: t("history.composite.sourceAuthorized"),
       });
-    } catch (e) {
-      console.error("Restore failed:", e);
+    } catch (error) {
+      console.error("Source context grant failed:", error);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      showActionError();
+    } finally {
+      restoring.current = false;
+    }
+  };
+
+  const handleImportSourcePacket = async (id: number) => {
+    if (readTour().active || isDemoEntry(id)) return;
+    if (deleting.current || restoring.current || externalRestoring.current || !sessionActive.current || !queryReady || !visibleIds.includes(id)) return;
+    restoring.current = true;
+    const generation = archiveRequestGeneration.current;
+    clearHistoryNotice();
+    try {
+      const picked = await open({ multiple: false });
+      const path = typeof picked === "string" ? picked : null;
+      if (!path || !sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      const report = await sourceContextImport(id, path);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      showHistoryNotice({
+        key: "source-context",
+        level: report.complete ? "success" : "error",
+        message: report.complete
+          ? t("history.composite.sourceImported")
+          : t("history.composite.sourcePartial"),
+      });
+      await loadHistory({ detectNewEntries: false });
+    } catch (error) {
+      console.error("Source packet import failed:", error);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      showActionError();
+    } finally {
+      restoring.current = false;
+    }
+  };
+
+  const handleRevokeSource = async () => {
+    if (readTour().active) return;
+    const grantId = lastSourceGrantId;
+    if (!grantId) return;
+    const generation = archiveRequestGeneration.current;
+    try {
+      const report = await sourceContextGrantRevoke(grantId);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      if (!report.revoked) { showActionError(); return; }
+      setLastSourceGrantId(null);
+      showHistoryNotice({
+        key: "source-context",
+        level: "success",
+        message: t("history.composite.sourceRevoked"),
+      });
+    } catch (error) {
+      console.error("Source context revoke failed:", error);
       showActionError();
     }
   };
 
-  const handleDelete = async (id: number) => {
+  const retryFailedRestore = useCallback(() => {
+    if (!failedRestore || !queryReady || restoring.current || externalRestoring.current) return;
+    const original = entries.find((entry) => entry.id === failedRestore.id);
+    // Deduplication can replace a row after an Unknown write. Follow only its
+    // complete content identity; never recreate deleted content or guess by title.
+    const identity = failedRestore.identity;
+    const replacement = original
+      ? original.type !== failedRestore.type ? undefined
+        : identity ? original.composite?.identity?.version === 1 && identity.version === 1 &&
+            original.composite.identity.capture_id === identity.capture_id && original.composite.identity.content_id === identity.content_id ? original : undefined
+          : original.data_hash === failedRestore.dataHash && !original.composite?.identity ? original : undefined
+      : identity?.version === 1 && identity.dedupe_key ? entries.find((entry) => entry.type === failedRestore.type &&
+          entry.composite?.identity?.version === 1 && entry.composite.identity.content_id === identity.content_id &&
+          entry.composite.identity.dedupe_key === identity.dedupe_key) : undefined;
+    if (!replacement) {
+      setFailedRestore(null);
+      clearHistoryNotice();
+      showHistoryNotice({ key: "restore-missing", level: "error", message: t("error.not_found") });
+      return;
+    }
+    void restoreSelected(replacement.id, true, failedRestore.format, failedRestore.identity, failedRestore.id);
+  }, [entries, failedRestore, queryReady, externalRestoring, clearHistoryNotice, showHistoryNotice, t, restoreSelected]);
+
+  const handleDelete = useCallback(async (id: number) => {
+    if (deleting.current || restoring.current || externalRestoring.current || !sessionActive.current || !queryReady) return;
     const entry = entries.find((candidate) => candidate.id === id);
-    if (entry && favoriteMutations.current.has(logicalHistoryItemKey(entry))) return;
+    if (!entry || favoriteMutations.current.has(logicalHistoryItemKey(entry))) return;
+    if (isDemoEntry(id)) {
+      if (!readTour().active) return;
+      demoHidden.current.add(demoLogicalKey(entry));
+      setEntries((current) => current.filter((candidate) => demoLogicalKey(candidate) !== demoLogicalKey(entry)));
+      setTotalEntries((current) => Math.max(0, (current ?? 1) - 1));
+      setFocusedId(null);
+      showHistoryNotice({ key: "demo-delete", level: "success", message: onboardingGuide.ui.demoDelete[locale.startsWith("zh") ? "zh-CN" : "en"] });
+      return;
+    }
+    if (readTour().active) return;
+    if (entry.pinned && !isFavoritesCollection) {
+      showHistoryNotice({ key: "favorite-protected", level: "error", message: t("history.favoriteProtected") });
+      return;
+    }
+    deleting.current = true;
+    const generation = archiveRequestGeneration.current;
+    const removedIds = new Set(entries.filter((candidate) => candidate.id === id ||
+      (isFavoritesCollection && logicalHistoryItemKey(candidate) === logicalHistoryItemKey(entry))).map((candidate) => candidate.id));
+    const index = visibleIds.indexOf(id);
+    const nextId = visibleIds.slice(index + 1).find((candidate) => !removedIds.has(candidate)) ??
+      visibleIds.slice(0, Math.max(index, 0)).reverse().find((candidate) => !removedIds.has(candidate)) ?? null;
     try {
-      if (isFavoritesCollection) {
-        await deleteFavoriteEntry(id);
-      } else {
-        await deleteEntry(id);
-      }
-      if (focusedId === id) setFocusedId(null);
-      // A mutation refresh must preserve the current page animation context.
-      // It must also avoid marking a row pulled up from the next page as new.
+      if (isFavoritesCollection) await deleteFavoriteEntry(id);
+      else await deleteEntry(id);
+      if (!sessionActive.current || archiveRequestGeneration.current !== generation) return;
+      setFocusedId((current) => current !== null && removedIds.has(current) ? nextId : current);
+      // Preserve page animation and avoid marking rows pulled from the next page as new.
       await Promise.all([
         loadHistory({ detectNewEntries: false }),
         loadMigrationDiagnostics(),
       ]);
     } catch (e) {
       console.error("Delete failed:", e);
-      showActionError();
+      if (sessionActive.current && archiveRequestGeneration.current === generation) showActionError();
+    } finally {
+      deleting.current = false;
     }
-  };
+  }, [entries, externalRestoring, isFavoritesCollection, loadHistory, loadMigrationDiagnostics,
+    queryReady, showActionError, showHistoryNotice, t, locale, visibleIds]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (deleting.current || restoring.current || externalRestoring.current || event.defaultPrevented || ime.current.blocks(event) || !sessionActive.current || showClearConfirm) return;
+      if (event.altKey || event.metaKey) return;
+      const search = event.target === searchRef.current;
+      const editable = isEditableTarget(event.target);
+      if (event.ctrlKey && event.key.toLowerCase() === "f") {
+        event.preventDefault(); focusSearch(); return;
+      }
+      if (editable && !search) return;
+      // Preserve native activation of toolbar/filter buttons.
+      if (event.target instanceof HTMLElement && event.target.closest("button, a, [role='button']")) return;
+      if (event.ctrlKey && event.key !== "Enter") return;
+      const listShortcut = !isFavoritesCollection && !event.ctrlKey && !event.shiftKey &&
+        event.target === document.activeElement && isHistoryListTarget(event.target) && rootRef.current?.contains(event.target);
+      if (listShortcut && event.key.toLowerCase() === "f" && !event.repeat) {
+        event.preventDefault(); focusSearch(); return;
+      }
+      if (event.key === "Escape" && !event.repeat) {
+        event.preventDefault();
+        if (previewOpen.current) void closePreview().catch(console.error);
+        else if (!restoring.current) void closeHistory();
+        return;
+      }
+      if (!queryReady || restoring.current || loading || pageTurn.current) return;
+      if (listShortcut && !event.repeat) {
+        const number = historyShortcutNumber(event.key);
+        if (number !== null) {
+          event.preventDefault();
+          const id = visibleIds[number - 1];
+          if (id !== undefined) { setFocusedId(id); void restoreSelected(id, false); }
+          return;
+        }
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          event.preventDefault(); turnPage(event.key === "ArrowLeft" ? -1 : 1); return;
+        }
+      }
+      if (event.key === "Enter" && !event.shiftKey && !event.repeat && focusedId !== null) {
+        event.preventDefault(); void restoreSelected(focusedId, event.ctrlKey); return;
+      }
+      if (event.shiftKey) return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (search) {
+          if (event.key === "ArrowDown" && visibleIds.length) {
+            setFocusedId(visibleIds[0]);
+            rootRef.current?.querySelector<HTMLElement>(".history-list")?.focus({ preventScroll: true });
+          }
+          return;
+        }
+        rootRef.current?.querySelector<HTMLElement>(".history-list")?.focus({ preventScroll: true });
+        const index = focusedId === null ? -1 : visibleIds.indexOf(focusedId);
+        if (event.key === "ArrowUp" && index <= 0 && !hasPrev) { focusSearch(); return; }
+        const next = index + (event.key === "ArrowDown" ? 1 : -1);
+        if (next >= 0 && next < visibleIds.length) setFocusedId(visibleIds[next]);
+        else if ((next >= visibleIds.length && hasNext) || (next < 0 && hasPrev)) {
+          turnPage(next < 0 ? -1 : 1, next < 0 ? "last" : "first");
+        }
+        return;
+      }
+      if (search) return; // Preserve native search editing, including Delete and Space.
+      if (event.key === "Delete" && !event.ctrlKey && !event.repeat && focusedId !== null) {
+        event.preventDefault(); void handleDelete(focusedId); return;
+      }
+      if ((event.code === "Space" || event.key === " ") && !event.repeat) {
+        event.preventDefault(); showPreview(false);
+      } else if (event.key === "Tab" && previewOpen.current && !event.repeat) {
+        event.preventDefault(); showPreview(true);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [closeHistory, closePreview, focusSearch, focusedId, hasNext, hasPrev, loading, page,
+    externalRestoring, handleDelete, queryReady, restoreSelected, showClearConfirm, showPreview, visibleIds, isFavoritesCollection, turnPage]);
+
+  /* ── Actions ──────────────────────────────────────────────────── */
+
+  const handleRestore = (id: number, format?: string) => restoreSelected(id, true, format);
 
   const handleClearHistory = async () => {
+    if (readTour().active) {
+      demoHidden.current = new Set(demoHistoryPage({ keyword: null, category: null, startTime: null, endTime: null, limit: 1000, offset: 0 }).entries.map(demoLogicalKey));
+      setEntries([]);
+      setTotalEntries(0);
+      setFocusedId(null);
+      setShowClearConfirm(false);
+      showHistoryNotice({ key: "demo-clear", level: "success", message: onboardingGuide.ui.demoClear[locale.startsWith("zh") ? "zh-CN" : "en"] });
+      return;
+    }
     setClearing(true);
     try {
       await clearHistory();
-      await closePreviewWindow(collection);
+      await closePreview();
       clearThumbnails();
       setPage(0);
       setFocusedId(null);
@@ -609,6 +1108,15 @@ export function History({ collection = "all" }: HistoryProps) {
   };
 
   const handleRestoreBatch = async (batchId: string) => {
+    if (restoring.current || externalRestoring.current || !queryReady || !sessionActive.current) return;
+    restoring.current = true;
+    if (readTour().active || batchId === "tailsync-demo-batch") {
+      restoring.current = false;
+      showHistoryNotice({ key: "demo-restore", level: "success", message: onboardingGuide.ui.demoRestore[locale.startsWith("zh") ? "zh-CN" : "en"] });
+      return;
+    }
+    previewGeneration.current++;
+    previewRequestKey.current = "";
     try {
       await restoreFileBatch(batchId);
       showHistoryNotice({
@@ -619,13 +1127,26 @@ export function History({ collection = "all" }: HistoryProps) {
     } catch (error) {
       console.error("Batch restore failed:", error);
       showActionError();
+    } finally {
+      restoring.current = false;
     }
   };
 
   const handleFavoriteChange = async (entry: HistoryEntry) => {
+    if (deleting.current) return;
     const mutationKey = logicalHistoryItemKey(entry);
     if (favoriteMutations.current.has(mutationKey)) return;
     const favorite = !entry.pinned;
+    if (isDemoEntry(entry.id)) {
+      if (!readTour().active) return;
+      demoFavorites.current.set(demoLogicalKey(entry), favorite);
+      setEntries((current) => current.map((item) =>
+        demoLogicalKey(item) === mutationKey ? { ...item, pinned: favorite } : item
+      ));
+      showHistoryNotice({ key: favorite ? "demo-favorite" : "demo-unfavorite", level: "success", message: onboardingGuide.ui[favorite ? "demoFavorite" : "demoUnfavorite"][locale.startsWith("zh") ? "zh-CN" : "en"] });
+      return;
+    }
+    if (readTour().active) return;
     favoriteMutations.current.set(mutationKey, favorite);
     setEntries((current) => current.map((item) =>
       logicalHistoryItemKey(item) === mutationKey
@@ -684,10 +1205,17 @@ export function History({ collection = "all" }: HistoryProps) {
 
   return (
     <div
+      ref={rootRef}
+      onFocusCapture={(event) => setListFocused(isHistoryListTarget(event.target))}
+      onBlurCapture={(event) => setListFocused(isHistoryListTarget(event.relatedTarget))}
+      onCompositionStart={() => ime.current.start()}
+      onCompositionEnd={() => ime.current.end()}
       className={`app ${theme}`}
       data-focused-entry-id={focusedId === null ? undefined : String(focusedId)}
     >
+      {!isFavoritesCollection && <GuidedTour window="history" />}
       <HistoryHeader
+        searchRef={searchRef}
         t={t}
         windowAlwaysOnTop={windowAlwaysOnTop}
         windowAlwaysOnTopPending={windowAlwaysOnTopPending}
@@ -716,6 +1244,8 @@ export function History({ collection = "all" }: HistoryProps) {
       />
 
       <HistoryMainContent
+        shortcutNumbers={shortcutNumbers}
+        shortcutsActive={listFocused && queryReady && !loading && !restoreBusy && !showClearConfirm}
         t={t}
         themeAssetSlots={themeAssetSlots}
         loading={loading}
@@ -732,6 +1262,11 @@ export function History({ collection = "all" }: HistoryProps) {
         setFocusedId={setFocusedId}
         setExpandedBatches={setExpandedBatches}
         handleRestore={handleRestore}
+        handleArchiveImages={handleArchiveImages}
+        handleAuthorizeSource={handleAuthorizeSource}
+        handleImportSourcePacket={handleImportSourcePacket}
+        handleRevokeSource={handleRevokeSource}
+        canRevokeSource={lastSourceGrantId !== null}
         handleRestoreBatch={handleRestoreBatch}
         handleDelete={handleDelete}
         handleFavoriteChange={handleFavoriteChange}
@@ -740,6 +1275,11 @@ export function History({ collection = "all" }: HistoryProps) {
         isFavoritesCollection={isFavoritesCollection}
       />
 
+      {!isFavoritesCollection && (
+        <div className="history-keyboard-hint">
+          {t(listFocused ? "history.keyboard.shortcuts" : "history.keyboard.searchHint")}
+        </div>
+      )}
       <HistoryFooter
         t={t}
         entriesLength={entries.length}
@@ -748,7 +1288,8 @@ export function History({ collection = "all" }: HistoryProps) {
         page={page}
         totalEntries={totalEntries}
         totalPages={totalPages}
-        setPage={setPage}
+        turnPage={turnPage}
+        pageBusy={loading || !queryReady || restoreBusy}
         progressBarEnabled={progressBarEnabled}
         fileProgress={fileProgress}
         handleCancelFileBatch={handleCancelFileBatch}
@@ -757,9 +1298,10 @@ export function History({ collection = "all" }: HistoryProps) {
         setShowClearConfirm={setShowClearConfirm}
         handleClearHistory={handleClearHistory}
         isFavoritesCollection={isFavoritesCollection}
-        historyNotice={historyNotice}
-        clearHistoryNotice={clearHistoryNotice}
+        historyNotice={renderedHistoryNotice}
+        clearHistoryNotice={() => { setFailedRestore(null); clearHistoryNotice(); }}
         retryHistory={retryHistory}
+        retryRestore={failedRestore ? retryFailedRestore : undefined}
       />
     </div>
   );

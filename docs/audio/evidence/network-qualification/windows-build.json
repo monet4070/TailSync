@@ -1,0 +1,16 @@
+{
+  "worker_build_exit": 0,
+  "worker_self_check": {
+    "channels": 2,
+    "codec": "opus",
+    "network_preflight": true,
+    "protocol": 2,
+    "rate": 48000,
+    "transports": [
+      "lan",
+      "tailscale",
+      "iroh"
+    ]
+  },
+  "backend_build_exit": 0
+}

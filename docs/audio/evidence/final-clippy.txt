@@ -1,0 +1,24 @@
+    Checking prefix-trie v0.8.4
+    Checking moxcms v0.8.1
+    Checking chrono v0.4.45
+    Checking tailsync-protocol v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-protocol)
+    Checking tailsync-themes v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-themes)
+    Checking tailsync-history-classifier v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-history-classifier)
+    Checking proptest v1.11.0
+    Checking quinn-udp v0.5.16
+    Checking quinn-proto v0.11.19
+    Checking yasna v0.6.0
+    Checking rcgen v0.14.10
+    Checking hickory-proto v0.26.2
+    Checking hickory-net v0.26.2
+    Checking quinn v0.11.12
+    Checking tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Checking image v0.25.10
+    Checking hickory-resolver v0.26.2
+    Checking tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Checking iroh-dns v1.1.0
+    Checking iroh-relay v1.1.0
+    Checking iroh v1.1.0
+    Checking tailsync-core v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/rust-core)
+    Checking tailsync-runtime v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-runtime)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.83s

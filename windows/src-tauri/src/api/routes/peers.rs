@@ -36,6 +36,40 @@ pub(super) async fn handle(command: PeersCommand, req: Request, state: &ApiState
             }
         }
 
+        PeersCommand::ProbePeerAddress => {
+            let address = req
+                .address
+                .as_deref()
+                .or(req.hostname.as_deref())
+                .unwrap_or_default()
+                .trim();
+            match network::lan::probe_lan_address(address, &state.settings).await {
+                Ok(peer) => {
+                    let latency_ms = peer
+                        .candidates
+                        .iter()
+                        .find(|candidate| candidate.interface == network::ConnectionInterface::Lan)
+                        .and_then(|candidate| candidate.latency);
+                    let mode = state.settings.lock().await.connection_mode.clone();
+                    let _ = network::request_peer_refresh(&mode).await;
+                    Response {
+                        ok: true,
+                        data: Some(serde_json::json!({
+                            "hostname": peer.hostname,
+                            "address": peer.address,
+                            "latency_ms": latency_ms,
+                        })),
+                        error: None,
+                    }
+                }
+                Err(error) => Response {
+                    ok: false,
+                    data: None,
+                    error: Some(error.to_string()),
+                },
+            }
+        }
+
         PeersCommand::TogglePeer => {
             let hostname = req.hostname.as_deref().unwrap_or_default().trim();
             if hostname.is_empty() {
@@ -53,7 +87,9 @@ pub(super) async fn handle(command: PeersCommand, req: Request, state: &ApiState
                 .toggle_peer(hostname, enabled)
                 .map_err(|error| error.to_string());
             if result.is_ok() && !enabled {
+                network::lan::clear_peer_lan_hints(hostname);
                 state.pool.lock().await.disconnect_hostname(hostname);
+                crate::audio::revoke_peer(hostname);
             }
             match result {
                 Ok(()) => Response {
@@ -97,7 +133,9 @@ pub(super) async fn handle(command: PeersCommand, req: Request, state: &ApiState
                 | identity::TrustPeerFailure::Trust(error) => error,
             });
             if result.is_ok() {
+                network::lan::clear_peer_lan_hints(hostname);
                 state.pool.lock().await.disconnect_hostname(hostname);
+                crate::audio::revoke_peer(hostname);
                 network::clear_protocol_compatibility_error(hostname);
             }
             match result {
@@ -124,15 +162,14 @@ pub(super) async fn handle(command: PeersCommand, req: Request, state: &ApiState
                 };
             }
             let result = state
-                .settings
-                .lock()
+                .pairing
+                .revoke_peer(hostname)
                 .await
-                .forget_peer(hostname)
                 .map_err(|error| error.to_string());
-            if result.is_ok() {
-                state.pool.lock().await.disconnect_hostname(hostname);
-                network::clear_protocol_compatibility_error(hostname);
-            }
+            state.pool.lock().await.disconnect_hostname(hostname);
+            crate::audio::revoke_peer(hostname);
+            network::lan::clear_peer_lan_hints(hostname);
+            network::clear_protocol_compatibility_error(hostname);
             match result {
                 Ok(()) => Response {
                     ok: true,
@@ -180,6 +217,7 @@ pub(super) async fn handle(command: PeersCommand, req: Request, state: &ApiState
         }
 
         PeersCommand::ReconnectPeers => {
+            network::request_iroh_network_recovery();
             state.pool.lock().await.disconnect_all();
             crate::clipboard::request_wake_recovery();
             network::clear_peer_cache().await;

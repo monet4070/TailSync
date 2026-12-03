@@ -1,0 +1,16 @@
+   Compiling tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.53s
+     Running unittests src/main.rs (target/debug/deps/tailsync_audio_worker-d1775a16a9ec52b5)
+
+running 1 test
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+audio diagnostics end: drained=true dropped=0 io_error=false limited=false
+OVERHEAD_REPORT {"rounds":[{"media_single_core_percent":0.2942871027700262,"mode":"off","process_single_core_percent":0.2951889018592091,"round":1,"seconds":1.99601,"tick_gap_max_ms":6.237,"tick_gap_p99_ms":6.181},{"media_single_core_percent":0.319097867035206,"mode":"summary","process_single_core_percent":0.37787641572118225,"round":1,"seconds":1.995626,"tick_gap_max_ms":6.235,"tick_gap_p99_ms":6.029},{"media_single_core_percent":0.4905258001846108,"mode":"detail","process_single_core_percent":2.5901104509441644,"round":1,"seconds":1.996633,"tick_gap_max_ms":6.24,"tick_gap_p99_ms":6.15},{"media_single_core_percent":0.2866710487290683,"mode":"off","process_single_core_percent":0.28642054973507225,"round":2,"seconds":1.996016,"tick_gap_max_ms":6.266,"tick_gap_p99_ms":6.185},{"media_single_core_percent":0.3038696170451472,"mode":"summary","process_single_core_percent":0.3369261437057368,"round":2,"seconds":1.99658,"tick_gap_max_ms":6.258,"tick_gap_p99_ms":6.171},{"media_single_core_percent":0.5263028725779074,"mode":"detail","process_single_core_percent":2.6495452949534926,"round":2,"seconds":1.996569,"tick_gap_max_ms":6.239,"tick_gap_p99_ms":6.147},{"media_single_core_percent":0.2906781588579685,"mode":"off","process_single_core_percent":0.2904777602651674,"round":3,"seconds":1.996022,"tick_gap_max_ms":6.264,"tick_gap_p99_ms":6.058},{"media_single_core_percent":0.30264790607140063,"mode":"summary","process_single_core_percent":0.3385807672492768,"round":3,"seconds":1.995388,"tick_gap_max_ms":6.268,"tick_gap_p99_ms":6.087},{"media_single_core_percent":0.4892985352094618,"mode":"detail","process_single_core_percent":2.397863312926696,"round":3,"seconds":1.996736,"tick_gap_max_ms":6.263,"tick_gap_p99_ms":6.146}],"scope":"paced offline recorder only; real temp-file writes, no codec load, device, network or audibility acceptance"}
+test diagnostics::tests::offline_overhead_report ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 17.98s
+

@@ -1,0 +1,162 @@
+{
+  "date_client": "2026-11-07",
+  "status": "B_SOFTWARE_DELIVERED_HARDWARE_PENDING",
+  "X03": "LOCAL_PASS",
+  "X04": "TOOLS_AND_SYNTHETIC_METHOD_PASS; COMMON_CLOCK_HARDWARE_PENDING",
+  "G2": "OPEN: shared capture setup unavailable",
+  "user_direction": "Postpone manual work while user is away and continue next stage; C proceeds as experimental candidates only",
+  "model_cases": 385,
+  "current_output_callback_cases_passed": 12,
+  "native_model_mac_windows_counters_equal": true,
+  "checks": {
+    "mac_rust": [
+      {
+        "passed": 34,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 11,
+        "failed": 0,
+        "ignored": 2
+      }
+    ],
+    "windows_rust": [
+      {
+        "passed": 34,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 4,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 0,
+        "failed": 0,
+        "ignored": 0
+      },
+      {
+        "passed": 11,
+        "failed": 0,
+        "ignored": 2
+      }
+    ],
+    "python_tests": 16,
+    "clippy_mac": "PASS",
+    "clippy_windows": "PASS",
+    "format": "PASS",
+    "contracts": "PASS",
+    "native_worker_builds": "PASS",
+    "silent_native_callback_stop": "PASS",
+    "mac_HAL_readonly": "PASS",
+    "native_silent_output_probes": "PASS"
+  },
+  "source_sha256": {
+    "shared/tailsync-audio/Cargo.toml": "d6afa17d45161bd083a0ba2862bd25c1da095caff8131dfae974caf10bd2be5c",
+    "shared/tailsync-audio/THIRD-PARTY-NOTICES.md": "771a963713bd640e327bf3cebf89bc6bf3b58b264cc6fb3d3f43d2f37bcbd643",
+    "shared/tailsync-audio/examples/loss_preview.rs": "cb04dad06458179b1114f53bb4dfe78f92966e1d1b648d3198a7ab8270da8ec5",
+    "shared/tailsync-audio/examples/buffer_sweep.rs": "e60e3b9b74185c332805959520954ad1472c6fd252cae77c56e8d9b85446013c",
+    "shared/tailsync-audio/examples/closed_loop.rs": "dc68ca5341101fb54e2948bf698aacb00174197cbf93203933c925ab1afdfdda",
+    "shared/tailsync-audio/examples/runtime_replay.rs": "155198089a471c5d216b2b9a48cbfc29d92819a8e9d30c4d011333724b16ed28",
+    "shared/tailsync-audio/examples/support/closed_loop.rs": "58b9a2f70ffd835c297fe2ce024c7c7ba40d22bd6b76eec059af35f9973c0987",
+    "shared/tailsync-audio/src/lan.rs": "5c6e27385260a28ea41f5d3714479a4d88923311d1cc5e1bf3d48a1a3d99a258",
+    "shared/tailsync-audio/src/ipc.rs": "f329369612e4486229d0735a81583020c6c03f38b85efbaa97f1398527da67be",
+    "shared/tailsync-audio/src/transport.rs": "a50663f486b67a6263cd55daff55ed36eb9c62879d42db28b13405d5c72f8343",
+    "shared/tailsync-audio/src/lib.rs": "b35eb3caf038a1c29187e8c48f77e58545987550f85dab965622aea381a909fa",
+    "shared/tailsync-audio/src/pcm.rs": "f60b210f4ed2c33901a20d3ddfcb53068dbdd08f09c6a3ab3c11520053942f74",
+    "shared/tailsync-audio/src/worker.rs": "347116cf76ed7a31565b2958e59f9f8b4218b23d1ff756dbe28d24d4a1f20e7a",
+    "shared/tailsync-audio/src/media.rs": "be60f5fc1c60f48f7f9435412c98ab879f63e90bd5d01798985c682f3f7de262",
+    "shared/tailsync-audio/src/jitter.rs": "ff6f9109f64ea6b88311fe598e526e0b066eca3c0458e8af22e200948b4ae1a0",
+    "shared/tailsync-audio/src/quality.rs": "5420ce5ac0a05700e6c3f61a0a384c06a5e23da82259c50b95922daa594cd4e3",
+    "shared/tailsync-audio/src/codec.rs": "2813ccb70bbe2ad2d546b1605844a90ba7a26a811852ec49b6c116ce14e59fd8",
+    "shared/tailsync-audio/src/wire.rs": "93a6c41188f15a054e895972539d6d21b730e70f5516eff7c84b3eadc60a34dc",
+    "tools/audio-worker/Cargo.toml": "c4c8ae91106f9c26ca10f55d1f554c15855a0e7dc75a7c04ce40e4974e4a3a02",
+    "tools/audio-worker/tests/fake-native.c": "e1482488f8c8110f2d8a8f308a796d2f1a9715f97a740feff5faf506e521ad20",
+    "tools/audio-worker/src/native.rs": "c1a0b27876e29087618aad7c459a2e48b71908ec1221aefe8c906bc85cefe7f2",
+    "tools/audio-worker/src/runtime.rs": "3a4622c60099f8b438fbcc13b7f206d18499f01eea2405b6195d21dc33d3a4e7",
+    "tools/audio-worker/src/diagnostics.rs": "05040c169a9545e04e9935da0e027ab427b62afceeaf9a86b6a6f24922ced801",
+    "tools/audio-worker/src/main.rs": "7b400e1c3c5f99cd0205f74eff19b88a986f309eddfd935f69a6adb8a3c91f3d",
+    "tools/audio-worker/src/native_windows.rs": "1d47080b6429450f83e3d6d17039a21131691ab26f59a8cb123a07b50044970d",
+    "tools/audio-worker/src/native_mac.rs": "10a1289f346e9fac45c345206642f973f785abc6d7e252910c3396a81d537ad6",
+    "scripts/audio-measurement.py": "221d132981dc02a8a2c194443e21efaa910910c252fee566c300f73f8124af13",
+    "scripts/validate-audio-measurement.py": "8bfb54e10a2861c8a9f90dfb23c2e9f539fd5545b606018ad99287576a757c08",
+    "scripts/summarize-audio-closed-loop.py": "6d80e40d76305d14a0ec31437f13dd21c4937f19e6d3f6bfd9aceaddc8a12ac2",
+    "scripts/probe-audio-output.swift": "24e6e685f36d049828ee399d5f9ed2bdf39e461c86e94aee2149aa3003ba587b",
+    "scripts/tests/test_audio_measurement.py": "249775a75ec988f712243d317d701ea04f1628b8e13778f5f3c14b267ba2c188"
+  },
+  "windows_source_files_match": 26,
+  "evidence_sha256": {
+    "docs/audio/evidence/batch-b/measurement-healthy.json": "494e7cdc11c956b2f9882ee1f207196de02b9bf33ed6abe9cb96040c1ba8b54f",
+    "docs/audio/evidence/batch-b/python-tests.txt": "757aab9b2c8da356627c8350b3bb46dc34e33e39d4c70430ff6860111eebb143",
+    "docs/audio/evidence/batch-b/measurement-calibration.json": "54a10d3795d8a03c0bccde449816ef1d97b98d36324f2701353303ff09f13c76",
+    "docs/audio/evidence/batch-b/mac-output-properties.json": "04aef91f036f0521f1b9fa84d3ff4c24a9f47d31a6bdf21b7e17fad7cbd8e21a",
+    "docs/audio/evidence/batch-b/model-cases.json": "80b5197b5e2ca23aaeb6cd6114ccb0918f9418ff784fe1bb2d732a00ec62148e",
+    "docs/audio/evidence/batch-b/mac-worker-build.txt": "1c044404b178d5c85afff12214380052e67879caf644057b390a0062d245038c",
+    "docs/audio/evidence/batch-b/cross-platform.txt": "cd66a764c0db99ca005fb9397e3df7e3ee0564a64c5f24ab3811c6c39f1457a5",
+    "docs/audio/evidence/batch-b/measurement-validation.json": "ed952223caa72f0763a4aed4799ed586866625c936bb3bd51222788114a27ffa",
+    "docs/audio/evidence/batch-b/model-summary.json": "07c23cb7bc7302e00da9d8a5f4c33b8a4327de56243ba5a1c371a118bf148528",
+    "docs/audio/evidence/batch-b/measurement-validation-run.txt": "c75fedae432656561ec7bc595eb77f05e2346fd331be873d8481f2359f351305",
+    "docs/audio/evidence/batch-b/measurement-rejected-clock.json": "abcc8c071de2a0954dac12a86b854db92d8e4d706215a85b1692c8c92972988c",
+    "docs/audio/evidence/batch-b/fmt.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "docs/audio/evidence/batch-b/mac-output-probe.json": "1927dee756cafdc80aa39ea3ce3263d62c05039aeccf6403db2b6447aac96403",
+    "docs/audio/evidence/batch-b/measurement-gap.json": "0da7ef29a8e89a0d36b44edcd1d23c8e326b25344bcb5193e70c326b694a069b",
+    "docs/audio/evidence/batch-b/clippy.txt": "58e632590f83fb2c79463729eaa07613e896fbf202120f0ea85e3a0e852a7478",
+    "docs/audio/evidence/batch-b/mac-model.json": "eb4566551c55b4529b71939d593b08c8343c6f54d96de72069ea911096b333ad",
+    "docs/audio/evidence/batch-b/rust-tests.txt": "d80cde4e79f28e386b81bf2c772f8961bdc758c272a9de3d018f558d198345fc",
+    "docs/audio/evidence/batch-b/windows/output-probe.out": "1e4035d4b0a67f10644f422ef7909d46cb3a28aa4669d8aa7ffbf009c1b9e14a",
+    "docs/audio/evidence/batch-b/windows/tests.out": "791360bb76c539c98b90aaa605941aedcfab50fb6590d90e48547cd8a48ac668",
+    "docs/audio/evidence/batch-b/windows/tests.err": "ac39d40e31c653005e84cb96de43f57537c12804ab7f69d3271d0e8fc9ff8e0b",
+    "docs/audio/evidence/batch-b/windows/results.json": "5dd82cbe214f7c614f6d82321bc19626fb928ec8ba1f1b3fa8d3f1fb25767623",
+    "docs/audio/evidence/batch-b/windows/model-native.out": "eb4566551c55b4529b71939d593b08c8343c6f54d96de72069ea911096b333ad",
+    "docs/audio/evidence/batch-b/windows/complete.json": "eade4d3b5fc5566182ea1d865f45e3b63dcc17686279616e56c3305fa8ff0524",
+    "docs/audio/evidence/batch-b/windows/silent-native-stop.out": "dccab5fb213775f26202ef55ea803c5697eddda4c997541c4bb8451d00251dc6",
+    "docs/audio/evidence/batch-b/windows/clippy.err": "350816b8b218b2d3e68c3a982fca13f96a7926a5ffddf4c7d89a1a54abeca436",
+    "docs/audio/evidence/batch-b/windows/worker-release.err": "a2f9f7889e88ba38ddcfecdb5afc8516742ad9186965960a94adbbe4ac21b5ad",
+    "docs/audio/evidence/batch-b/windows/first-results.json": "e76bc7ada5644853b73172a88d96576f38a8a1634c8e6188e0a86ecae278ba67"
+  },
+  "engineering_person_hours": null,
+  "remaining_estimate_person_days": {
+    "C": 13.5,
+    "D": 9,
+    "basis": "original plan; actual human engineering hours not measured"
+  },
+  "deferred": [
+    "Purchase/provide common-clock interface and cabling",
+    "Real split-output calibration and >=100 initial valid events",
+    "Real primary comparisons >=1000 valid events/configuration",
+    "Audibility, two-device media performance and long-soak acceptance"
+  ],
+  "installed_packages_modified": false
+}

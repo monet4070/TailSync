@@ -1,0 +1,14 @@
+{
+  "library": "libopus",
+  "version": "1.6.1",
+  "license": "BSD-3-Clause",
+  "url": "https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz",
+  "mirror": "https://ftp.osuosl.org/pub/xiph/releases/opus/opus-1.6.1.tar.gz",
+  "tarball_sha256": "6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1",
+  "pruned_for_static_non_dnn_build": [
+    "dnn/*.c (OPUS_DEEP_PLC=OFF, OPUS_DRED=OFF, OPUS_OSCE=OFF)",
+    "doc/",
+    "tests/",
+    "autotools/meson generated build files"
+  ]
+}

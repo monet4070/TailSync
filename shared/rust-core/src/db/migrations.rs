@@ -1,5 +1,56 @@
 use super::*;
 
+/// Per-attempt bound and attempt count for the v9 cleanup retry. Each attempt must
+/// not inherit the production 5s busy timeout, or five attempts block startup for
+/// roughly 25s. Exposed so a test can assert the bounds without timing.
+pub(crate) const V9_CLEANUP_ATTEMPTS: usize = 5;
+pub(crate) const V9_CLEANUP_BUSY_TIMEOUT_MS: u64 = 50;
+pub(crate) const V9_CLEANUP_BUSY_TIMEOUT: std::time::Duration =
+    std::time::Duration::from_millis(V9_CLEANUP_BUSY_TIMEOUT_MS);
+
+/// Truncate the WAL as the last step of the v9 residual-plaintext cleanup.
+///
+/// `PRAGMA wal_checkpoint(TRUNCATE)` reports a reader-blocked checkpoint by
+/// RETURNING `busy = 1` instead of failing, so the result row has to be read.
+/// This step must FAIL rather than silently continue: leaving the WAL un-truncated
+/// can retain pre-v9 plaintext page images, and continuing would then mark v9
+/// complete and skip the `vacuum_pending` retry on the next open.
+/// See docs/remediation/wal-checkpoint-semantics.md.
+pub(crate) fn truncate_wal_for_v9_cleanup(
+    conn: &Connection,
+) -> Result<(), Box<dyn std::error::Error>> {
+    // Bound each SQLite busy wait as well as the delay between attempts. The
+    // normal connection timeout is 5s; inheriting it here made five attempts
+    // block startup for roughly 25s. Always restore that timeout afterwards.
+    let previous_timeout: i64 = conn.query_row("PRAGMA busy_timeout", [], |row| row.get(0))?;
+    conn.busy_timeout(V9_CLEANUP_BUSY_TIMEOUT)?;
+    let result = (|| {
+        let mut last = (0_i64, 0_i64, 0_i64);
+        for attempt in 0..V9_CLEANUP_ATTEMPTS {
+            let (busy, log, checkpointed): (i64, i64, i64) =
+                conn.query_row("PRAGMA wal_checkpoint(TRUNCATE);", [], |row| {
+                    Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+                })?;
+            if busy == 0 {
+                return Ok(());
+            }
+            last = (busy, log, checkpointed);
+            if attempt + 1 < V9_CLEANUP_ATTEMPTS {
+                std::thread::sleep(V9_CLEANUP_BUSY_TIMEOUT);
+            }
+        }
+        Err(format!(
+        "v9 residual-plaintext cleanup could not truncate the WAL after {V9_CLEANUP_ATTEMPTS} attempts (busy={}, log={}, checkpointed={}); v9 stays incomplete and the next open retries",
+        last.0, last.1, last.2
+    )
+      .into())
+    })();
+    conn.busy_timeout(std::time::Duration::from_millis(
+        previous_timeout.try_into()?,
+    ))?;
+    result
+}
+
 impl HistoryDB {
     pub fn migration_diagnostics(
         &self,
@@ -37,19 +88,33 @@ impl HistoryDB {
         })
     }
 
+    /// Migrate to the current build's schema version.
+    ///
+    /// Test/dev entry point; production uses [`Self::migrate_to`] with the target
+    /// derived from the migration policy.
+    #[cfg(test)]
     pub(super) fn migrate(
         conn: &Connection,
         file_history_dir: &Path,
         image_history_dir: &Path,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        Self::migrate_to(conn, file_history_dir, image_history_dir, SCHEMA_VERSION)
+    }
+
+    /// Migrate up to `target`, never beyond it.
+    ///
+    /// `target` comes from [`MigrationPolicy::effective_target`], so a `LegacyOnly`
+    /// open stops at v11 and never creates composite structures — including for a
+    /// database that already sits at v12, where `target` is raised back to 12 for
+    /// data preservation.
+    pub(super) fn migrate_to(
+        conn: &Connection,
+        file_history_dir: &Path,
+        image_history_dir: &Path,
+        target: i64,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         Self::ensure_migration_issue_schema(conn)?;
-        let version: i64 = conn
-            .query_row(
-                "SELECT COALESCE(MAX(version), 0) FROM schema_version",
-                [],
-                |row| row.get(0),
-            )
-            .unwrap_or(0);
+        let version: i64 = schema::schema_version(conn)?;
 
         if version < 1 {
             info!("Running database migration v1...");
@@ -138,6 +203,9 @@ impl HistoryDB {
                 )?;
                 Ok(())
             })?;
+            // Busy semantics: continue. A blocked TRUNCATE returns busy=1 (not
+            // an error), so it only skips this pass's reclamation; a later
+            // startup reclaims the pages. See docs/remediation/wal-checkpoint-semantics.md.
             conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
             let page_count: i64 = conn.query_row("PRAGMA page_count", [], |row| row.get(0))?;
             let free_pages: i64 = conn.query_row("PRAGMA freelist_count", [], |row| row.get(0))?;
@@ -290,7 +358,14 @@ impl HistoryDB {
                 )?;
                 Ok(())
             })?;
-            conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE); VACUUM;")?;
+            // Busy semantics: RETRY, not continue. A blocked TRUNCATE returns
+            // busy = 1 rather than an error, so `execute_batch` discarded the row
+            // and v9 could be marked complete while pre-v9 plaintext page images
+            // remained in the WAL — bypassing the `vacuum_pending` retry path.
+            // Failing here keeps v9 incomplete so the next open repeats the
+            // idempotent preparation and cleanup.
+            truncate_wal_for_v9_cleanup(conn)?;
+            conn.execute_batch("VACUUM;")?;
             Self::run_migration_transaction(conn, 9, |conn| {
                 // Mark v9 complete only after the residual-data cleanup
                 // succeeds. If the process exits first, startup repeats the
@@ -352,12 +427,30 @@ impl HistoryDB {
                 )?;
                 conn.execute(
                     "INSERT INTO schema_version (version) VALUES (?1)",
-                    params![SCHEMA_VERSION],
+                    params![11_i64],
                 )?;
                 Ok(())
             })?;
         }
 
+        // v12 carries the composite structures. Both the DDL and the version marker
+        // commit in one transaction, so a crash can never leave the tables without
+        // the version (or the reverse). Gated on `target` so a LegacyOnly open
+        // leaves a v11 database untouched — see ADR-004 K8.
+        if version < 12 && target >= 12 {
+            Self::run_migration_transaction(conn, 12, |conn| {
+                schema::initialize_composite(conn)?;
+                conn.execute("INSERT INTO schema_version(version) VALUES (12)", [])?;
+                Ok(())
+            })?;
+        }
+        if version < 13 && target >= 13 {
+            Self::run_migration_transaction(conn, 13, |conn| {
+                schema::initialize_composite_identity(conn)?;
+                conn.execute("INSERT INTO schema_version(version) VALUES (13)", [])?;
+                Ok(())
+            })?;
+        }
         Ok(())
     }
 

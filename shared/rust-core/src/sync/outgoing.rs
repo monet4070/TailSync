@@ -235,7 +235,7 @@ fn selection_path(directory: &Path, selection_id: TransferId) -> PathBuf {
 }
 
 fn now() -> i64 {
-    chrono::Utc::now().timestamp()
+    crate::timestamp::now_seconds()
 }
 
 fn validate_for_persistence(prepared: &PreparedFileBatch) -> Result<(), String> {

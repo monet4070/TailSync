@@ -11,6 +11,15 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use thiserror::Error;
 
+pub mod bitmap;
+pub mod composite;
+pub mod content_analysis;
+pub mod image;
+pub mod lazy;
+pub mod native_archive;
+pub mod native_clipboard;
+pub mod native_policy;
+
 pub const MAGIC: [u8; 4] = *b"TSYN";
 /// The handshake and pairing remain on v4 so an existing peer can negotiate
 /// without first understanding the v5 data-frame header.
@@ -196,11 +205,14 @@ impl EventEnvelope {
     }
 
     pub fn encode(&self) -> Vec<u8> {
-        let mut encoded = Vec::with_capacity(EVENT_ENVELOPE_HEADER_SIZE + self.content.len());
+        Self::encode_content(self.message_id, self.timestamp_ms, &self.content)
+    }
+    pub fn encode_content(message_id: MessageId, timestamp_ms: i64, content: &[u8]) -> Vec<u8> {
+        let mut encoded = Vec::with_capacity(EVENT_ENVELOPE_HEADER_SIZE + content.len());
         encoded.extend_from_slice(&EVENT_MAGIC);
-        encoded.extend_from_slice(&self.message_id.0);
-        encoded.extend_from_slice(&self.timestamp_ms.to_be_bytes());
-        encoded.extend_from_slice(&self.content);
+        encoded.extend_from_slice(&message_id.0);
+        encoded.extend_from_slice(&timestamp_ms.to_be_bytes());
+        encoded.extend_from_slice(content);
         encoded
     }
 
@@ -273,10 +285,24 @@ pub enum Command {
     PairingCancel = 0x000e,
     EventAck = 0x000f,
     PairingPersisted = 0x0010,
+    PairingCommitted = 0x0011,
+    PairingCommittedAck = 0x0012,
     // Content transfer
     TextPayload = 0x0101,
     ImagePayload = 0x0102,
     ImageChunk = 0x010d,
+    CompositePayload = 0x010e,
+    CompositeChunk = 0x010f,
+    CompositeAck = 0x0110,
+    ArchiveUpdatePayload = 0x0111,
+    ArchiveUpdateChunk = 0x0112,
+    ArchiveUpdateAck = 0x0113,
+    ClipboardOffer = 0x0114,
+    ClipboardOfferAck = 0x0115,
+    ClipboardFetchReq = 0x0116,
+    ClipboardFetchChunk = 0x0117,
+    ClipboardFetchComplete = 0x0118,
+    ClipboardFetchReject = 0x0119,
     FileMeta = 0x0103,
     FileChunk = 0x0104,
     FileAck = 0x0105,
@@ -291,6 +317,7 @@ pub enum Command {
     CancelTransfer = 0x0005,
     PeerError = 0x0006,
     PeerInfo = 0x0007,
+    AudioControl = 0x0020,
 }
 
 impl Command {
@@ -309,9 +336,23 @@ impl Command {
             0x000e => Some(Self::PairingCancel),
             0x000f => Some(Self::EventAck),
             0x0010 => Some(Self::PairingPersisted),
+            0x0011 => Some(Self::PairingCommitted),
+            0x0012 => Some(Self::PairingCommittedAck),
             0x0101 => Some(Self::TextPayload),
             0x0102 => Some(Self::ImagePayload),
             0x010d => Some(Self::ImageChunk),
+            0x010e => Some(Self::CompositePayload),
+            0x010f => Some(Self::CompositeChunk),
+            0x0110 => Some(Self::CompositeAck),
+            0x0111 => Some(Self::ArchiveUpdatePayload),
+            0x0112 => Some(Self::ArchiveUpdateChunk),
+            0x0113 => Some(Self::ArchiveUpdateAck),
+            0x0114 => Some(Self::ClipboardOffer),
+            0x0115 => Some(Self::ClipboardOfferAck),
+            0x0116 => Some(Self::ClipboardFetchReq),
+            0x0117 => Some(Self::ClipboardFetchChunk),
+            0x0118 => Some(Self::ClipboardFetchComplete),
+            0x0119 => Some(Self::ClipboardFetchReject),
             0x0103 => Some(Self::FileMeta),
             0x0104 => Some(Self::FileChunk),
             0x0105 => Some(Self::FileAck),
@@ -325,6 +366,7 @@ impl Command {
             0x0005 => Some(Self::CancelTransfer),
             0x0006 => Some(Self::PeerError),
             0x0007 => Some(Self::PeerInfo),
+            0x0020 => Some(Self::AudioControl),
             _ => None,
         }
     }
@@ -340,8 +382,16 @@ impl Command {
             Self::TextPayload => MAX_TEXT_PAYLOAD_SIZE,
             Self::ImagePayload => MAX_IMAGE_PAYLOAD_SIZE,
             Self::ImageChunk => MAX_IMAGE_CHUNK_PAYLOAD_SIZE,
+            Self::CompositePayload | Self::ArchiveUpdatePayload => MAX_PAYLOAD_SIZE,
+            Self::CompositeChunk | Self::ArchiveUpdateChunk => {
+                composite::CHUNK_DATA_LIMIT + composite::CHUNK_HEADER_SIZE
+            }
+            Self::CompositeAck | Self::ArchiveUpdateAck => composite::ACK_SIZE,
+            Self::ClipboardOffer => lazy::MAX_LAZY_OFFER_PAYLOAD_SIZE,
+            Self::ClipboardFetchChunk => lazy::MAX_LAZY_FETCH_CHUNK_PAYLOAD_SIZE,
             Self::FileMeta | Self::FileResume | Self::FileBatchStart => MAX_FILE_META_PAYLOAD_SIZE,
             Self::FileChunk => MAX_FILE_CHUNK_PAYLOAD_SIZE,
+            Self::AudioControl => MAX_CONTROL_PAYLOAD_SIZE,
             Self::Heartbeat
             | Self::HeartbeatAck
             | Self::HandshakeReady
@@ -349,6 +399,12 @@ impl Command {
             | Self::PairingCancel
             | Self::EventAck
             | Self::PairingPersisted
+            | Self::PairingCommitted
+            | Self::PairingCommittedAck
+            | Self::ClipboardOfferAck
+            | Self::ClipboardFetchReq
+            | Self::ClipboardFetchComplete
+            | Self::ClipboardFetchReject
             | Self::FileAck
             | Self::FileComplete
             | Self::FileBatchAccept
@@ -366,6 +422,12 @@ impl Command {
 #[derive(Debug, Default)]
 pub struct Flags(u8);
 
+impl Flags {
+    pub const fn bits(&self) -> u8 {
+        self.0
+    }
+}
+
 /// A complete frame with header, payload, and checksum
 #[derive(Debug)]
 pub struct Frame {
@@ -373,6 +435,28 @@ pub struct Frame {
     pub flags: Flags,
     pub sequence: u32,
     pub payload: Vec<u8>,
+}
+
+/// Marker prefixed to an admission rejection that describes **temporary pressure**
+/// rather than a rejection of the content itself.
+///
+/// The sender only ever sees the peer's error text, so a stable marker is what lets
+/// it keep such a failure retryable. Without it, "the assembly budget is full right
+/// now" is indistinguishable from "this payload is illegal", and the content is
+/// discarded permanently (repair plan §4 R4-03).
+pub const TEMPORARY_PRESSURE_MARKER: &str = "temporary-pressure: ";
+
+/// Marker prefixed to a failure that **provably** did not touch the platform.
+///
+/// This is the only case in which an at-most-once claim may be released so the
+/// effect can be retried. Anything else — a timeout, a lost receipt, a bare error —
+/// leaves the claim in place, because re-applying a system write that may already
+/// have happened is worse than skipping it (ADR-004 K2/K4, repair plan §4 R4-02).
+pub const NO_EFFECT_MARKER: &str = "no-effect: ";
+
+/// Whether a failure message proves the platform was not touched.
+pub fn failure_is_proven_no_effect(message: &str) -> bool {
+    message.contains(NO_EFFECT_MARKER)
 }
 
 #[derive(Error, Debug)]
@@ -405,6 +489,14 @@ pub enum ProtocolError {
     InvalidEventAck,
     #[error("invalid compressed image chunk")]
     InvalidImageChunk,
+    #[error("invalid composite clipboard payload")]
+    InvalidComposite,
+    #[error("UnsupportedFallback: no safe text or single image representation")]
+    UnsupportedCompositeFallback,
+    #[error("invalid native clipboard snapshot")]
+    InvalidNativeSnapshot,
+    #[error("invalid lazy clipboard payload")]
+    InvalidLazyClipboard,
     #[error("event timestamp is outside the accepted window")]
     EventTimestampOutsideWindow,
     #[error("file chunk exceeds the {FILE_CHUNK_SIZE} byte logical block size: {0}")]
@@ -581,7 +673,24 @@ impl Frame {
         let flags = data[5];
         let cmd = u16::from_be_bytes([data[6], data[7]]);
         let command = Command::from_u16(cmd).ok_or(ProtocolError::UnknownCommand(cmd))?;
-        if expected_version == LEGACY_VERSION && command == Command::ImageChunk {
+        if expected_version == LEGACY_VERSION
+            && matches!(
+                command,
+                Command::ImageChunk
+                    | Command::CompositePayload
+                    | Command::CompositeChunk
+                    | Command::CompositeAck
+                    | Command::ArchiveUpdatePayload
+                    | Command::ArchiveUpdateChunk
+                    | Command::ArchiveUpdateAck
+                    | Command::ClipboardOffer
+                    | Command::ClipboardOfferAck
+                    | Command::ClipboardFetchReq
+                    | Command::ClipboardFetchChunk
+                    | Command::ClipboardFetchComplete
+                    | Command::ClipboardFetchReject
+            )
+        {
             return Err(ProtocolError::UnsupportedVersion(LEGACY_VERSION));
         }
         let sequence = u32::from_be_bytes([data[8], data[9], data[10], data[11]]);

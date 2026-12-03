@@ -3,9 +3,9 @@
 ## 项目
 
 TailSync 是端到端加密的跨平台剪贴板同步工具：macOS（SwiftUI 菜单栏外壳 + Rust 守护进程）与
-Windows（React + Tauri）之间同步文本、图片和文件，优先局域网，必要时经 Tailscale 或 Iroh。
+Windows（WPF 或 React/Tauri）之间同步文本、图片和文件，优先局域网，必要时经 Tailscale 或 Iroh。
 
-线协议 v4；产品版本 2.3.1；数据库 schema v11。详见 `README.md`。
+产品版本 2.3.2。复合剪贴板的版本分别管理：identity/base **4**；data frame **5**（认证连接可协商回退到 4）；main history **条件 v11/v12/v13**；effect journal **1**；local contract **2**；helper protocol **macOS 4 / Windows 3**；origin fingerprint **便携 2 / macOS 原件独立域 1**。v11→v12/v13 受构建开关、运行时开关和 helper 健康控制；已有 v12/v13 在关闭态可读取，迁移目的库保持至少来源版本。v13 增加历史身份及 Manifest 2；旧 CNS1/helper protocol 2 只提供 LegacyProjection；Windows CNA1/helper protocol 3（enumeration_complete=false）保留原件并仅把 DIB 写入派生 PNG，NativeOnly 也保留 CNA1 归档；macOS CNA1/protocol 4 分开原件与派生表示，完整枚举且依赖已知闭合的原件才提供安全去重键。pre-v12 与 pre-v13 回退包分别保留。版本变更须有独立决策，不能把这些编号统称为“协议版本”。 详见 `README.md`。
 
 ## 分层与契约面
 
@@ -64,7 +64,7 @@ shared/platform-clipboard-{transfer,tests}.rs 是平台 Rust 模块的 canonical
 - 文件拆分以 Seam 和 Locality 为准：页面 façade 只编排状态/副作用；子 Module 通过显式、
   可测试的 Interface 接收数据和回调。不要为了缩短行数引入没有独立职责的薄包装。
 - `tailsync_themes::read_theme_package_file` 是两端共用的主题文件读取策略；响应编码仍属于
-  transport Adapter。macOS 有 Unix socket JSON routes，Windows 有 Tauri commands，
+  transport Adapter。macOS 有 Unix socket JSON routes，Windows 有 WPF 命名管道及 Tauri commands，
   不为表面结构对称而复制路由。
 - Windows 的 `commands/preview.rs` 保留独立文件是有意设计，原始 ArrayBuffer 预览协议
   见 `docs/adr/ADR-002-independent-history-preview-window.md`。
@@ -98,6 +98,14 @@ shared/platform-clipboard-{transfer,tests}.rs 是平台 Rust 模块的 canonical
 - Windows 历史运行时提示必须使用 `useHistoryNotice` 的页面内联槽位；相同 key 的重复事件只能
   增加计数，不能刷新 TTL 或创建固定定位浮层；不同 key 的连续错误共享 8 秒可见预算和 1.5 秒
   冷却间隔，保证错误风暴也不能让提示常驻或遮挡分页和操作控件。
+- N1a 系统通知只接收来源、类型、数量和有限本地化问题类别，不发布历史 description、文件名或原始异常；macOS 到达为 passive，问题为 active。投递失败不得改变已完成的业务提交结果。
+- 到达提醒来自接收提交后的 `ClipboardArrival`，不从“最新历史 + 历史ID”推断。两端使用共享有界事件队列，按认证来源替换到达卡；消息/文件批次去重与数量独立于历史行身份。Windows 系统通知只通过 `notifications.rs`/WinRT 适配器发射，身份使用 Tauri config identifier；实际展示与退出后激活仍须原生验收。
+- 网页正文、图片及图片在文字间的位置是核心同步目标，字体和复杂排版为次要内容。默认便携发布与历史恢复共用 RestorePlan::portable_default：原件依赖完整时沿用兼容路径，依赖不全时可发布经过验证的 AvailableContent 图文副本，缺图原位占位，最终保持 StoredIncomplete。ADR-007 扩展 K6 的受限例外；自动接收仍拒绝 MissingFormats，原始历史、wire digest、防覆盖和不重复发布规则不变。ADR-006 的独立 PNG 单图选择不代表可给任意 HTML 节点虚构资源绑定。
+- ADR-008 将公开图片获取前移到首次事件冻结前，仍受 auto_save_network_images 与观察时许可控制：前置总期限 2 秒、单请求 600 毫秒，较晚图片超时可保留已完成图片。来源原件、补图后的初始便携内容和网络原件原子入库，首发 wire digest 此后固定；后续 ArchiveUpdate 只补冻结内容中原来未绑定的节点，不再次写当前剪贴板。沿用 Manifest 5 和初始 archive revision 1，不新增协议／schema；取消后的图片线程继续持有内存 admission。具体准入、回退和验收见 docs/adr/ADR-008-first-publish-network-images.md。
+- 代码校验放在外部输入、存储、系统副作用和资源生命周期边界；内部沿已校验契约传递，不重复验证或用默认值吞掉异常。额外防御说明边界，错误须可观测；重试只用于幂等、可恢复操作并设置上限。
+- ADR-009 将剪贴板事件正文、压缩块及兼容格式重试缓存加密落盘；发送队列仅保留不可变文件引用。采集/接收与活跃发送各有 256 MiB 预算，单进程磁盘缓存上限 512 MiB/4096 文件；历史与事件冻结后，入队等待交给后台，最终版本/代次/授权门禁及基础事件先于补图的顺序保留。文字/图片保持五分钟时效，不新增跨重启自动补发；文件 24 小时续传规则不变。见 docs/adr/ADR-009-encrypted-clipboard-outbox.md。
+- ADR-010 引入按需延迟剪贴板（Lazy Clipboard，v5 能力 `lazy_clipboard`，熔断开关 `TAILSYNC_DISABLE_LAZY_CLIPBOARD`，设置 `lazy_clipboard_enabled` 默认开启）：`<= 64 KiB` 纯文本直推；大文本、图片与符合条件的复合内容可先发轻量 `ClipboardOffer`（复用 ADR-009 加密 outbox 句柄），文件批次保留原有 24 小时断点续传。Windows 接收端以 revision CAS 注册系统延迟格式，实际粘贴时再拉取并持久化；macOS 因 AppKit 缺少原子条件清空，仍能向 Windows 发 Offer 和供货，但禁用系统板的延迟接收，沿用直推。见 docs/adr/ADR-010-lazy-clipboard.md。
+
 ## 领域词汇（以 README 与代码为准）
 
 | 术语 | 含义 |
@@ -137,6 +145,13 @@ node windows/scripts/check_cross_platform_sync.mjs --win-root windows --mac-root
 test --no-run），Windows 原生编译/打包/运行由 CI 负责。注意 host 编译会因
 `#[cfg(target_os = windows)]` 块被裁掉而产生 dead-code 伪警告，属正常现象。
 
+本地验证命令可统一用 `node scripts/run-isolated-tests.mjs -- <命令>` 启动：每次调用都会覆盖
+`TAILSYNC_DATA_DIR`、`TAILSYNC_STORAGE_DIR`、`TAILSYNC_V1_DATA_DIR`，使用私有临时目录，结束后清理；
+不修改 `HOME` 或用户 Keychain。CI 整改门禁和 `check_macos_sources.sh` 已使用同一隔离器。
+直接运行 Core 单元测试或带 dev-only `test-support` 的平台/runtime 测试时，未显式指定数据目录也会
+自动选择进程独立的临时目录，并停止从真实 HOME 隐式发现旧版历史。显式目录供受控测试使用；
+不要手动将测试环境变量指向日常应用数据。普通应用可执行文件仍使用原生产目录和密钥策略。
+
 ## 当前实现说明与已知边界
 
 - `iroh_transport` 的 `repeated_rtt_probes` 测试已于 2026-08-27 解除 `#[ignore]`；测速复用应用的
@@ -147,3 +162,16 @@ test --no-run），Windows 原生编译/打包/运行由 CI 负责。注意 host
   用户重新复制，而不是继续发送与原 manifest 不一致的数据。
 - Iroh 远程邀请只保存在创建端内存中，默认 120 秒有效；应用退出、取消、过期或成功配对后失效。
 - Android 客户端不在 v4 协议兼容范围。
+
+## Composite R6 verification
+
+`python3 scripts/run-composite-r6.py <new-run-id>` 运行本地正式矩阵。关闭态过滤器命中 3 个 `runtime_disabled` 用例；Iroh 回环与使用 N0/本机接口地址的真实网络组均执行。canonical include 正向及删除任一端的负向检查进入 CI。结果从真实日志/JSON diagnostics 解析，缓存 lint 另由独立 scratch 负向 probe 验证。
+
+源码指纹覆盖产品、测试、工具、构建配置和锁文件，文档及包单独封存 hash。历史阶段证据只对应原指纹。R6 当前证据入口为 `artifacts/composite-repair/2026-10-05-single-mac-r6-retry-identity-final/`；R7 本机原生观察另见 `docs/COMPOSITE-CLIPBOARD-SINGLE-MAC-ACCEPTANCE-2026-10-05.md`。Windows 原生、完整目标应用组、双设备仍为 UNKNOWN，发布 NO-GO。完整 R6 结论见 `docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md`。
+
+
+R6 正式矩阵现为 44 项：增加 R7 harness 与 R6 只读证据校验的回归。源码指纹还纳入
+`artifacts/composite-repair/2026-10-04-r0/expected-failures.json`，因为它是测试预期配置。
+`composite-evidence.py <run-path> --verify` 校验封存、当前源码、当前 runner 的正式矩阵与包文件；
+封存 run 不得继续写入或重新封存。R7 PASS 须逐场景观察 JSON，绑定完整封存 R6、候选源码和
+测试包/原始证据；本机故障与回退支持项不关闭设备门禁。执行说明见 `docs/COMPOSITE-CLIPBOARD-R7-ACCEPTANCE.md`。

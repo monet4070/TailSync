@@ -1,0 +1,153 @@
+{
+  "date": "2026-11-07",
+  "status": "C_EXPERIMENTAL_DELIVERED_G3_SOFTWARE_PASS",
+  "gates": {
+    "G1": "PASS",
+    "G2": "SOFTWARE_TOOLS_COMPLETE_COMMON_CLOCK_HARDWARE_PENDING",
+    "G3": "SOFTWARE_BEHAVIORS_PASS",
+    "G4": "OPEN_REAL_ACOUSTIC_LISTENING_ROUTE_RESOURCE_ACCEPTANCE_PENDING"
+  },
+  "work_packages": {
+    "X05": "EXPERIMENTAL_IMPLEMENTATION_AND_AUTOMATED_CHECKS_DELIVERED",
+    "X06": "EXPERIMENTAL_IMPLEMENTATION_AND_AUTOMATED_CHECKS_DELIVERED",
+    "X07": "EXPERIMENTAL_IMPLEMENTATION_AND_AUTOMATED_CHECKS_DELIVERED",
+    "X08": "EXPERIMENTAL_IMPLEMENTATION_AND_AUTOMATED_CHECKS_DELIVERED",
+    "X09": "EXPERIMENTAL_IMPLEMENTATION_AND_AUTOMATED_CHECKS_DELIVERED",
+    "X10": "NATIVE_BUILD_SILENT_CONSUMPTION_STOP_PASS_DEVICE_MATRIX_PENDING",
+    "X11": "PREPARED_NOT_RUN_54_SLOTS_540_MEDIA_MINUTES",
+    "X12": "ISOLATED_FULL_EXPERIMENTAL_PACKAGES_AND_ROLLBACK_PREPARED_FORMAL_ACCEPTANCE_PENDING"
+  },
+  "checks": {
+    "audio_tests_each_platform": 37,
+    "closed_loop_tests_each_platform": 4,
+    "worker_tests_each_platform": {
+      "passed": 11,
+      "ignored": 2
+    },
+    "secure_tests": 43,
+    "host_audio_tests_each_platform": {
+      "regular_passed": 4,
+      "bundled_prepare_explicit_passed": 1
+    },
+    "strict_clippy": "PASS; Mac and Windows native audio/worker/host",
+    "swift": {
+      "passed": 15,
+      "renders": 12
+    },
+    "wpf": {
+      "passed": true,
+      "checks": 452,
+      "renders": 32,
+      "real_isolated_backend_bridge": 3
+    },
+    "integration": {
+      "passed": 9,
+      "synthetic_native_pcm": true,
+      "real_host_worker_noise_iroh": true,
+      "fixed_loopback_test_support": true
+    },
+    "consent_flow": {
+      "passed": 3
+    },
+    "native_modes_each_platform": 3,
+    "native_silent_underruns": 0,
+    "component_versions": {
+      "worker": 3,
+      "profile": 1,
+      "mac_native_abi": 2,
+      "test_support": false
+    },
+    "cross_platform_contracts": "PASS",
+    "format_and_diff": "PASS",
+    "download_integrity": "all 552 Windows component hashes and 4 x64 PE executable headers verified"
+  },
+  "experimental_only": true,
+  "default_changed": false,
+  "installed_packages_modified": false,
+  "manual_steps_postponed": true,
+  "source_sha256": {
+    "shared/platform-audio.rs": "dfb46836c885e04d160858c43db35e87f10bf868276ac19d3e7bfbed45c5b88b",
+    "shared/tailsync-audio/src/profile.rs": "52903cb3e22a50877310125ab3b28a75d5483b22e1292a34a1a7a1cc90a7bcb9",
+    "shared/tailsync-audio/src/quality.rs": "9e037eeffc4f9fb1ff29e671de7a27acb285bf6d3c09d2d11e20bc3c59baa7a3",
+    "shared/tailsync-audio/src/media.rs": "0bc6f67fae930e3e3034122f14466313dd0c93e6309f9a06865508f9c28e1bfd",
+    "shared/tailsync-audio/src/worker.rs": "e85380e75054da7ee06d0e0d66f7648322be32c839944670c43408b1d528a18e",
+    "shared/rust-core/src/secure.rs": "4b271f93e64253831bd6b9691dce49eca8b845dba6f20ee6db2231e164125c1a",
+    "tools/audio-worker/src/main.rs": "a5738a9db87e28092c0f3a45d4d88e9231ecff8f4b18ecf0966acc5d8ced16c5",
+    "tools/audio-worker/src/native.rs": "cda4e0567b6e31d08dc3725c779c47638465449a752fc5cb6bd406236e1df3e6",
+    "macos/audio-native/AudioNative.swift": "375c309d5743a143043c6c99997218028546dd6796d56cb5a8c28aff69c66821",
+    "windows/src-tauri/src/wpf_bridge.rs": "46b6b8e9cc4c08dba35f7d45be21e719ad82c5a8b2402a319b8b348fa7f88919",
+    "macos/swift-ui/Sources/TailSync/Services/ApiClientAudio.swift": "42e6a84384b7b03ed13ef3376e1559fe945f318d2567d4637ddd135cdb19aaa4",
+    "macos/swift-ui/Sources/TailSync/Views/AudioRelayView.swift": "710b98395b535bc45616e70e7739ff504651fefa8f1fbf7f4b3ec81abfd6ce37",
+    "windows/native-ui/TailSync.Wpf/AudioRelayController.cs": "9c6ad9839d357905cc79fc62e1369e2375d92c30b07619dcb55e6865012694d6",
+    "windows/native-ui/TailSync.Wpf/AudioRelayChecks.cs": "f8e96ca9bbd2b55bee6923c1bc30e54f403f7a2b13dd72d9f9c194b1a2f463e4",
+    "windows/native-ui/build-wpf.ps1": "02df5d2823ac7d42547fff77e3663b1c626da95f0dd59a62aae1bb01f8cd304a",
+    "scripts/build-audio-macos.sh": "a1e94aa11b557fe1830378114c04fdadc6627998e2e64b61413b58a350659e72",
+    "scripts/check-audio-profiles.py": "a3a8efff15c59b6bbf84f0632d783f4eb605dff82b08af55c99bd0dc0840dc4b",
+    "scripts/check-audio-session-flow.py": "aeab5e1022ccafb111fb07e2cbf61754691e82a1629d0ca30862943646471d72"
+  },
+  "source_before_snapshot_sha256": "0802b78675d406f512306e9faacf4805fc79deacc9e7360bf2fb7578d6ae668d",
+  "windows_built_source_manifest_sha256": "e1830abf1befd9d54253f23a070e6fb6da6ee8161db9f28dab6f3ec2a8466072",
+  "artifacts": "artifacts/audio-mvp/batch-c-20261107; complete raw logs, failures, snapshots, builds and private ephemeral integration identities remain ignored/local",
+  "packages": {
+    "macos": {
+      "path": "artifacts/audio-mvp/batch-c-20261107/macos/TailSync.app",
+      "archive": "artifacts/audio-mvp/batch-c-20261107/TailSync-Audio-Profiles-Experimental-macOS-arm64.zip",
+      "archive_sha256": "004a16e097d376a1e09b77ba3775c492a2b9a63c782e79cebc0706424dede9a1",
+      "component_manifest": "mac-components.json",
+      "signing": "ad-hoc; strict deep verification and all Mach-O macOS13 minimum pass"
+    },
+    "windows": {
+      "remote_path": "C:\\Users\\local-user\\TailSync-Audio-Batch-C-20261107\\candidate",
+      "archive": "artifacts/audio-mvp/batch-c-20261107/windows/TailSync-Audio-Profiles-Experimental-Windows-x64.zip",
+      "archive_sha256": "84f76b5a4171475bd7d647fecc58b0c8a9dde527faa7cbf8bfdd9ce620a783a3",
+      "components": 552,
+      "component_manifest": "windows-components.json",
+      "signing": "community/unsigned; not published"
+    }
+  },
+  "rollback": {
+    "macos": {
+      "status": "PASS",
+      "package": "/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/iroh-recovery-mac-20261107/TailSync.app",
+      "files_verified": 11,
+      "unchanged_since_batch_a": true
+    },
+    "windows": {
+      "unchanged_since_batch_a": true,
+      "status": "PASS",
+      "package": "C:\\Users\\local-user\\Desktop\\TailSync-Audio-Window-20261107",
+      "mismatches": [],
+      "files_verified": 528
+    }
+  },
+  "failed_attempts_retained": [
+    "relative fixture executable path fixed",
+    "ambient Iroh route_changed rejection retained; no admission relaxation",
+    "isolated libopus prefix fixed; reused pinned archive",
+    "Windows C disk full; rebuildable cache relocated and junction preserved",
+    "Windows two strict lint fixes",
+    "WPF initial idle overflow; new default height575; saved geometry preserved",
+    "Windows Prepare fixture rejected self-address input; passed with other physical LAN peer"
+  ],
+  "commands": {
+    "rust": "cargo test --locked --offline -p tailsync-audio -p tailsync-audio-worker --all-targets",
+    "rust_clippy": "cargo clippy --locked --offline -p tailsync-audio -p tailsync-audio-worker --all-targets -- -D warnings",
+    "host": "cargo test --locked --offline --manifest-path <platform>/src-tauri/Cargo.toml --lib audio::tests -- --test-threads=1",
+    "host_bundled_worker": "TAILSYNC_AUDIO_TEST_WORKER=<packaged-worker> TAILSYNC_AUDIO_TEST_PEER=<other-physical-LAN-peer> cargo test --locked --offline --manifest-path <platform>/src-tauri/Cargo.toml --lib audio::tests::bundled_worker_accepts_host_interface_environment -- --ignored --exact --nocapture",
+    "host_clippy": "cargo clippy --locked --offline --manifest-path <platform>/src-tauri/Cargo.toml --lib -- -D warnings (Windows adds --features protocol-composite-clipboard)",
+    "swift": "TAILSYNC_AUDIO_UI_EVIDENCE=<artifact-directory> swift test --filter AudioRelayTests",
+    "wpf": "TailSync.Wpf.exe --audio-check-dir=<artifact-directory>, TAILSYNC_AUDIO_PACKAGE_CHECK=1",
+    "integration": "scripts/check-audio-profiles.py; release test-support worker and acceptance probe, synthetic native adapters; private arguments/logs in artifacts",
+    "consent": "scripts/check-audio-session-flow.py; isolated test-support worker and refusing native adapter",
+    "native_smoke": "packaged tailsync-audio-worker --probe-playback-profile compatibility|latency|continuity",
+    "contracts": "node windows/scripts/check_cross_platform_sync.mjs --win-root windows --mac-root macos --core-root shared/rust-core"
+  },
+  "engineering_person_hours": null,
+  "deferred": [
+    "common-clock multi-input hardware and cabling",
+    "real calibration and acoustic output differences",
+    "normal GUI capture/accept/play/volume/stop and listening",
+    "real route/disturbance matrix, resource A/B and device lifecycle",
+    "per-direction eight-hour soak remains separately scheduled by user"
+  ]
+}

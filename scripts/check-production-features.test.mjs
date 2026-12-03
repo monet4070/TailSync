@@ -108,6 +108,83 @@ test-support = []`);
   }
 });
 
+test('accepts opt-in test-support forwarding to a non-core helper crate while rejecting core or default forwarding', () => {
+  const root = fixtureWith(`[features]
+test-support = ["tailsync-audio/test-support"]`);
+  try {
+    assert.equal(checkProductionFeatures(root), 1);
+    writeFileSync(join(root, 'src-tauri', 'Cargo.toml'), manifest(`[features]
+test-support = ["tailsync-core/test-support"]`));
+    assert.throws(() => checkProductionFeatures(root), /outside \[dev-dependencies\]/);
+    writeFileSync(join(root, 'src-tauri', 'Cargo.toml'), manifest(`[features]
+default = ["tailsync-audio/test-support"]`));
+    assert.throws(() => checkProductionFeatures(root), /outside \[dev-dependencies\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('accepts a test target feature gate without allowing production activation', () => {
+  const root = fixtureWith(`[[test]]
+name = "diagnostic"
+required-features = ["test-support"]`);
+  try {
+    assert.equal(checkProductionFeatures(root), 1);
+    writeFileSync(join(root, 'src-tauri', 'Cargo.toml'), manifest(`[[test]]
+name = "diagnostic"
+required-features = ["test-support"]
+[dependencies]
+tailsync-core = { features = ["test-support"] }`));
+    assert.throws(() => checkProductionFeatures(root), /outside \[dev-dependencies\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('accepts required-features gating on example, test, and bench targets', () => {
+  const root = fixtureWith(`[features]
+test-support = []
+
+[[example]]
+name = "rollback_probe"
+required-features = ["test-support"]
+
+[[test]]
+name = "integration_probe"
+required-features = ["test-support"]
+
+[[bench]]
+name = "bench_probe"
+required-features = ["test-support"]`);
+  try {
+    assert.equal(checkProductionFeatures(root), 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects required-features mentioning test-support on shipped binary targets', () => {
+  const root = fixtureWith(`[[bin]]
+name = "tailsync"
+required-features = ["test-support"]`);
+  try {
+    assert.throws(() => checkProductionFeatures(root), /outside \[dev-dependencies\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects arbitrary keys mentioning test-support inside example targets', () => {
+  const root = fixtureWith(`[[example]]
+name = "rollback_probe"
+features = ["test-support"]`);
+  try {
+    assert.throws(() => checkProductionFeatures(root), /outside \[dev-dependencies\]/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('rejects a top-level dotted production activation', () => {
   const root = fixtureWith(`[workspace]
 members = []

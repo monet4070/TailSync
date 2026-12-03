@@ -13,6 +13,8 @@ import type { HistoryListProps } from "./HistoryViewTypes";
 import { HistoryItem } from "./HistoryItem";
 
 export function HistoryList({
+  shortcutNumbers,
+  shortcutsActive,
   t,
   entries,
   calendarNow,
@@ -26,6 +28,11 @@ export function HistoryList({
   setFocusedId,
   setExpandedBatches,
   handleRestore,
+  handleArchiveImages,
+  handleAuthorizeSource,
+  handleImportSourcePacket,
+  handleRevokeSource,
+  canRevokeSource,
   handleRestoreBatch,
   handleDelete,
   handleFavoriteChange,
@@ -37,7 +44,6 @@ export function HistoryList({
   let pageEnterIndex = 0;
 
   return (
-    <div className="history-list">
       <div className="history-page" key={pageAnimationRevision}>
         {orderedGroups.map(([group, groupEntries]) => (
           <div className="date-group" key={group}>
@@ -120,6 +126,8 @@ export function HistoryList({
                     </div>
                   )}
                   <HistoryItem
+                    shortcutNumber={shortcutNumbers.get(entry.id)}
+                    shortcutEnabled={shortcutsActive}
                     t={t}
                     entry={entry}
                     categories={categories}
@@ -135,6 +143,11 @@ export function HistoryList({
                     loadThumbnail={loadThumbnail}
                     setFocusedId={setFocusedId}
                     handleRestore={handleRestore}
+                    handleArchiveImages={handleArchiveImages}
+                    handleAuthorizeSource={handleAuthorizeSource}
+                    handleImportSourcePacket={handleImportSourcePacket}
+                    handleRevokeSource={handleRevokeSource}
+                    canRevokeSource={canRevokeSource}
                     handleDelete={handleDelete}
                     handleFavoriteChange={handleFavoriteChange}
                     handleFavoriteProtected={handleFavoriteProtected}
@@ -146,6 +159,5 @@ export function HistoryList({
           </div>
         ))}
       </div>
-    </div>
   );
 }

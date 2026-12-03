@@ -1,0 +1,150 @@
+{
+  "events": 54132,
+  "headroom_note": "Recorded PCM headroom is a decision fixture, not a closed-loop native simulation. Altering jitter output would also alter real PCM occupancy.",
+  "kind": "recorded_receiver_arrival_replay_not_audio_or_network_measurement",
+  "note": "Uses diagnostic observation times; does not reproduce native output, actual executor work or subjective audibility. Default replay may differ near deadlines by logging overhead.",
+  "recorded_headroom": false,
+  "results": [
+    {
+      "first_play": {
+        "sequence": 38,
+        "us": 447363
+      },
+      "skipped_plays": [
+        {
+          "pcm_frames": 0,
+          "skipped": 2,
+          "us": 149752456
+        },
+        {
+          "pcm_frames": 0,
+          "skipped": 2,
+          "us": 160807771
+        }
+      ],
+      "startup_ms": 20,
+      "stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "headroom_recoveries": 0,
+        "late": 4,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 2,
+        "received": 18079,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 4,
+        "startup_discarded_packets": 33,
+        "underruns": 0
+      }
+    },
+    {
+      "first_play": {
+        "sequence": 38,
+        "us": 456904
+      },
+      "skipped_plays": [
+        {
+          "pcm_frames": 0,
+          "skipped": 2,
+          "us": 149752456
+        }
+      ],
+      "startup_ms": 30,
+      "stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "headroom_recoveries": 0,
+        "late": 2,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 4,
+        "received": 18079,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 2,
+        "startup_discarded_packets": 33,
+        "underruns": 0
+      }
+    },
+    {
+      "first_play": {
+        "sequence": 38,
+        "us": 487444
+      },
+      "skipped_plays": [
+        {
+          "pcm_frames": 0,
+          "skipped": 2,
+          "us": 149752456
+        }
+      ],
+      "startup_ms": 60,
+      "stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "headroom_recoveries": 0,
+        "late": 2,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 7,
+        "received": 18079,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 2,
+        "startup_discarded_packets": 33,
+        "underruns": 0
+      }
+    },
+    {
+      "first_play": {
+        "sequence": 38,
+        "us": 506841
+      },
+      "skipped_plays": [
+        {
+          "pcm_frames": 0,
+          "skipped": 2,
+          "us": 149752456
+        }
+      ],
+      "startup_ms": 80,
+      "stats": {
+        "capture_peak": 0.0,
+        "capture_samples": 0,
+        "decode_errors": 0,
+        "decoded_peak": 0.0,
+        "decoded_samples": 0,
+        "duplicates": 0,
+        "headroom_recoveries": 0,
+        "late": 2,
+        "lost": 0,
+        "malformed": 0,
+        "overflow": 0,
+        "queue_frames": 9,
+        "received": 18079,
+        "rendered_samples": 0,
+        "resyncs": 0,
+        "scheduler_skipped": 2,
+        "startup_discarded_packets": 33,
+        "underruns": 0
+      }
+    }
+  ]
+}

@@ -12,6 +12,12 @@ use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 use thiserror::Error;
 
+mod port;
+pub use port::{
+    publication_permit, run_cancellable_write, AdmissionHold, BlockingPlatformPort, ClipboardPort,
+    PortFuture, WriteEffect, WriteFailure, WriteOutcome,
+};
+pub mod lazy;
 mod resume;
 pub use resume::cleanup_expired_transfers;
 use resume::{
@@ -23,10 +29,12 @@ mod shadow;
 use shadow::ShadowFilter;
 mod prepare;
 use prepare::hash_source_file;
+#[cfg(any(test, feature = "test-support"))]
+pub use prepare::source_hash_reads_for_test;
 pub use prepare::{
     clipboard_files_are_readable, normalize_transferred_file_name, prepare_file_batch,
     revalidate_prepared_file, validate_incoming_file_meta, FileBatchEntry, FileBatchManifest,
-    FileBatchRef, FileMeta, PreparedFile, PreparedFileBatch, MAX_FILE_SIZE,
+    FileBatchRef, FileMeta, FileSelectionRejection, PreparedFile, PreparedFileBatch, MAX_FILE_SIZE,
 };
 mod outgoing;
 pub use outgoing::{
@@ -44,6 +52,12 @@ pub use outgoing::{
 
 const SEEN_MESSAGE_RETENTION_SECONDS: i64 = 10 * 60;
 const SEEN_MESSAGE_MAX_ENTRIES: usize = 1024;
+/// Inbound reliable events whose clipboard effect has been applied but whose
+/// history persistence has not yet committed. Retention is bounded like the
+/// committed-event set: a retry after this window is treated as a fresh event
+/// rather than risking an unbounded map.
+const APPLIED_EVENT_RETENTION_SECONDS: i64 = 10 * 60;
+const APPLIED_EVENT_MAX_ENTRIES: usize = 1024;
 pub const INCOMPLETE_TRANSFER_RETENTION_SECONDS: u64 = 24 * 60 * 60;
 const CANCELLED_BATCH_RETENTION_SECONDS: i64 = 24 * 60 * 60;
 const CANCELLED_BATCH_MAX_ENTRIES: usize = 1024;
@@ -176,8 +190,194 @@ pub struct FileBatchProgress {
 pub type PlatformResultFuture = Pin<Box<dyn Future<Output = Result<(), String>> + Send>>;
 
 pub trait SyncPlatform: Send + Sync {
+    /// Optional presentation hook. Implementations only enqueue metadata; they
+    /// must not perform native I/O or change the committed receive result.
+    fn received_content(&self, _arrival: crate::notifications::ClipboardArrival) {}
+    fn prepare_restore_plan(
+        &self,
+        plan: crate::composite::restore::RestorePlan,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<crate::composite::restore::RestorePlan, String> {
+        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Err("Restore preparation cancelled".into());
+        }
+        Ok(plan)
+    }
+    /// Native format contract used during off-thread preparation; no OS I/O.
+    fn restore_target(&self) -> crate::composite::restore::RestoreTarget {
+        crate::composite::restore::RestoreTarget::Adapter
+    }
+    /// One already prepared output set. Native adapters override this to pass
+    /// the expected revision to the same helper/journal path as other writes.
+    fn write_restore_plan(
+        &self,
+        plan: &crate::composite::restore::RestorePlan,
+        expected: Option<i64>,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<crate::composite::NativePublish, String> {
+        if let Some(expected) = expected {
+            let Some(observed) = self.clipboard_revision() else {
+                return Ok(crate::composite::NativePublish::NoEffect {
+                    detail: "Clipboard revision unavailable before publication".into(),
+                });
+            };
+            if observed != expected {
+                return Ok(crate::composite::NativePublish::Superseded(
+                    crate::protocol::native_clipboard::PublishReceipt {
+                        state: crate::protocol::native_clipboard::PublishState::Superseded,
+                        revision: observed,
+                        token: [0; 16],
+                    },
+                ));
+            }
+        }
+        if let Some(snapshot) = plan.native() {
+            self.write_native_cancellable(snapshot, cancelled)
+        } else {
+            self.write_composite_cancellable(
+                plan.portable().ok_or("Restore plan has no output")?,
+                expected,
+                cancelled,
+            )
+        }
+    }
+    fn supports_native_snapshot(
+        &self,
+        _snapshot: &crate::protocol::native_clipboard::NativeSnapshot,
+    ) -> bool {
+        false
+    }
+    /// Publish a native snapshot. Returns a typed outcome rather than a bare error:
+    /// the caller must distinguish "nothing happened" from "the platform may have
+    /// changed and the receipt was lost" (ADR-004 K2).
+    fn write_native_snapshot(
+        &self,
+        _snapshot: &crate::protocol::native_clipboard::NativeSnapshot,
+    ) -> Result<crate::composite::NativePublish, String> {
+        Err("Native restoration unavailable".into())
+    }
+    fn write_text_cancellable(
+        &self,
+        text: &str,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<(), String> {
+        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(format!(
+                "{}cancelled before write",
+                crate::protocol::NO_EFFECT_MARKER
+            ));
+        }
+        self.write_text(text)
+    }
+    fn write_image_cancellable(
+        &self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<(), String> {
+        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Err(format!(
+                "{}cancelled before write",
+                crate::protocol::NO_EFFECT_MARKER
+            ));
+        }
+        self.write_image(width, height, rgba)
+    }
+    /// Typed form of [`Self::write_text_cancellable`], and the shape the
+    /// claim/receipt rules need.
+    ///
+    /// Pre-write cancellation is provably no-effect and is decided here, not by any
+    /// message text. A platform that can prove more (the composite helper reporting
+    /// `NoEffect`, for example) overrides this method; whatever the legacy string
+    /// seam reports is classified conservatively, because a string cannot prove that
+    /// the platform was untouched.
+    fn write_text_cancellable_typed(
+        &self,
+        text: &str,
+        expected_revision: Option<i64>,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<(), crate::sync::WriteFailure> {
+        run_cancellable_write(cancelled, |cancelled| {
+            if expected_revision.is_some() {
+                return Err(WriteFailure::no_effect("Clipboard CAS is unavailable"));
+            }
+            self.write_text_cancellable(text, cancelled)
+                .map_err(crate::sync::WriteFailure::from)
+        })
+    }
+    /// Typed form of [`Self::write_image_cancellable`]. See
+    /// [`Self::write_text_cancellable_typed`].
+    fn write_image_cancellable_typed(
+        &self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+        expected_revision: Option<i64>,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<(), crate::sync::WriteFailure> {
+        run_cancellable_write(cancelled, |cancelled| {
+            if expected_revision.is_some() {
+                return Err(WriteFailure::no_effect("Clipboard CAS is unavailable"));
+            }
+            self.write_image_cancellable(width, height, rgba, cancelled)
+                .map_err(crate::sync::WriteFailure::from)
+        })
+    }
+    /// Typed form of [`Self::write_text`] for the synchronous restore path.
+    fn write_text_typed(&self, text: &str) -> Result<(), crate::sync::WriteFailure> {
+        self.write_text(text)
+            .map_err(crate::sync::WriteFailure::from)
+    }
+    /// Typed form of [`Self::write_image`] for the synchronous restore path.
+    fn write_image_typed(
+        &self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<(), crate::sync::WriteFailure> {
+        self.write_image(width, height, rgba)
+            .map_err(crate::sync::WriteFailure::from)
+    }
+    fn write_native_cancellable(
+        &self,
+        snapshot: &crate::protocol::native_clipboard::NativeSnapshot,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<crate::composite::NativePublish, String> {
+        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Ok(crate::composite::NativePublish::NoEffect {
+                detail: "Cancelled before write".into(),
+            });
+        }
+        self.write_native_snapshot(snapshot)
+    }
     fn write_text(&self, text: &str) -> Result<(), String>;
     fn write_image(&self, width: u32, height: u32, rgba: &[u8]) -> Result<(), String>;
+    /// Publish a composite bundle. Typed for the same reason as
+    /// [`Self::write_native_snapshot`].
+    fn write_composite_cancellable(
+        &self,
+        bundle: &crate::composite::PortableBundle,
+        expected: Option<i64>,
+        cancelled: Arc<std::sync::atomic::AtomicBool>,
+    ) -> Result<crate::composite::NativePublish, String> {
+        if cancelled.load(std::sync::atomic::Ordering::Acquire) {
+            return Ok(crate::composite::NativePublish::NoEffect {
+                detail: "Clipboard operation cancelled".into(),
+            });
+        }
+        self.write_composite(bundle, expected)
+    }
+    fn write_composite(
+        &self,
+        _bundle: &crate::composite::PortableBundle,
+        _expected_revision: Option<i64>,
+    ) -> Result<crate::composite::NativePublish, String> {
+        Err("Composite clipboard is unavailable on this adapter".into())
+    }
+    fn clipboard_revision(&self) -> Option<i64> {
+        None
+    }
     /// Consume a platform-native receipt for a programmatic text write. The
     /// receipt is keyed by the OS clipboard sequence/change counter, so a
     /// user copying identical text later is not mistaken for a TailSync echo.
@@ -328,6 +528,11 @@ pub struct SyncEngine {
     /// the same clipboard event twice.
     seen_messages: HashMap<Arc<str>, HashMap<MessageId, i64>>,
     seen_message_order: VecDeque<(Arc<str>, MessageId, i64)>,
+    /// Events whose clipboard effect already happened but whose history write
+    /// has not committed. Retries of these must not re-apply the clipboard,
+    /// because newer local or remote intent may have superseded them.
+    applied_events: HashMap<Arc<str>, HashMap<MessageId, i64>>,
+    applied_event_order: VecDeque<(Arc<str>, MessageId, i64)>,
     /// Active file receives: authenticated peer + transfer ID → receive state.
     active_receives: HashMap<(String, ReceiveKey), FileReceiveState>,
     /// Per-transfer and per-batch locks are kept outside the state mutex's
@@ -349,10 +554,13 @@ pub struct SyncEngine {
     peer_device_ids: HashMap<String, String>,
     receive_epochs: HashMap<String, u64>,
     clipboard_generation: u64,
+    legacy_arrivals: HashMap<(String, MessageId), (u64, Option<i64>)>,
     /// Shadow-packet filter for text (echo suppression)
     shadow_filter: ShadowFilter,
     /// Shadow-packet filter for images
     image_shadow_filter: ShadowFilter,
+    lazy_offers: lazy::LazyOfferStore,
+    lazy_clipboard: lazy::LazyClipboardManager,
     platform: Option<Arc<dyn SyncPlatform>>,
 }
 
@@ -364,6 +572,7 @@ impl Default for SyncEngine {
 
 mod batches;
 mod clipboard;
+pub use clipboard::{CompositePublishGate, PreparedComposite, PreparedImage, PreparedText};
 mod engine_state;
 mod receive_engine;
 
@@ -456,10 +665,7 @@ pub async fn verify_and_commit_received_file(
         }
         Err(error) => {
             let _ = std::fs::remove_file(&path);
-            sync_engine
-                .lock()
-                .await
-                .discard_received_file(source, batch_id);
+            SyncEngine::discard_received_file_shared(sync_engine, source, batch_id).await;
             Err(error)
         }
     }

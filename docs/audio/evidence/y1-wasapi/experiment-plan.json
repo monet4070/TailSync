@@ -1,0 +1,31 @@
+{
+  "scope": "Y1 limited Windows playback wake-up experiment; no capture/network/listening acceptance",
+  "variable": "polling sleep2ms vs shared-mode audio event with explicit stop event",
+  "unchanged": [
+    "IAudioClient shared mode",
+    "requested20ms buffer and period0",
+    "float32 stereo48k and conversion flags",
+    "MMCSS Audio and timeBeginPeriod1ms",
+    "50ms silent application PCM reserve",
+    "profile and device"
+  ],
+  "duration_seconds": 30,
+  "repeats": 3,
+  "order": [
+    "poll",
+    "event",
+    "event",
+    "poll",
+    "poll",
+    "event"
+  ],
+  "primary_metric": "native I/O loop iterations/s and audio-event wake signals/s",
+  "cpu_metric": "native thread and whole worker single-core CPU percentage, report absolute percentage points",
+  "decision": "retain isolated prototype only if repeated wake reduction and no native starvation, stop or device-selection regression; never switch product default based on silent-output-only evidence",
+  "deferred": [
+    "loopback capture events",
+    "music and codec/network load",
+    "physical device change/listening",
+    "G2/G4 acoustic and long-soak acceptance"
+  ]
+}

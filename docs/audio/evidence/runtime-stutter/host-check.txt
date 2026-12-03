@@ -1,0 +1,5 @@
+    Checking tailsync-core v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/rust-core)
+   Compiling tailsync v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/macos/src-tauri)
+    Checking tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Checking tailsync-runtime v2.3.2 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-runtime)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.32s

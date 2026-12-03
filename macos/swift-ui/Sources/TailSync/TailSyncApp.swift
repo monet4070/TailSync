@@ -13,8 +13,28 @@ private func menuRouteInterfaceLabel(_ interface: String) -> String {
 }
 
 enum TailSyncWindowPolicy {
+    static let standardCollectionBehavior: NSWindow.CollectionBehavior = [
+        .moveToActiveSpace,
+        .fullScreenAuxiliary,
+    ]
+
     static func configure(_ window: NSWindow) {
         window.isMovableByWindowBackground = false
+        window.collectionBehavior = standardCollectionBehavior
+        window.level = .normal
+    }
+}
+
+struct IncomingAudioRequestTracker {
+    private var lastPresentedSession: [UInt8]?
+
+    mutating func shouldPresentAudioWindow(for status: ApiClient.AudioStatus?) -> Bool {
+        guard let status, status.pending, let session = status.session,
+              session != lastPresentedSession else {
+            return false
+        }
+        lastPresentedSession = session
+        return true
     }
 }
 
@@ -32,9 +52,27 @@ enum SettingsRedirectWindowPolicy {
 }
 
 enum StatusMenuClickPolicy {
-    static func opensHistory(for eventType: NSEvent.EventType?) -> Bool {
+    static func opensHistory(for eventType: NSEvent.EventType?, modifiers: NSEvent.ModifierFlags = []) -> Bool {
         guard let eventType else { return false }
+        if modifiers.contains(.control) {
+            return false
+        }
         return eventType != .rightMouseDown && eventType != .rightMouseUp
+    }
+}
+
+struct UpdateCheckInteraction {
+    private var pendingInteractive: Bool?
+
+    mutating func request(interactive: Bool) -> Bool {
+        let shouldStart = pendingInteractive == nil
+        pendingInteractive = (pendingInteractive ?? false) || interactive
+        return shouldStart
+    }
+
+    mutating func finish() -> Bool {
+        defer { pendingInteractive = nil }
+        return pendingInteractive == true
     }
 }
 
@@ -52,13 +90,100 @@ enum DaemonLifecyclePolicy {
     }
 }
 
+struct DaemonRecoveryPolicy {
+    private(set) var hasResponded = false
+    private var consecutiveFailures = 0
+
+    mutating func didLaunch() {
+        hasResponded = false
+        consecutiveFailures = 0
+    }
+
+    mutating func observePing(alive: Bool) -> Bool {
+        if alive {
+            hasResponded = true
+            consecutiveFailures = 0
+            return false
+        }
+        // Startup can wait indefinitely for a Keychain authorization dialog.
+        // A denied/cancelled startup must also wait for an explicit app relaunch,
+        // instead of automatically asking for the same authorization again.
+        guard hasResponded else { return false }
+        consecutiveFailures += 1
+        return consecutiveFailures >= 2
+    }
+}
+
 enum RuntimeNotificationPolicy {
-    static func shouldRefreshHistory(
-        previousHistoryVersion: UInt64?,
-        currentHistoryVersion: UInt64,
-        isFirstPoll: Bool
-    ) -> Bool {
-        isFirstPoll || previousHistoryVersion != currentHistoryVersion
+    static func arrivalContent(type: String, sourcePeer: String, count: UInt64 = 1) -> UNMutableNotificationContent {
+        let key: String = switch type {
+        case "lazy": "notice.arrivalLazy"
+        case "image": "notice.arrivalImage"
+        case "file": "notice.arrivalFile"
+        case "text": "notice.arrivalText"
+        default: "notice.arrivalContent"
+        }
+        let content = UNMutableNotificationContent()
+        content.title = "TailSync"
+        content.body = Loc.t(count > 1 && type != "lazy" ? "notice.arrivalSummary" : key)
+            .replacingOccurrences(of: "{peer}", with: sourcePeer)
+            .replacingOccurrences(of: "{count}", with: String(count))
+        content.sound = nil
+        content.interruptionLevel = .passive
+        return content
+    }
+
+    static func runtimeContent(level: String, code: String? = nil) -> UNMutableNotificationContent {
+        let needsAttention = level == "error" || level == "warning"
+        let content = UNMutableNotificationContent()
+        content.title = "TailSync"
+        // Daemon messages may contain clipboard data or file paths; only fixed localized text crosses the OS boundary.
+        let key: String = switch code {
+        case "clipboardUpdateFailed": "notice.clipboardUpdateFailed"
+        case "lazyPasteFailed": "notice.lazyPasteFailed"
+        case "fileTransferFailed": "notice.fileTransferFailed"
+        case "storageUnavailable": "notice.storageUnavailable"
+        case "storageRecovered": "notice.storageRecovered"
+        case "storageMoving": "notice.storageMoving"
+        default: needsAttention ? "notice.runtimeProblem" : "notice.runtimeUpdate"
+        }
+        content.body = Loc.t(key)
+        content.sound = nil
+        content.interruptionLevel = needsAttention ? .active : .passive
+        return content
+    }
+
+    /// Whether the notification cursor is still usable.
+    ///
+    /// The daemon buffers a bounded number of notifications. A cursor below the
+    /// earliest readable id means events were evicted that this client never saw; a
+    /// changed service instance means the daemon restarted and the cursor space was
+    /// reset. Both mean the cursor must not be trusted: the client adopts the snapshot
+    /// it just received as the new baseline, and the loss is reported instead of
+    /// passing silently.
+    enum CursorRecovery: Equatable {
+        case contiguous
+        case daemonRestarted
+        case gap(missed: UInt64)
+    }
+
+    static func notificationCursorRecovery(
+        cursor: UInt64,
+        earliestAvailable: UInt64,
+        previousServiceInstance: UInt64?,
+        serviceInstance: UInt64
+    ) -> CursorRecovery {
+        if let previous = previousServiceInstance, previous != 0, serviceInstance != 0,
+           previous != serviceInstance {
+            return .daemonRestarted
+        }
+        // A zero earliest id means "the daemon reports no window", so the cursor stays
+        // authoritative. The snapshot contract makes the field required, so this is a
+        // defensive default rather than a path for an older daemon.
+        guard earliestAvailable > 1, cursor &+ 1 < earliestAvailable else {
+            return .contiguous
+        }
+        return .gap(missed: earliestAvailable - (cursor &+ 1))
     }
 }
 
@@ -72,7 +197,7 @@ enum StatusItemImagePolicy {
 }
 
 enum TailSyncAppVersion {
-    private static let developmentFallback = "2.3.1"
+    private static let developmentFallback = "2.3.2"
 
     static var current: String {
         let info = Bundle.main.infoDictionary
@@ -93,7 +218,7 @@ private struct SettingsRedirectView: View {
                     window.orderOut(nil)
                     window.close()
                 }
-                AppDelegate.showSettings()
+                if !AppDelegate.isAudioPreview { AppDelegate.showSettings() }
             }
     }
 }
@@ -108,26 +233,46 @@ struct TailSyncApp: App {
         }
         .commands {
             CommandGroup(replacing: .appSettings) {
+                if !AppDelegate.isAudioPreview {
                 Button(Loc.shared.lang.hasPrefix("zh") ? "设置…" : "Settings…") {
                     AppDelegate.showSettings()
                 }
                 .keyboardShortcut(",", modifiers: .command)
+                Divider()
+                Button(Loc.shared.lang.hasPrefix("zh") ? "历史记录" : "History") {
+                    AppDelegate.showHistory()
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                Button(Loc.shared.lang.hasPrefix("zh") ? "声音接力" : "Audio Relay") {
+                    AppDelegate.showAudio()
+                }.keyboardShortcut("a", modifiers: [.command, .shift])
+                }
             }
         }
     }
 }
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNotificationCenterDelegate {
+    static var isAudioMenuPreview: Bool {
+        CommandLine.arguments.contains("--audio-menu-preview")
+            || Bundle.main.object(forInfoDictionaryKey: "TailSyncAudioMenuPreview") as? Bool == true
+    }
+    static var isAudioPreview: Bool {
+        isAudioMenuPreview || CommandLine.arguments.contains("--audio-preview") || Bundle.main.object(forInfoDictionaryKey: "TailSyncAudioPreview") as? Bool == true
+    }
     private let singleInstanceLock = SingleInstanceLock()
     private var ownsSingleInstanceLock = false
     private var statusItem: NSStatusItem!
     private var menu: NSMenu!
-    private var lastNotifiedId: Int64 = 0
-    private var isFirstNotificationPoll = true
+    private var menuIsTracking = false
+    private var menuNeedsRebuild = false
+    private var audioStatusMenu: AudioRelayStatusMenu?
+    private var incomingAudioRequestTracker = IncomingAudioRequestTracker()
     private var notificationRuntimeRevision: UInt64 = 0
-    private var notificationHistoryVersion: UInt64?
     private var notificationEventId: UInt64 = 0
-    private var consecutiveWatchdogFailures = 0
+    /// Identity of the daemon whose cursor space `notificationEventId` belongs to.
+    private var notificationServiceInstance: UInt64?
+    private var daemonRecovery = DaemonRecoveryPolicy()
     private var watchdogBackoffSeconds: TimeInterval = 0
     private var watchdogRetryAfter: Date?
     private var daemonBuildInProgress = false
@@ -138,13 +283,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var storageUnavailable = false
     private var syncEnabled = true
     private var shortcutRegistered = false
-    private var updateCheckRunning = false
+    private var updateCheckInteraction = UpdateCheckInteraction()
+    private var availableUpdateVersion: String?
     private var notificationTask: Task<Void, Never>?
     private var watchdogTimer: Timer?
     private static var historyWC: NSWindowController?
     private static var favoritesWC: NSWindowController?
     private static var settingsWC: NSWindowController?
     static var connectionsWC: NSWindowController?
+    static var audioWC: NSWindowController?
+    private static var audioMenuPreviewWC: NSWindowController?
+    private var audioRequestTask: Task<Void, Never>?
     private static var remotePairingDeepLinkInbox = RemotePairingDeepLinkInbox()
     private static var daemonProcess: Process?
     private static let daemonStopLock = NSLock()
@@ -184,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        if Self.isAudioPreview { return }
         do {
             guard try singleInstanceLock.acquire() else {
                 Self.activateExistingInstance()
@@ -217,6 +367,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if Self.isAudioPreview {
+            let args = CommandLine.arguments
+            let scenario = args.firstIndex(of: "--audio-preview-state").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil } ?? "ready"
+            if Self.isAudioMenuPreview {
+                audioStatusMenu = AudioRelayStatusMenu(model: AudioRelayController(preview: scenario))
+                activeRouteSummary = "Iroh"
+                setupStatusItem()
+                statusItem.button?.toolTip = "TailSync · 声音菜单预览 / Audio menu preview"
+                let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 380, height: 580),
+                                      styleMask: [.titled, .closable], backing: .buffered, defer: false)
+                window.title = "声音菜单预览"
+                let surface = NSView(frame: NSRect(x: 0, y: 0, width: 380, height: 580))
+                surface.menu = menu
+                let hint = NSTextField(wrappingLabelWithString: "在此窗口内右键查看菜单\n示例设备与音量，不连接或播放声音")
+                hint.frame = NSRect(x: 28, y: 460, width: 324, height: 52)
+                hint.font = .systemFont(ofSize: 14)
+                hint.textColor = .secondaryLabelColor
+                surface.addSubview(hint)
+                window.contentView = surface
+                window.center()
+                Self.audioMenuPreviewWC = NSWindowController(window: window)
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate(ignoringOtherApps: true)
+                return
+            }
+            let theme = args.firstIndex(of: "--audio-preview-theme").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+                ?? Bundle.main.object(forInfoDictionaryKey: "TailSyncAudioPreviewTheme") as? String
+            Task { @MainActor in
+                Self.showAudio(controller: AudioRelayController(preview: scenario), themeOverride: theme)
+                if Bundle.main.object(forInfoDictionaryKey: "TailSyncAudioPreviewDark") as? Bool == true {
+                    Self.audioWC?.window?.appearance = NSAppearance(named: .darkAqua)
+                }
+            }
+            return
+        }
+        UNUserNotificationCenter.current().delegate = self
         guard ownsSingleInstanceLock else { return }
         Self.forceAccessory()
         NSApp.setActivationPolicy(.accessory)
@@ -235,6 +421,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         launchDaemon()
         requestNotificationPermission()
         startNotificationPoller()
+        startAudioRequestObserver()
         startDaemonWatchdog()
         registerSleepWakeNotifications()
         scheduleUpdateCheck()
@@ -256,10 +443,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Self.toggleHistory()
         }
 
+        if !OnboardingProgress().dismissed,
+           !CommandLine.arguments.contains("--open-settings"),
+           !CommandLine.arguments.contains("--open-connections"),
+           !CommandLine.arguments.contains("--open-audio") {
+            DispatchQueue.main.async {
+                if Self.connectionsWC == nil { Self.showOnboarding(resume: true) }
+            }
+        }
+
         if CommandLine.arguments.contains("--open-settings") {
             DispatchQueue.main.async {
                 Self.showSettings()
             }
+        }
+        if CommandLine.arguments.contains("--open-audio") {
+            DispatchQueue.main.async { Self.showAudio() }
         }
         if CommandLine.arguments.contains("--open-connections") {
             DispatchQueue.main.async {
@@ -294,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             print("[TailSync] system woke up — reconnecting...")
             Task { @MainActor [weak self] in
                 guard let self, self.daemonActivityAllowed else { return }
+                guard self.daemonRecovery.hasResponded else { return }
                 // Give Tailscale time to re-establish its tunnel
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
                 guard self.daemonActivityAllowed else { return }
@@ -324,6 +524,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         notificationTask?.cancel()
         notificationTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            let center = UNUserNotificationCenter.current()
+            let delivered = await center.deliveredNotifications()
+            // OS boundary: retire only the previous per-history arrival cards, preserving problem notifications.
+            let legacyArrivalIDs = delivered.map(\.request.identifier).filter { identifier in
+                identifier.hasPrefix("tailsync-") && Int64(identifier.dropFirst("tailsync-".count)) != nil
+            }
+            center.removeDeliveredNotifications(withIdentifiers: legacyArrivalIDs)
             while !Task.isCancelled {
                 guard self.daemonActivityAllowed else { return }
                 guard let snapshot = await ApiClient.shared.waitForRuntimeSnapshot(
@@ -334,68 +541,96 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     continue
                 }
                 self.notificationRuntimeRevision = snapshot.revision
-                let shouldRefreshHistory = RuntimeNotificationPolicy.shouldRefreshHistory(
-                    previousHistoryVersion: self.notificationHistoryVersion,
-                    currentHistoryVersion: snapshot.historyVersion,
-                    isFirstPoll: self.isFirstNotificationPoll
-                )
-                self.notificationHistoryVersion = snapshot.historyVersion
+                if let audio = try? await ApiClient.shared.audio() {
+                    self.presentIncomingAudioRequestIfNeeded(audio)
+                }
 
+                // The cursor is only trustworthy while it is still readable. A gap or
+                // a daemon restart means this snapshot is the new baseline, and the
+                // loss is reported instead of passing silently.
+                switch RuntimeNotificationPolicy.notificationCursorRecovery(
+                    cursor: self.notificationEventId,
+                    earliestAvailable: snapshot.notificationEarliestAvailableId,
+                    previousServiceInstance: self.notificationServiceInstance,
+                    serviceInstance: snapshot.serviceInstance
+                ) {
+                case .contiguous:
+                    break
+                case .daemonRestarted:
+                    self.notificationEventId = 0
+                case .gap(let missed):
+                    self.notificationEventId = snapshot.notificationEarliestAvailableId &- 1
+                    print("[TailSync] \(missed) runtime notifications were dropped before this client read them")
+                    if Loc.shared.notificationsEnabled,
+                       Bundle.main.bundleURL.pathExtension == "app", self.daemonActivityAllowed {
+                        let content = UNMutableNotificationContent()
+                        content.title = "TailSync"
+                        content.body = Loc.t("notice.notificationGap").replacingOccurrences(of: "{count}", with: String(missed))
+                        content.sound = nil
+                        content.interruptionLevel = .passive
+                        let request = UNNotificationRequest(identifier: "tailsync-gap-\(snapshot.serviceInstance)-\(snapshot.notificationEarliestAvailableId)", content: content, trigger: nil)
+                        await submitNotification(request)
+                    }
+                }
+                if snapshot.serviceInstance != 0 {
+                    self.notificationServiceInstance = snapshot.serviceInstance
+                }
+
+                var arrivals: [String: ContractClipboardArrival] = [:]
                 for event in snapshot.notifications {
                     self.notificationEventId = max(self.notificationEventId, event.id)
                     guard Loc.shared.notificationsEnabled,
                           Bundle.main.bundleURL.pathExtension == "app",
                           self.daemonActivityAllowed else { continue }
-                    let content = UNMutableNotificationContent()
-                    content.title = "TailSync"
-                    content.body = event.message
-                    content.sound = nil
+                    if let arrival = event.arrival {
+                        arrivals[arrival.source_id] = arrival
+                        continue
+                    }
+                    let content = RuntimeNotificationPolicy.runtimeContent(level: event.level, code: event.code)
                     let request = UNNotificationRequest(
-                        identifier: "tailsync-runtime-\(event.id)",
+                        identifier: event.code.map { "tailsync-issue-\($0 == "storageRecovered" ? "storageUnavailable" : $0)" }
+                            ?? "tailsync-runtime-\(snapshot.serviceInstance)-\(event.id)",
                         content: content,
                         trigger: nil
                     )
-                    try? await UNUserNotificationCenter.current().add(request)
+                    await submitNotification(request)
                 }
 
-                // Establish a baseline before notifying so existing history is
-                // not reported as newly received after every app launch.
-                if self.isFirstNotificationPoll {
-                    self.isFirstNotificationPoll = false
-                    if let latest = try? await ApiClient.shared.getHistory(limit: 1, offset: 0) {
-                        self.lastNotifiedId = latest.first?.id ?? 0
-                    }
-                    continue
+                for arrival in arrivals.values {
+                    let content = RuntimeNotificationPolicy.arrivalContent(
+                        type: arrival.kind, sourcePeer: arrival.source_name, count: arrival.count)
+                    if let id = arrival.entry_id { content.userInfo["entry_id"] = id }
+                    let request = UNNotificationRequest(
+                        identifier: "tailsync-arrival-\(arrival.source_id)", content: content, trigger: nil)
+                    await submitNotification(request)
                 }
-                guard shouldRefreshHistory,
-                      Loc.shared.notificationsEnabled,
-                      Bundle.main.bundleURL.pathExtension == "app",
-                      snapshot.historyVersion > 0,
-                      self.daemonActivityAllowed else { continue }
-                guard let latest = try? await ApiClient.shared.getHistory(limit: 1, offset: 0),
-                      let newest = latest.first,
-                      newest.id > self.lastNotifiedId,
-                      self.daemonActivityAllowed else { continue }
-                self.lastNotifiedId = newest.id
-                guard newest.source_peer != "self" else { continue }
-                let body: String = switch newest.type {
-                    case "image": "📷 Image received"
-                    case "file":  "📎 \(newest.description)"
-                    default:      newest.description
-                }
-                // Use UNUserNotificationCenter so notifications show the app icon
-                let content = UNMutableNotificationContent()
-                content.title = "TailSync"
-                content.body = body
-                content.sound = nil
-                let request = UNNotificationRequest(
-                    identifier: "tailsync-\(newest.id)",
-                    content: content,
-                    trigger: nil
-                )
-                try? await UNUserNotificationCenter.current().add(request)
             }
         }
+    }
+
+    private func submitNotification(_ request: UNNotificationRequest) async {
+        do {
+            try await UNUserNotificationCenter.current().add(request)
+        } catch {
+            // Notification delivery is an external side effect; report failure without retrying a potentially accepted request.
+            print("[TailSync] Notification submission failed (\(request.identifier)): \(error.localizedDescription)")
+        }
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping () -> Void
+    ) {
+        Task { @MainActor in Self.showHistory() }
+        completionHandler()
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+    ) {
+        // OS presentation boundary: foreground notifications remain in the center without a banner.
+        completionHandler([.list])
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -424,7 +659,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return .terminateLater
     }
 
-    private func stopBackgroundActivity() {
+    @MainActor
+    private func presentIncomingAudioRequestIfNeeded(_ status: ApiClient.AudioStatus?) {
+        guard daemonActivityAllowed,
+              incomingAudioRequestTracker.shouldPresentAudioWindow(for: status) else { return }
+        Self.showAudio()
+    }
+
+    private func startAudioRequestObserver() {
+        audioRequestTask = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.daemonActivityAllowed else { return }
+                await self.audioStatusMenu?.refresh()
+                self.presentIncomingAudioRequestIfNeeded(self.audioStatusMenu?.model.status)
+                do { try await Task.sleep(for: .milliseconds(1500)) } catch { return }
+            }
+        }
+    }
+
+    @MainActor private func stopBackgroundActivity() {
+        audioStatusMenu?.cancel()
+        audioRequestTask?.cancel()
+        audioRequestTask = nil
         notificationTask?.cancel()
         notificationTask = nil
         watchdogTimer?.invalidate()
@@ -450,7 +706,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // ── Status Item ─────────────────────────────────────────────
 
-    private func setupStatusItem() {
+    @MainActor private func setupStatusItem() {
+        if audioStatusMenu == nil {
+            audioStatusMenu = AudioRelayStatusMenu(model: AudioRelayController())
+        }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
 
         if let button = statusItem.button {
@@ -465,7 +724,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Observe language changes to rebuild the menu
         NotificationCenter.default.addObserver(
             forName: .tailSyncLocaleChanged, object: nil, queue: .main) { _ in
-            self.rebuildMenu()
+            Task { @MainActor in self.rebuildMenu() }
         }
         NotificationCenter.default.addObserver(
             forName: .tailSyncThemeAssetsChanged, object: nil, queue: .main) { [weak self] _ in
@@ -484,7 +743,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func rebuildMenu() {
+    @MainActor private func rebuildMenu() {
+        // Replacing a tracked menu interrupts its embedded slider's drag.
+        guard !menuIsTracking else { menuNeedsRebuild = true; return }
+        menuNeedsRebuild = false
         let isZh = Loc.shared.lang.hasPrefix("zh")
         menu = NSMenu()
         menu.delegate = self
@@ -533,6 +795,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let hItem = NSMenuItem(title: isZh ? "历史记录" : "History",
                                 action: #selector(openHistory), keyEquivalent: "")
         hItem.target = self; menu.addItem(hItem)
+        let aItem = NSMenuItem(title: isZh ? "声音接力" : "Audio Relay",
+                              action: #selector(openAudio), keyEquivalent: "")
+        aItem.target = self; menu.addItem(aItem)
         let cItem = NSMenuItem(title: isZh ? "连接与设备" : "Devices & Connections",
                                 action: #selector(openConnections), keyEquivalent: "")
         cItem.target = self; menu.addItem(cItem)
@@ -540,7 +805,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 action: #selector(openSettings), keyEquivalent: "")
         sItem.target = self; menu.addItem(sItem)
         let updateItem = NSMenuItem(
-            title: Loc.t("menu.checkForUpdates"),
+            title: availableUpdateVersion.map {
+                Loc.t("settings.updateAvailable").replacingOccurrences(of: "{version}", with: $0)
+            } ?? Loc.t("menu.checkForUpdates"),
             action: #selector(checkForUpdatesAction),
             keyEquivalent: ""
         )
@@ -556,6 +823,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             routeItem.isEnabled = false
             menu.addItem(routeItem)
         }
+        if activeRouteSummary.isEmpty { menu.addItem(.separator()) }
+        audioStatusMenu?.appendItems(to: menu, chinese: isZh)
         menu.addItem(.separator())
         let qItem = NSMenuItem(title: isZh ? "退出 TailSync" : "Quit TailSync",
                                 action: #selector(quitApp), keyEquivalent: "q")
@@ -568,13 +837,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         // AppKit may report mouseMoved or appKitDefined for a left click here,
         // especially after closing Settings. Right clicks arrive as rightMouseDown.
-        guard StatusMenuClickPolicy.opensHistory(for: NSApp.currentEvent?.type) else { return }
-        menu.cancelTrackingWithoutAnimation()
-        Self.showHistory()
+        let event = NSApp.currentEvent
+        if !Self.isAudioMenuPreview,
+           StatusMenuClickPolicy.opensHistory(for: event?.type, modifiers: event?.modifierFlags ?? []) {
+            menu.cancelTrackingWithoutAnimation()
+            Self.showHistory()
+            return
+        }
+        menuIsTracking = true
+        if !Self.isAudioMenuPreview {
+            Task { @MainActor [weak self] in await self?.audioStatusMenu?.refresh() }
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        menuIsTracking = false
+        if menuNeedsRebuild {
+            DispatchQueue.main.async { [weak self] in self?.rebuildMenu() }
+        }
     }
 
     @objc private func openHistory() { Self.showHistory() }
     @objc func openConnections() { Self.showConnections() }
+    @MainActor @objc func openAudio() { Self.showAudio() }
     @objc func openSettings() { Self.showSettings() }
 
     func configureApplicationMenu() {
@@ -592,7 +877,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
     }
-    @objc private func checkForUpdatesAction() { scheduleUpdateCheck(showWhenCurrent: true) }
+    @objc private func checkForUpdatesAction() { scheduleUpdateCheck(interactive: true) }
     @objc private func toggleSyncAction() {
         Task { @MainActor [weak self] in
             guard let self, let enabled = await ApiClient.shared.toggleSync() else { return }
@@ -609,21 +894,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.terminate(nil)
     }
 
-    private func scheduleUpdateCheck(showWhenCurrent: Bool = false) {
-        guard !updateCheckRunning else { return }
-        updateCheckRunning = true
+    private func scheduleUpdateCheck(interactive: Bool = false) {
+        guard updateCheckInteraction.request(interactive: interactive) else { return }
         Task { @MainActor [weak self] in
-            defer { self?.updateCheckRunning = false }
+            guard let self else { return }
             do {
-                guard let update = try await ApiClient.shared.checkForUpdate() else {
-                    if showWhenCurrent { self?.showUpdateMessage(Loc.t("update.current")) }
-                    return
+                let update = try await ApiClient.shared.checkForUpdate()
+                let showResult = self.updateCheckInteraction.finish()
+                guard self.daemonActivityAllowed else { return }
+                if self.availableUpdateVersion != update?.version {
+                    self.availableUpdateVersion = update?.version
+                    self.rebuildMenu()
                 }
-                self?.presentUpdate(update)
+                if showResult {
+                    if let update {
+                        self.presentUpdate(update)
+                    } else {
+                        self.showUpdateMessage(Loc.t("update.current"))
+                    }
+                }
             } catch {
-                // Surface the updater error so a missing feed or invalid release is diagnosable.
-                if showWhenCurrent {
-                    self?.showUpdateMessage(error.localizedDescription, error: true)
+                if self.updateCheckInteraction.finish(), self.daemonActivityAllowed {
+                    self.showUpdateMessage(error.localizedDescription, error: true)
                 }
             }
         }
@@ -644,6 +936,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.keyWindow,
             Self.settingsWC?.window,
             Self.connectionsWC?.window,
+            Self.audioWC?.window,
             Self.historyWC?.window,
             Self.favoritesWC?.window,
         ]
@@ -673,7 +966,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @MainActor
     static func installAvailableUpdateAndRelaunch() async throws -> Bool {
+        let tour = GuidedTourController.shared
         guard try await ApiClient.shared.installUpdate() else { return false }
+        try tour.preserveAfterUpdate()
         await stopDaemonForRestart()
         try scheduleUpdatedAppRelaunch()
         NSApp.terminate(nil)
@@ -737,6 +1032,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startDaemonProcess(_ binPath: String) {
         Self.stopDaemon()
+        daemonRecovery.didLaunch()
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: binPath).absoluteURL
         var environment = ProcessInfo.processInfo.environment
@@ -760,7 +1056,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         do {
             try proc.run()
             Self.daemonProcess = proc
-            ApiClient.shared.setExpectedDaemonPID(pid_t(proc.processIdentifier))
+            ApiClient.shared.beginDaemonStartup(
+                expectedPID: pid_t(proc.processIdentifier),
+                isRunning: { proc.isRunning }
+            )
             let token = Data("\(ApiClient.shared.capabilityToken)\n".utf8)
             tokenPipe.fileHandleForWriting.write(token)
             tokenPipe.fileHandleForWriting.closeFile()
@@ -818,8 +1117,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static func stopDaemon() {
         daemonStopLock.lock()
         defer { daemonStopLock.unlock() }
+        ApiClient.shared.clearDaemonStartup()
         guard let proc = daemonProcess, proc.isRunning else {
             daemonProcess = nil
+            ApiClient.shared.setExpectedDaemonPID(nil)
             return
         }
 
@@ -842,6 +1143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             proc.waitUntilExit()
         }
         daemonProcess = nil
+        ApiClient.shared.setExpectedDaemonPID(nil)
     }
 
     private static func waitForDaemonExit(_ process: Process, timeout: TimeInterval) {
@@ -901,20 +1203,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // consolidated snapshot also reads storage metadata and may
                 // legitimately wait behind a migration or a long database
                 // query; it must never be treated as process death.
-                guard await ApiClient.shared.ping() else {
-                    self.consecutiveWatchdogFailures += 1
-                    if self.consecutiveWatchdogFailures >= 2 {
+                let expectedPID = Self.daemonProcess?.processIdentifier
+                let alive = await ApiClient.shared.ping()
+                guard self.daemonActivityAllowed,
+                      Self.daemonProcess?.processIdentifier == expectedPID else { return }
+                guard alive else {
+                    if self.daemonRecovery.observePing(alive: false) {
                         print("[TailSync] daemon API unresponsive — restarting...")
                         await Self.stopDaemonForRestart()
                         guard self.daemonActivityAllowed else { return }
                         self.launchDaemon()
-                        self.consecutiveWatchdogFailures = 0
                         self.scheduleWatchdogRetry()
                     }
                     return
                 }
-                self.consecutiveWatchdogFailures = 0
+                let firstResponse = !self.daemonRecovery.hasResponded
+                _ = self.daemonRecovery.observePing(alive: true)
                 self.resetWatchdogBackoff()
+                if firstResponse {
+                    // Daemon readiness is an IPC boundary; begin bounded theme reads after its first response.
+                    NotificationCenter.default.post(name: .tailSyncDaemonReady, object: nil)
+                    await Loc.shared.retryThemeCatalogueLoading()
+                    guard self.daemonActivityAllowed else { return }
+                }
                 // A zero revision requests an immediate consolidated snapshot
                 // for menu/UI refresh only. Failure here leaves the daemon
                 // alone because the independent ping above already succeeded.
@@ -982,6 +1293,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let wc = makeWindow(title: "History", content: HistoryView(),
                                     size: NSSize(width: 400, height: 600),
                                     minSize: NSSize(width: 300, height: 360),
+                                    showImmediately: false,
                                     onVisibilityChange: { isVisible in
                                         NotificationCenter.default.post(
                                             name: .tailSyncHistoryWindowVisibilityChanged,
@@ -1026,6 +1338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static func showFavorites() {
         DispatchQueue.main.async {
             Self.forceAccessory()
+            NSApp.activate(ignoringOtherApps: true)
             if let wc = favoritesWC, let window = wc.window {
                 if window.isMiniaturized { window.deminiaturize(nil) }
                 window.makeKeyAndOrderFront(nil)
@@ -1059,7 +1372,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                     for: .favorites
                 )
             }
-            NSApp.activate(ignoringOtherApps: true)
         }
     }
 
@@ -1071,7 +1383,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         connectionsWC?.window
     }
 
+    @MainActor static func showAudio(
+        controller: AudioRelayController? = nil,
+        themeOverride: String? = nil,
+        frameAutosaveName: String = "TailSync.AudioRelay.CompactWindow.v1"
+    ) {
+        Self.forceAccessory()
+        NSApp.activate(ignoringOtherApps: true)
+        if let window = audioWC?.window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            audioWC = makeWindow(
+                title: Loc.shared.lang == "zh-CN" ? "声音接力" : "Audio Relay",
+                content: AudioRelayView(controller: controller, themeOverride: themeOverride).tailSyncThemed(),
+                size: NSSize(width: 430, height: 610),
+                minSize: NSSize(width: 400, height: 440),
+                restoringFrameNamed: frameAutosaveName
+            ) {
+                audioWC = nil
+            }
+        }
+    }
+
     static func showConnections() {
+        Self.forceAccessory()
+        NSApp.activate(ignoringOtherApps: true)
         if let wc = connectionsWC, let window = wc.window {
             if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
@@ -1086,13 +1423,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             connectionsWC = wc
         }
-        NSApp.activate(ignoringOtherApps: true)
-        Self.forceAccessory()
+    }
+
+    static func showOnboarding(resume: Bool = false) {
+        GuidedTourController.shared.start(resume: resume)
     }
 
     static func showSettings() {
-        if let wc = settingsWC {
-            wc.window?.makeKeyAndOrderFront(nil)
+        Self.forceAccessory()
+        NSApp.activate(ignoringOtherApps: true)
+        if let wc = settingsWC, let window = wc.window {
+            if window.isMiniaturized { window.deminiaturize(nil) }
+            window.makeKeyAndOrderFront(nil)
         } else {
             let wc = makeWindow(title: "Settings", content: SettingsView(),
                                 size: NSSize(width: 540, height: 500),
@@ -1101,8 +1443,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
             settingsWC = wc
         }
-        NSApp.activate(ignoringOtherApps: true)
-        Self.forceAccessory()
     }
 
     private static func makeWindow<V: View>(
@@ -1110,6 +1450,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         content: V,
         size: NSSize,
         minSize: NSSize,
+        restoringFrameNamed: String? = nil,
+        showImmediately: Bool = true,
         onVisibilityChange: ((Bool) -> Void)? = nil,
         onClose: @escaping () -> Void
     ) -> NSWindowController {
@@ -1120,17 +1462,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         window.titlebarAppearsTransparent = true
         TailSyncWindowPolicy.configure(window)
         window.minSize = minSize
-        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        window.setFrameAutosaveName(title + "Window")
-        // Set content size AFTER autosave so it overrides any restored tiny frame
-        // from a stale UserDefaults entry.
-        window.setContentSize(size)
+        if let frameName = restoringFrameNamed {
+            window.setContentSize(size)
+            window.setFrameAutosaveName(frameName)
+            window.setFrameUsingName(frameName)
+            var frame = window.frame
+            frame.size.width = max(frame.width, minSize.width)
+            frame.size.height = max(frame.height, minSize.height)
+            window.setFrame(frame, display: false)
+        } else {
+            window.setFrameAutosaveName(title + "Window")
+            // Set content size AFTER autosave so it overrides any restored tiny frame
+            // from a stale UserDefaults entry.
+            window.setContentSize(size)
+        }
         let wc = TailSyncTransientWindowController(
             window: window,
+            frameNameToSaveOnClose: restoringFrameNamed,
             onVisibilityChange: onVisibilityChange,
             onClose: onClose
         )
-        wc.showWindow(nil)
+        if showImmediately {
+            wc.showWindow(nil)
+        }
         return wc
     }
 }

@@ -1,0 +1,946 @@
+{
+  "schema": 1,
+  "kind": "channel_bias_calibration",
+  "status": "INSUFFICIENT",
+  "issues": [
+    "common_capture_clock_unconfirmed"
+  ],
+  "metadata": {
+    "schema": 1,
+    "origin": "synthetic",
+    "capture_chain_id": "synthetic-two-channel-v1",
+    "capture_device": "generated samples; no physical device",
+    "reference_point": "synthetic output stand-in",
+    "wiring": "common-index two-channel arrays in one WAV",
+    "clock_topology": "two_independent_usb_devices",
+    "common_clock_confirmed": false,
+    "dsp_disabled_confirmed": true,
+    "sample_rate": 48000,
+    "channel_map": [
+      1,
+      2
+    ],
+    "routing": "same_output_split_to_two_inputs"
+  },
+  "sample_rate": 48000,
+  "channel_map": [
+    1,
+    2
+  ],
+  "rules": {
+    "version": 1,
+    "match_min_correlation": 0.65,
+    "ambiguity_min_ratio": 1.35,
+    "peak_exclusion_ms": 2.0,
+    "active_reference_rms": 0.0001,
+    "silence_ratio": 0.1,
+    "similarity_min_correlation": 0.3,
+    "analysis_window_ms": 20.0,
+    "hop_ms": 10.0,
+    "minimum_calibration_matches": 20,
+    "minimum_valid_ratio": 0.9,
+    "maximum_calibration_spread_ms": 2.0,
+    "maximum_calibration_drift_ppm": 10.0
+  },
+  "recording_sha256": "37a03d0805816e46efe98c15e19a8fae08ee51e8361d2c6809d1a9ef914f82eb",
+  "signal_manifest_sha256": "88bbe5a9008c94c1131456d1b345f1a3ab1494459eb353e296a8276f92dfe446",
+  "signal_family": "numpy-pcg64-bandlimited-v1",
+  "valid_pairs": 40,
+  "expected_pairs": 40,
+  "valid_ratio": 1.0,
+  "bias_ms": 1.2500000224566368,
+  "spread_p95_ms": 2.695670142105477e-07,
+  "bias_drift_ppm": 2.0688280941212016e-06,
+  "uncertainty_budget_ms": 0.020833602900347543,
+  "uncertainty_note": "Observed p95 channel-bias residual plus one capture sample; not a statistical confidence bound or DAC/ADC absolute latency.",
+  "raw_delay_ms": {
+    "count": 40,
+    "p50": 1.2500000224566368,
+    "p95": 1.250000255153039,
+    "p99": 1.2500003794375272,
+    "maximum": 1.250000423429204,
+    "minimum": 1.2499997538689058
+  },
+  "pairs": [
+    {
+      "id": 0,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 57829.99999772795,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.086200667086005,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 57889.999992082754,
+        "correlation": 0.9999999562472371,
+        "ambiguity_ratio": 7.08618666456275,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998823917242
+    },
+    {
+      "id": 1,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 92815.99998967355,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.107470825391058,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 92875.99999904915,
+        "correlation": 0.99999994698345,
+        "ambiguity_ratio": 8.10731447861853,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001953249011
+    },
+    {
+      "id": 2,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 126878.99998586792,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.097908299676927,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 126938.99998564328,
+        "correlation": 0.9999999628884533,
+        "ambiguity_ratio": 6.097930404602207,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499999953200434
+    },
+    {
+      "id": 3,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 158842.99999802967,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.05121030012521,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 158903.00000427666,
+        "correlation": 0.9999999655762577,
+        "ambiguity_ratio": 7.224121197309642,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001301456602
+    },
+    {
+      "id": 4,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 194039.9999957459,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.419281415368427,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 194099.99999656246,
+        "correlation": 0.9999999479984649,
+        "ambiguity_ratio": 7.541967132033088,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000170117953
+    },
+    {
+      "id": 5,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 229513.99998685322,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.488424473105212,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 229573.9999891841,
+        "correlation": 0.9999999595319394,
+        "ambiguity_ratio": 7.662085914798927,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000485603475
+    },
+    {
+      "id": 6,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 262842.00003922614,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 8.696009075126357,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 262902.0000362531,
+        "correlation": 0.9999999627021681,
+        "ambiguity_ratio": 6.573219126194113,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499999380621982
+    },
+    {
+      "id": 7,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 294889.99996463326,
+        "correlation": 1.0,
+        "ambiguity_ratio": 5.9007086326186355,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 294949.9999682652,
+        "correlation": 0.9999999592142077,
+        "ambiguity_ratio": 5.900538372634025,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000756651086
+    },
+    {
+      "id": 8,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 327571.9999752562,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.164528635702478,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 327631.99998093356,
+        "correlation": 0.9999999526170061,
+        "ambiguity_ratio": 6.456442374564919,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.250000118277967
+    },
+    {
+      "id": 9,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 363470.0000122799,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.499598614788455,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 363530.00000551646,
+        "correlation": 0.9999999454882925,
+        "ambiguity_ratio": 7.6695555459726785,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998590950174
+    },
+    {
+      "id": 10,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 395576.00000094395,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.009627062478548,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 395636.0000017801,
+        "correlation": 0.9999999581751379,
+        "ambiguity_ratio": 7.009552538957703,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000174198551
+    },
+    {
+      "id": 11,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 427771.9999832767,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.416930773959027,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 427831.9999871709,
+        "correlation": 0.99999996102573,
+        "ambiguity_ratio": 7.177513492059311,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000811293528
+    },
+    {
+      "id": 12,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 464040.0000000222,
+        "correlation": 1.0,
+        "ambiguity_ratio": 5.412563671314583,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 464100.0000010885,
+        "correlation": 0.9999999661003561,
+        "ambiguity_ratio": 5.4123046876879135,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000222147112
+    },
+    {
+      "id": 13,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 495654.99999507185,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.950987576192015,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 495714.99998325756,
+        "correlation": 0.9999999612945312,
+        "ambiguity_ratio": 7.9506750042196135,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499997538689058
+    },
+    {
+      "id": 14,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 530419.9999815838,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.663922249805051,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 530479.999986545,
+        "correlation": 0.9999999593508019,
+        "ambiguity_ratio": 6.663247340036794,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001033574033
+    },
+    {
+      "id": 15,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 562587.0000049485,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.803495752547395,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 562647.000006038,
+        "correlation": 0.99999996611673,
+        "ambiguity_ratio": 7.805128515401431,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000226985624
+    },
+    {
+      "id": 16,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 598909.0000090179,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.008613454387006,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 598969.0000180146,
+        "correlation": 0.9999999594569625,
+        "ambiguity_ratio": 7.008306394147917,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001874310935
+    },
+    {
+      "id": 17,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 631719.9999973543,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.516055238670401,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 631780.0000041489,
+        "correlation": 0.9999999617364156,
+        "ambiguity_ratio": 7.746707341735265,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001415537554
+    },
+    {
+      "id": 18,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 664469.9999788215,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.305681302854282,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 664529.9999783969,
+        "correlation": 0.9999999502329976,
+        "ambiguity_ratio": 7.186855910509749,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.249999991154861
+    },
+    {
+      "id": 19,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 698751.9999564313,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.3528831940512696,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 698811.9999510823,
+        "correlation": 0.9999999579579554,
+        "ambiguity_ratio": 7.24870931725873,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998885614332
+    },
+    {
+      "id": 20,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 729982.9998427735,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.21695675208414,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 730042.9998355187,
+        "correlation": 0.9999999507207331,
+        "ambiguity_ratio": 8.119103376718844,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998488565325
+    },
+    {
+      "id": 21,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 765853.0000177295,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.572080409361827,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 765913.0000185515,
+        "correlation": 0.999999968302687,
+        "ambiguity_ratio": 7.572274979135186,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000171251788
+    },
+    {
+      "id": 22,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 797260.9999852274,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.794449720340239,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 797320.9999741513,
+        "correlation": 0.9999999583906981,
+        "ambiguity_ratio": 6.7942789108969,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499997692478548
+    },
+    {
+      "id": 23,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 831967.0000153382,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.081552103466596,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 832027.0000356628,
+        "correlation": 0.9999999548756812,
+        "ambiguity_ratio": 7.080564153041706,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.250000423429204
+    },
+    {
+      "id": 24,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 865973.0000153392,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.729315445481987,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 866033.0000089529,
+        "correlation": 0.9999999600960581,
+        "ambiguity_ratio": 7.48111626847029,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.249999866951839
+    },
+    {
+      "id": 25,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 898876.999989525,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 8.060952973976285,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 898936.9999848881,
+        "correlation": 0.9999999402874847,
+        "ambiguity_ratio": 6.900119615593408,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499999033995361
+    },
+    {
+      "id": 26,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 931860.0000009452,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.37300569509366,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 931920.0000026504,
+        "correlation": 0.9999999543371473,
+        "ambiguity_ratio": 7.721136894804282,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000355260756
+    },
+    {
+      "id": 27,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 967328.9999914481,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.768185890681693,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 967388.9999853128,
+        "correlation": 0.9999999498860774,
+        "ambiguity_ratio": 6.77012080059808,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998721808272
+    },
+    {
+      "id": 28,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1000337.0000120895,
+        "correlation": 1.0,
+        "ambiguity_ratio": 8.115084148443792,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1000397.000011322,
+        "correlation": 0.9999999534401305,
+        "ambiguity_ratio": 7.2290935204983855,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499999840098706
+    },
+    {
+      "id": 29,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1032132.0000262208,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.094031784795371,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1032192.0000317572,
+        "correlation": 0.999999962465338,
+        "ambiguity_ratio": 6.633000461385021,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001153409055
+    },
+    {
+      "id": 30,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1066449.9999560234,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.847864148846596,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1066509.9999681306,
+        "correlation": 0.9999999537167611,
+        "ambiguity_ratio": 6.836501280578894,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500002522331972
+    },
+    {
+      "id": 31,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1100634.0000095733,
+        "correlation": 1.0,
+        "ambiguity_ratio": 9.01828536512217,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1100694.0000072655,
+        "correlation": 0.9999999537949582,
+        "ambiguity_ratio": 7.502488030828629,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.249999951920472
+    },
+    {
+      "id": 32,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1134985.000015404,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.113551907611794,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1135045.0000203634,
+        "correlation": 0.9999999499069256,
+        "ambiguity_ratio": 7.112626218248494,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001033185981
+    },
+    {
+      "id": 33,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1167438.000011743,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 7.418715767518984,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1167498.0000180532,
+        "correlation": 0.999999965933091,
+        "ambiguity_ratio": 7.418662940937167,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500001314620022
+    },
+    {
+      "id": 34,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1203667.999973421,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.915170864839544,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1203727.9999639837,
+        "correlation": 0.9999999362001055,
+        "ambiguity_ratio": 7.915479223722618,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998033890733
+    },
+    {
+      "id": 35,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1234739.9999570933,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.705563910346621,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1234799.999947561,
+        "correlation": 0.9999999628555212,
+        "ambiguity_ratio": 6.8689021114596835,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2499998014100129
+    },
+    {
+      "id": 36,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1268104.0000396862,
+        "correlation": 1.0000000000000002,
+        "ambiguity_ratio": 6.34913696392769,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1268164.0000426022,
+        "correlation": 0.9999999544062043,
+        "ambiguity_ratio": 6.348934254121495,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500000607493955
+    },
+    {
+      "id": 37,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1302056.9999854323,
+        "correlation": 0.9999999999999998,
+        "ambiguity_ratio": 8.220063558942751,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1302117.0000003425,
+        "correlation": 0.9999999594225324,
+        "ambiguity_ratio": 7.604091516576134,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.250000310630033
+    },
+    {
+      "id": 38,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1337523.0000107083,
+        "correlation": 1.0,
+        "ambiguity_ratio": 6.970795348157409,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1337583.0000194893,
+        "correlation": 0.9999999434216652,
+        "ambiguity_ratio": 6.970450423285907,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.250000182936977
+    },
+    {
+      "id": 39,
+      "valid": true,
+      "reason": null,
+      "reference": {
+        "valid": true,
+        "reason": null,
+        "sample": 1370522.9999861498,
+        "correlation": 1.0,
+        "ambiguity_ratio": 7.506145579797441,
+        "polarity": 1
+      },
+      "target": {
+        "valid": true,
+        "reason": null,
+        "sample": 1370582.9999961976,
+        "correlation": 0.9999999471677645,
+        "ambiguity_ratio": 7.638564323470631,
+        "polarity": 1
+      },
+      "raw_delay_ms": 1.2500002093293006
+    }
+  ]
+}

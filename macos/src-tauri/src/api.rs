@@ -11,7 +11,10 @@ use imports::{
     append_import_chunk, begin_import, finish_import, import_response, import_size_limit,
 };
 use routes::handle_cmd;
-pub(crate) use routes::{history_capabilities_data, peer_snapshot_data, preview_binary_response};
+pub(crate) use routes::{
+    document_preview_response, history_capabilities_data, peer_snapshot_data,
+    preview_binary_response,
+};
 pub(crate) use tailsync_core::import::ImportRegistry;
 pub use transport::start;
 #[cfg(test)]
@@ -39,38 +42,24 @@ use std::collections::{HashSet, VecDeque};
 use std::sync::{LazyLock, Mutex as StdMutex};
 
 static RUNTIME_REVISION: LazyLock<watch::Sender<u64>> = LazyLock::new(|| watch::channel(1).0);
-const MAX_RUNTIME_NOTIFICATIONS: usize = 32;
+use tailsync_runtime::notification_events::RuntimeNotificationBuffer;
+#[cfg(test)]
+use tailsync_runtime::notification_events::MAX_RUNTIME_NOTIFICATIONS;
 
 pub use tailsync_runtime::contracts::RuntimeNotification;
 
-#[derive(Default)]
-struct RuntimeNotificationBuffer {
-    next_id: u64,
-    entries: VecDeque<RuntimeNotification>,
-}
+/// Identifies this daemon process. A client that sees it change knows the daemon
+/// restarted, so a cursor it kept refers to a previous instance rather than to a gap.
+static SERVICE_INSTANCE: LazyLock<u64> = LazyLock::new(|| {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_nanos() as u64)
+        .unwrap_or(1)
+        .max(1)
+});
 
-impl RuntimeNotificationBuffer {
-    fn push(&mut self, level: &str, message: String) -> u64 {
-        self.next_id = self.next_id.wrapping_add(1).max(1);
-        let id = self.next_id;
-        self.entries.push_back(RuntimeNotification {
-            id,
-            level: level.to_string(),
-            message,
-        });
-        while self.entries.len() > MAX_RUNTIME_NOTIFICATIONS {
-            self.entries.pop_front();
-        }
-        id
-    }
-
-    fn since(&self, id: u64) -> Vec<RuntimeNotification> {
-        self.entries
-            .iter()
-            .filter(|entry| entry.id > id)
-            .cloned()
-            .collect()
-    }
+pub fn service_instance() -> u64 {
+    *SERVICE_INSTANCE
 }
 
 static RUNTIME_NOTIFICATIONS: LazyLock<StdMutex<RuntimeNotificationBuffer>> =
@@ -96,19 +85,76 @@ pub async fn wait_for_runtime_revision(since: u64, wait: Duration) -> u64 {
     revision
 }
 
-pub fn push_runtime_notification(level: &str, message: impl Into<String>) {
-    if let Ok(mut notifications) = RUNTIME_NOTIFICATIONS.lock() {
-        notifications.push(level, message.into());
-        drop(notifications);
+pub fn push_system_notification(
+    level: &str,
+    notification: tailsync_runtime::notification_text::SystemNotification<'_>,
+    language: &str,
+) {
+    RUNTIME_NOTIFICATIONS
+        .lock()
+        .expect("notification buffer poisoned")
+        .push_system(level, notification, language);
+    bump_runtime_revision();
+}
+
+pub fn push_arrival_notification(arrival: tailsync_core::notifications::ClipboardArrival) {
+    let inserted = RUNTIME_NOTIFICATIONS
+        .lock()
+        .expect("notification buffer poisoned")
+        .push_arrival(arrival)
+        .is_some();
+    if inserted {
         bump_runtime_revision();
     }
 }
 
-pub fn get_runtime_notifications_since(id: u64) -> Vec<RuntimeNotification> {
-    RUNTIME_NOTIFICATIONS
-        .lock()
-        .map(|notifications| notifications.since(id))
-        .unwrap_or_default()
+/// Cursor state for the snapshot: the earliest readable id and how many
+/// notifications were evicted in this process.
+struct NotificationSnapshot {
+    entries: Vec<RuntimeNotification>,
+    earliest: u64,
+    dropped: u64,
+}
+
+fn notification_snapshot_from(
+    buffer: &StdMutex<RuntimeNotificationBuffer>,
+    since: Option<u64>,
+    #[cfg(test)] after_state: Option<&dyn Fn()>,
+) -> NotificationSnapshot {
+    let snapshot = {
+        let buffer = buffer
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        NotificationSnapshot {
+            entries: since.map(|id| buffer.since(id)).unwrap_or_default(),
+            earliest: buffer.earliest_available_id(),
+            dropped: buffer.dropped_total(),
+        }
+    };
+    // Test-only overflow boundary: mutations after this read must not produce
+    // an old cursor paired with a new list in the response.
+    #[cfg(test)]
+    if let Some(after_state) = after_state {
+        after_state();
+    }
+    snapshot
+}
+
+#[cfg(test)]
+thread_local! {
+    // One-shot overflow at the production route's snapshot boundary.
+    static NOTIFICATION_SNAPSHOT_TEST_HOOK: std::cell::RefCell<Option<Box<dyn Fn()>>> = std::cell::RefCell::new(None);
+}
+
+fn runtime_notification_snapshot(since: Option<u64>) -> NotificationSnapshot {
+    #[cfg(test)]
+    let after_state = NOTIFICATION_SNAPSHOT_TEST_HOOK.with(|hook| hook.borrow_mut().take());
+    notification_snapshot_from(
+        &RUNTIME_NOTIFICATIONS,
+        since,
+        #[cfg(test)]
+        after_state.as_deref(),
+    )
 }
 
 /// Monotonic version — bumped on every clipboard change.
@@ -571,7 +617,9 @@ pub fn load_api_token() -> Result<ApiToken, String> {
 }
 
 pub struct ApiState {
+    pub(crate) documents: tailsync_runtime::document_preview::DocumentSession,
     pub db: Arc<Mutex<db::HistoryDB>>,
+    pub image_archive: Arc<crate::automatic_images::AutomaticImageArchive>,
     pub sync_engine: Arc<Mutex<sync::SyncEngine>>,
     pub settings: Arc<Mutex<crypto::Settings>>,
     pub identity: Arc<DeviceIdentity>,
@@ -587,6 +635,16 @@ pub struct ApiState {
 #[derive(Debug, Deserialize)]
 struct Request {
     cmd: String,
+    #[serde(default)]
+    audio: Option<Value>,
+    document_request: Option<tailsync_runtime::document_preview::DocumentRequest>,
+    document_stamp: Option<String>,
+    #[serde(default)]
+    restore_format: Option<String>,
+    restore_original_id: Option<i64>,
+    restore_identity: Option<tailsync_core::composite::identity::HistoryIdentity>,
+    #[serde(default)]
+    ack_warning_id: Option<u64>,
     #[serde(default)]
     error_schema_version: Option<u32>,
     #[serde(default)]
@@ -641,6 +699,12 @@ struct Request {
     #[serde(default)]
     address: Option<String>,
     #[serde(default)]
+    lan_only: Option<bool>,
+    #[serde(default)]
+    pairing_attempt_id: Option<String>,
+    #[serde(default)]
+    pairing_session_id: Option<u64>,
+    #[serde(default)]
     invite_link: Option<String>,
     #[serde(default)]
     batch_id: Option<String>,
@@ -669,11 +733,87 @@ struct Request {
     #[serde(default)]
     collection: Option<String>,
     #[serde(default)]
+    cache_key: Option<String>,
+    #[serde(default)]
     since_revision: Option<u64>,
     #[serde(default)]
     wait_ms: Option<u64>,
     #[serde(default)]
     since_notification_id: Option<u64>,
+    #[serde(default)]
+    grant_id: Option<String>,
+}
+
+/// Internal carrier for one local API error.
+///
+/// Its wire form is the historical error `String`, so every existing route keeps
+/// byte-identical output. A typed producer may additionally attach the fixed
+/// stable category it derived from a structural source; only the transport
+/// encoder reads it. The category is never derived from the message, and the
+/// message is never copied into the fixed envelope.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ResponseError {
+    message: String,
+    code: Option<tailsync_runtime::contracts::StableErrorCode>,
+}
+
+impl ResponseError {
+    pub(crate) fn message(&self) -> &str {
+        &self.message
+    }
+
+    pub(crate) fn code(&self) -> Option<tailsync_runtime::contracts::StableErrorCode> {
+        self.code
+    }
+
+    /// Attach the fixed category a typed producer derived from a finite kind.
+    pub(crate) fn with_code(
+        message: impl Into<String>,
+        code: tailsync_runtime::contracts::StableErrorCode,
+    ) -> Self {
+        Self {
+            message: message.into(),
+            code: Some(code),
+        }
+    }
+
+    /// Carry a typed pairing failure: the legacy message stays verbatim for
+    /// clients that did not opt in, the fixed category comes from the kind.
+    pub(crate) fn pairing_failure(failure: &tailsync_core::pairing::PairingFailure) -> Self {
+        Self::with_code(
+            failure.to_string(),
+            tailsync_runtime::contracts::StableErrorCode::from_pairing_failure_kind(failure.kind()),
+        )
+    }
+}
+
+impl From<String> for ResponseError {
+    fn from(message: String) -> Self {
+        Self {
+            message,
+            code: None,
+        }
+    }
+}
+
+impl From<&str> for ResponseError {
+    fn from(message: &str) -> Self {
+        Self::from(message.to_string())
+    }
+}
+
+impl std::ops::Deref for ResponseError {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.message
+    }
+}
+
+impl Serialize for ResponseError {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.message)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -682,7 +822,7 @@ struct Response {
     #[serde(skip_serializing_if = "Option::is_none")]
     data: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<String>,
+    error: Option<ResponseError>,
 }
 
 #[cfg(test)]

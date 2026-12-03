@@ -44,6 +44,10 @@ All applicable Cargo.lock files must be updated in one pull request:
 - `/macos/src-tauri/Cargo.lock`
 - `/windows/src-tauri/Cargo.lock`
 
+Dependabot groups Cargo security updates across all three directories. If an
+automated PR misses a lockfile or a breaking API migration, complete the update
+in one reviewed PR and keep the shared dependency resolution check required.
+
 ### npm
 
 Ordinary updates for `/windows` and `/site` are manual maintenance events. A
@@ -96,6 +100,10 @@ Required validation:
 - existing theme/archive fixtures;
 - backward-compatible reads;
 - rollback and corrupt-input behavior.
+
+The 2.3.2 security update moves direct timestamp handling from `chrono` to
+`time`. History keeps RFC 3339 UTC timestamps with `+00:00` and accepts existing
+offset-bearing timestamps. Startup log timestamps now explicitly report UTC.
 
 ### Native runtime and packaging
 

@@ -1,0 +1,18 @@
+✔ accepts test-support inside dev-dependencies only (1.694167ms)
+✔ rejects test-support inside normal dependencies (0.615ms)
+✔ rejects test-support inside build-dependencies (0.510542ms)
+✔ rejects test-support inside target-specific normal dependencies (0.463ms)
+✔ rejects multiline test-support activation in normal dependencies (0.565541ms)
+✔ rejects production feature forwarding to test-support (0.510959ms)
+✔ accepts the inert test-support feature declaration (0.547292ms)
+✔ accepts a test target feature gate without allowing production activation (0.635541ms)
+✔ rejects a top-level dotted production activation (0.478167ms)
+✔ rejects a symlinked Cargo manifest instead of silently skipping it (0.927334ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 42.21375

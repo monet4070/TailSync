@@ -4,6 +4,7 @@ extension ApiClient {
   struct DeviceSnapshot: Decodable {
     let hostname: String
     let tailscale_ip: String
+    let routes: [PeerSnapshot.Route]
     let connection_mode: String
     let public_key: String
     let fingerprint: String
@@ -13,6 +14,7 @@ extension ApiClient {
       let values = try decoder.container(keyedBy: CodingKeys.self)
       hostname = try values.decodeIfPresent(String.self, forKey: .hostname) ?? "Unknown"
       tailscale_ip = try values.decodeIfPresent(String.self, forKey: .tailscale_ip) ?? ""
+      routes = try values.decodeIfPresent([PeerSnapshot.Route].self, forKey: .routes) ?? []
       connection_mode =
         try values.decodeIfPresent(String.self, forKey: .connection_mode) ?? "tailscale"
       public_key = try values.decodeIfPresent(String.self, forKey: .public_key) ?? ""
@@ -21,7 +23,7 @@ extension ApiClient {
     }
 
     private enum CodingKeys: String, CodingKey {
-      case hostname, tailscale_ip, connection_mode, public_key, fingerprint, iroh_endpoint_id
+      case hostname, tailscale_ip, routes, connection_mode, public_key, fingerprint, iroh_endpoint_id
     }
   }
 
@@ -199,6 +201,28 @@ extension ApiClient {
     return result
   }
 
+  struct ProbePeerResult: Decodable {
+    let hostname: String
+    let address: String
+    let latency_ms: Int?
+  }
+
+  func probePeerAddress(address: String) async throws -> ProbePeerResult {
+    let response = try await request(
+      ["cmd": "probe_peer_address", "address": address],
+      timeoutSeconds: 8
+    )
+    guard response["ok"] as? Bool == true,
+      let value = response["data"] as? [String: Any]
+    else {
+      throw ApiError.responseError(response, fallback: "No TailSync device responded")
+    }
+    return try JSONDecoder().decode(
+      ProbePeerResult.self,
+      from: JSONSerialization.data(withJSONObject: value)
+    )
+  }
+
   func togglePeer(hostname: String, enabled: Bool) async -> Bool {
     guard
       let response = try? await request([
@@ -231,14 +255,7 @@ extension ApiClient {
     }
   }
 
-  struct PairingPeerStatus: Decodable {
-    let hostname: String
-    let address: String
-    let fingerprint: String
-    let verification_code: String
-    let local_confirmed: Bool
-    let remote_confirmed: Bool
-  }
+  typealias PairingPeerStatus = ContractPairingPeerStatus
 
   struct PairingStatus: Decodable {
     let pairing_enabled: Bool
@@ -249,6 +266,9 @@ extension ApiClient {
     let max_failures: Int
     let peer: PairingPeerStatus?
     let error: String?
+    let failure_kind: ContractPairingFailureKind?
+    let pending: [ContractPendingPairingSummary]?
+    let pending_store_unavailable: Bool?
   }
 
   func getPairingStatus() async throws -> PairingStatus {
@@ -259,24 +279,32 @@ extension ApiClient {
     try await pairingRequest(["cmd": "enable_pairing"])
   }
 
-  func startPairing(address: String) async throws -> PairingStatus {
-    try await pairingRequest(["cmd": "start_pairing", "address": address])
+  func startPairing(address: String, lanOnly: Bool = false, attemptID: String? = nil) async throws -> PairingStatus {
+    var request: [String: Any] = ["cmd": "start_pairing", "address": address, "lan_only": lanOnly]
+    if let attemptID { request["pairing_attempt_id"] = attemptID }
+    return try await pairingRequest(request, timeoutSeconds: 15)
   }
 
   func confirmPairing() async throws -> PairingStatus {
     try await pairingRequest(["cmd": "confirm_pairing"])
   }
 
-  func cancelPairing() async throws -> PairingStatus {
-    try await pairingRequest(["cmd": "cancel_pairing"])
+  func cancelPairing(attemptID: String? = nil, sessionID: UInt64? = nil) async throws -> PairingStatus {
+    var request: [String: Any] = ["cmd": "cancel_pairing"]
+    if let sessionID { request["pairing_session_id"] = sessionID }
+    else if let attemptID { request["pairing_attempt_id"] = attemptID }
+    return try await pairingRequest(request)
   }
 
-  private func pairingRequest(_ payload: [String: Any]) async throws -> PairingStatus {
-    let response = try await request(payload)
+  private func pairingRequest(
+    _ payload: [String: Any],
+    timeoutSeconds: Int = 3
+  ) async throws -> PairingStatus {
+    let response = try await request(payload, timeoutSeconds: timeoutSeconds)
     guard response["ok"] as? Bool == true,
       let value = response["data"] as? [String: Any]
     else {
-      throw ApiError.serverError(response["error"] as? String ?? "Pairing failed")
+      throw ApiError.responseError(response, fallback: "Pairing failed")
     }
     return try JSONDecoder().decode(
       PairingStatus.self,

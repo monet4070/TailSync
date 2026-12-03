@@ -1,0 +1,9 @@
+[package]
+name = "tailsync-opus"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.91"
+links = "opus"
+
+[build-dependencies]
+cmake = "0.1"

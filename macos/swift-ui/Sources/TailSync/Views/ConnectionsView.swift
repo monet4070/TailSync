@@ -55,8 +55,15 @@ struct ConnectionsView: View {
 
     @State var remotePairing = RemotePairingInputState()
     @State var remoteInvite: ApiClient.RemotePairingInvite?
-    @State var remotePairingInProgress = false
+    var remotePairingInProgress: Bool { remotePairing.operationInProgress }
     @State var remoteInviteCopied = false
+    @State var manualLanIp = ""
+    @State var manualProbeBusy = false
+    @State var manualProbeMessage: String?
+    @State var manualProbeError = false
+    @State var manualPairing = ManualPairingState()
+    var manualPairingPending: Bool { manualPairing.pending }
+    var manualPairingCancelling: Bool { manualPairing.cancelling }
 
     @State var testingPeers: Set<String> = []
     @State var removingPeers: Set<String> = []
@@ -64,6 +71,12 @@ struct ConnectionsView: View {
     @State var peerTestGenerations: [String: Int] = [:]
     @State var peerLoadGeneration = 0
     @State var peerRequestInFlight = false
+    @State private var demoPairingOpen = false
+    @State private var demoPairingStage = 0
+    @State private var demoLatency: Int?
+    @State private var demoPaired = false
+    @State private var demoSyncEnabled = true
+    @ObservedObject private var tour = GuidedTourController.shared
 
     @State var saveGeneration = 0
     @State var saveCoordinator = SettingsSaveCoordinator()
@@ -170,6 +183,7 @@ struct ConnectionsView: View {
                     }
                     .padding(.vertical, 14)
                 }
+                .tourScrollable()
                 .overlay(alignment: .bottom) {
                     actionToast
                 }
@@ -195,6 +209,16 @@ struct ConnectionsView: View {
         .sheet(isPresented: $showPairingSheet) {
             pairingSheet
         }
+        .sheet(isPresented: $demoPairingOpen) {
+            demoPairingSheet
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .tailSyncDaemonReady)
+        ) { _ in
+            if loadErrorMessage != nil && !isLoading {
+                load()
+            }
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: .tailSyncRemotePairingInviteReceived)
         ) { notification in
@@ -209,19 +233,16 @@ struct ConnectionsView: View {
                 persistedSettings.sync_enabled = enabled
             }
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .tailSyncSettingsChanged)
-        ) { notification in
-            if let updated = notification.object as? AppSettings {
-                applyPersistedSettings(updated)
-                persistedSettings = updated
-            }
-        }
+        .modifier(SettingsSnapshotObserver(
+            settings: $settings, persisted: $persistedSettings,
+            apply: applyPersistedSettings
+        ))
         .onAppear {
             if let link = AppDelegate.takePendingRemotePairingLink() {
                 handleRemotePairingLink(link)
             }
         }
+        .guidedTour(window: "connections")
         .tailSyncThemed()
     }
 
@@ -252,20 +273,20 @@ struct ConnectionsView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(width: 280)
-            }
+            }.tourTarget("connection-mode")
 
             themedDivider.padding(.leading, 16)
             localIdentityRow
 
             themedDivider.padding(.leading, 16)
-            peerList
+            VStack(spacing: 0) { peerList }.tourTarget("peers")
 
             themedDivider.padding(.leading, 16)
-            pairingPanel
+            pairingPanel.tourTarget("pairing")
 
             if ["auto", "iroh_only"].contains(settings.connection_mode) {
                 themedDivider.padding(.leading, 16)
-                remotePairingDrawer
+                remotePairingDrawer.tourTarget("remote-pairing")
             }
         }
     }
@@ -292,6 +313,17 @@ struct ConnectionsView: View {
                     .font(.caption2.monospaced())
                     .foregroundColor(palette.tertiaryColor)
                     .textSelection(.enabled)
+                ForEach(localDisplayRoutes, id: \.id) { route in
+                    HStack(spacing: 6) {
+                        Text(route.address)
+                            .font(.caption.monospaced())
+                            .foregroundColor(palette.secondaryColor)
+                            .textSelection(.enabled)
+                        Text("· \(routeInterfaceLabel(route.interface))")
+                            .font(.caption2.weight(.medium))
+                            .foregroundColor(palette.accentColor)
+                    }
+                }
                 if let endpoint = localDevice?.iroh_endpoint_id {
                     Text("iroh: \(endpoint)")
                         .font(.caption2.monospaced())
@@ -303,7 +335,25 @@ struct ConnectionsView: View {
         }
     }
 
+    private struct LocalDisplayRoute: Identifiable {
+        let interface: String
+        let address: String
+        var id: String { "\(interface)-\(address)" }
+    }
+
+    private var localDisplayRoutes: [LocalDisplayRoute] {
+        guard let localDevice else { return [] }
+        let routes = localDevice.routes
+            .filter { $0.interface != "iroh" && !$0.address.isEmpty }
+            .map { LocalDisplayRoute(interface: $0.interface, address: $0.address) }
+        if !routes.isEmpty { return routes }
+        guard !localDevice.tailscale_ip.isEmpty else { return [] }
+        let fallbackInterface = settings.connection_mode == "tailscale_only" ? "tailscale" : "lan"
+        return [LocalDisplayRoute(interface: fallbackInterface, address: localDevice.tailscale_ip)]
+    }
+
     var pairingPanel: some View {
+        VStack(alignment: .leading, spacing: 8) {
         settingRow {
             Image(systemName: "link.badge.plus")
                 .foregroundColor(palette.accentColor)
@@ -331,6 +381,89 @@ struct ConnectionsView: View {
                     .foregroundColor(.red)
                     .textSelection(.enabled)
             }
+        }
+        if !tour.active && ["auto", "lan_only"].contains(settings.connection_mode) {
+            themedDivider.padding(.leading, 48)
+            settingRow {
+                Image(systemName: "network")
+                    .foregroundColor(palette.accentColor)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Loc.t("settings.manualLanTitle"))
+                            .font(.body.weight(.medium))
+                            .foregroundColor(palette.primaryColor)
+                        Text(Loc.t("settings.manualLanDescription"))
+                            .font(.caption2)
+                            .foregroundColor(palette.tertiaryColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 6) {
+                        TextField(Loc.t("settings.manualLanPlaceholder"), text: $manualLanIp)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.caption.monospaced())
+                            .onSubmit { probeManualLanAddress() }
+                            .disabled(manualProbeBusy || pairingInProgress)
+                        Button(Loc.t("settings.probeLanIp")) {
+                            probeManualLanAddress()
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(
+                            manualProbeBusy
+                            || pairingInProgress
+                            || manualLanIp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
+                        Button(Loc.t("settings.pairByIp")) {
+                            let ip = manualLanIp.trimmingCharacters(in: .whitespacesAndNewlines)
+                            if !ip.isEmpty {
+                                pairManualLanAddress(ip)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.small)
+                        .disabled(
+                            manualProbeBusy
+                            || pairingInProgress
+                            || manualLanIp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        )
+                    }
+                    if let manualProbeMessage {
+                        Text(manualProbeMessage)
+                            .font(.caption2)
+                            .foregroundColor(manualProbeError ? .red : palette.positiveColor)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+        }
+        if manualPairingPending || (manualPairingCancelling && !showPairingSheet) {
+            HStack {
+                ProgressView().controlSize(.small)
+                Text(Loc.t("settings.secureHandshake")).font(.caption)
+                Spacer()
+                Button(Loc.t("settings.cancel")) { cancelManualPairing() }
+                    .disabled(manualPairingCancelling)
+            }
+            .padding(.horizontal)
+        }
+        if pairingStatus?.pending_store_unavailable == true {
+            Text(Loc.t("settings.pendingStoreUnavailable")).foregroundColor(.red)
+        }
+        ForEach(pairingStatus?.pending ?? [], id: \.hostname) { pending in
+            settingRow {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(pending.hostname).font(.body.weight(.medium))
+                    Text(Loc.t(pending.locally_trusted ? "settings.pendingPeerCompletion" : "settings.pendingPairing")).font(.caption)
+                    Text(pending.fingerprint).font(.caption2).textSelection(.enabled)
+                }
+                Spacer()
+                Button(Loc.t("settings.resumePairing")) { startPairing(address: pending.address) }
+                    .disabled(pairingInProgress || pending.address.isEmpty)
+                Button(Loc.t("settings.unpair")) { forgetPeer(pending.hostname) }
+                    .disabled(pairingInProgress || removingPeers.contains(pending.hostname))
+            }
+        }
         }
     }
 
@@ -383,9 +516,7 @@ struct ConnectionsView: View {
                 }
             }
 
-            if let message = pairingMessage
-                ?? pairingStatus?.error.map(ApiError.pairingErrorDescription)
-            {
+            if let message = pairingFailureMessage {
                 Text(message)
                     .font(.caption2)
                     .foregroundColor(.red)
@@ -418,7 +549,18 @@ struct ConnectionsView: View {
 
     @ViewBuilder
     var peerList: some View {
-        if peersLoading {
+        if tour.active {
+            HStack {
+                Text("1 \(Loc.t("settings.devices")) · \(OnboardingGuide.shared.label("demo", language: loc.lang))")
+                    .font(.caption2).foregroundColor(palette.tertiaryColor)
+                Spacer()
+                Button { demoLatency = nil } label: { Image(systemName: "arrow.clockwise") }
+                    .buttonStyle(.bordered).controlSize(.small).frame(minWidth: 54)
+                    .help(Loc.t("settings.refresh"))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            demoPeerRow
+        } else if peersLoading {
             settingRow {
                 ProgressView().controlSize(.small)
                 Text(Loc.t("settings.loadingDevices"))
@@ -458,6 +600,79 @@ struct ConnectionsView: View {
                 peerRow(peer)
             }
         }
+    }
+
+    @ViewBuilder
+    private var demoPeerRow: some View {
+        if let peer = OnboardingDemo.peerSnapshot(), let route = peer.routes.first {
+            settingRow {
+                Circle().fill(palette.positiveColor).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(peer.hostname).font(.body.weight(.medium))
+                        Image(systemName: demoPaired ? "checkmark.shield.fill" : "exclamationmark.shield")
+                            .font(.caption2).foregroundColor(demoPaired ? palette.positiveColor : palette.warningColor)
+                        Text(Loc.t(demoPaired ? "settings.paired" : "settings.notPaired"))
+                            .font(.caption2).foregroundColor(demoPaired ? palette.positiveColor : palette.warningColor)
+                    }
+                    Text(route.address).font(.caption2.monospaced()).foregroundColor(palette.tertiaryColor)
+                    Text(OnboardingGuide.shared.label("demoPeerHint", language: loc.lang))
+                        .font(.caption2).foregroundColor(palette.tertiaryColor)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let demoLatency {
+                    Text("\(demoLatency) ms").font(.caption2.monospaced()).foregroundColor(palette.tertiaryColor)
+                }
+                Button { demoLatency = 12 } label: {
+                    Image(systemName: "bolt.horizontal").frame(width: 22, height: 22)
+                }
+                .buttonStyle(.bordered).controlSize(.small).frame(minWidth: 54)
+                .help(Loc.t("settings.testAllConnections"))
+                if demoPaired {
+                    Toggle("", isOn: $demoSyncEnabled)
+                        .labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        .accessibilityLabel(OnboardingGuide.shared.label("demoSyncToggle", language: loc.lang))
+                } else {
+                    Button(OnboardingGuide.shared.label("demoPair", language: loc.lang)) {
+                        demoPairingStage = 0
+                        demoPairingOpen = true
+                    }
+                    .buttonStyle(.borderedProminent).controlSize(.small)
+                }
+            }
+        }
+    }
+
+    private var demoPairingSheet: some View {
+        VStack(spacing: 16) {
+            Image(systemName: demoPairingStage == 2 ? "checkmark.shield.fill" : "lock.shield")
+                .font(.system(size: 30)).foregroundColor(palette.accentColor)
+            Text(OnboardingGuide.shared.label("demoPairingTitle", language: loc.lang))
+                .font(.title3.weight(.semibold))
+            if demoPairingStage == 2 {
+                Text(OnboardingGuide.shared.label("demoPaired", language: loc.lang))
+                    .multilineTextAlignment(.center).foregroundColor(palette.secondaryColor)
+                Button(OnboardingGuide.shared.label("finish", language: loc.lang)) { demoPairingOpen = false }
+                    .buttonStyle(.borderedProminent)
+            } else {
+                Text("DEMO-LAPTOP · 演示设备").font(.headline)
+                Text(OnboardingDemo.verificationCode)
+                    .font(.system(size: 34, weight: .bold, design: .monospaced))
+                Text(OnboardingGuide.shared.label("demoCode", language: loc.lang))
+                    .font(.caption).multilineTextAlignment(.center).foregroundColor(palette.secondaryColor)
+                Button(OnboardingGuide.shared.label(demoPairingStage == 0 ? "demoContinue" : "demoConfirm", language: loc.lang)) {
+                    withAnimation {
+                        if demoPairingStage == 1 { demoPaired = true }
+                        demoPairingStage += 1
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                Button(Loc.t("common.cancel")) { demoPairingOpen = false }
+                    .buttonStyle(.plain).foregroundColor(palette.secondaryColor)
+            }
+        }
+        .padding(24).frame(width: 360)
+        .background(palette.windowColor)
     }
 
     func peerRoutes(for peer: ApiClient.PeerSnapshot) -> [PeerRoute] {
@@ -592,6 +807,11 @@ struct ConnectionsView: View {
     }
 
     func peerRow(_ peer: ApiClient.PeerSnapshot) -> some View {
+        let incompletePairing = pairingStatus?.pending?.first { $0.hostname == peer.hostname }
+        let paired = peer.trusted && incompletePairing == nil
+        let pairingLabel = incompletePairing.map {
+            $0.locally_trusted ? "settings.pendingPeerCompletion" : "settings.pendingPairing"
+        } ?? (paired ? "settings.paired" : "settings.notPaired")
         let routes = peerRoutes(for: peer)
         let status = peerStatus(peer, routes: routes)
         let testRoutes = latencyTestRoutes(in: routes)
@@ -607,12 +827,12 @@ struct ConnectionsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(peer.hostname).font(.body.weight(.medium))
-                    Image(systemName: peer.trusted ? "checkmark.shield.fill" : "exclamationmark.shield")
+                    Image(systemName: paired ? "checkmark.shield.fill" : "exclamationmark.shield")
                         .font(.caption2)
-                        .foregroundColor(peer.trusted ? palette.positiveColor : palette.warningColor)
-                    Text(peer.trusted ? Loc.t("settings.paired") : Loc.t("settings.notPaired"))
+                        .foregroundColor(paired ? palette.positiveColor : palette.warningColor)
+                    Text(Loc.t(pairingLabel))
                         .font(.caption2)
-                        .foregroundColor(peer.trusted ? palette.positiveColor : palette.warningColor)
+                        .foregroundColor(paired ? palette.positiveColor : palette.warningColor)
                 }
                 if let version = peer.requiredProtocolVersion {
                     Text(
@@ -854,20 +1074,157 @@ struct ConnectionsView: View {
         }
     }
 
-    func startPairing(_ route: PeerRoute) {
-        guard !route.address.isEmpty else { return }
+    func startPairing(_ route: PeerRoute) { startPairing(address: route.address) }
+
+    func probeManualLanAddress() {
+        let trimmed = manualLanIp.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !manualProbeBusy, !pairingInProgress else { return }
+        manualProbeBusy = true
+        manualProbeMessage = nil
+        manualProbeError = false
+        Task { @MainActor in
+            do {
+                let result = try await ApiClient.shared.probePeerAddress(address: trimmed)
+                var summary = Loc.t("settings.probeLanFound")
+                    .replacingOccurrences(of: "{hostname}", with: result.hostname)
+                    .replacingOccurrences(of: "{address}", with: result.address)
+                if let latency = result.latency_ms {
+                    summary += " · \(latency) ms"
+                }
+                manualProbeMessage = summary
+                manualProbeError = false
+                loadPeers(showLoading: false)
+            } catch {
+                manualProbeMessage = manualLanErrorDescription(error)
+                manualProbeError = true
+            }
+            manualProbeBusy = false
+        }
+    }
+
+    func pairManualLanAddress(_ address: String) {
+        guard !manualProbeBusy, !pairingInProgress, !tour.active else { return }
+        let attemptID = UUID().uuidString
+        manualPairing.beginStart(attemptID: attemptID)
+        pairingInProgress = true
+        manualProbeMessage = nil
+        Task { @MainActor in
+            do {
+                let status = try await ApiClient.shared.startPairing(address: address, lanOnly: true, attemptID: attemptID)
+                switch manualPairing.resolveStart(attemptID: attemptID, status: status) {
+                case .ignored:
+                    return
+                case .deferredWhileCancelling:
+                    pairingStatus = status
+                    return
+                case .apply(let showSheet):
+                    pairingStatus = status
+                    pairingMessage = nil
+                    showPairingSheet = showSheet
+                    pairingInProgress = false
+                }
+            } catch {
+                switch manualPairing.failStart(attemptID: attemptID) {
+                case .ignored:
+                    return
+                case .deferredWhileCancelling:
+                    return
+                case .reportFailure:
+                    pairingInProgress = false
+                    manualProbeMessage = manualLanErrorDescription(error)
+                    manualProbeError = true
+                }
+            }
+        }
+    }
+
+    private func cancelManualPairing() {
+        guard let attemptID = manualPairing.beginManualCancel() else { return }
+        pairingInProgress = true
+        Task { @MainActor in
+            do {
+                let status = try await ApiClient.shared.cancelPairing(attemptID: attemptID)
+                switch manualPairing.resolveManualCancel(attemptID: attemptID, status: status) {
+                case .ignored:
+                    return
+                case .keepActiveSession:
+                    pairingStatus = status
+                    pairingInProgress = false
+                    showPairingSheet = true
+                    pairingMessage = nil
+                    manualProbeMessage = nil
+                case .closed:
+                    pairingStatus = status
+                    pairingInProgress = false
+                    showPairingSheet = false
+                    pairingMessage = nil
+                    manualProbeMessage = nil
+                }
+            } catch {
+                switch manualPairing.failManualCancel(attemptID: attemptID, currentStatus: pairingStatus) {
+                case .ignored:
+                    return
+                case .stillPending:
+                    pairingInProgress = true
+                    manualProbeMessage = manualLanErrorDescription(error)
+                    manualProbeError = true
+                case .restoreVerificationSheet:
+                    pairingInProgress = false
+                    showPairingSheet = true
+                    pairingMessage = pairingErrorDescription(error)
+                case .recoveredIdle:
+                    pairingInProgress = false
+                    showPairingSheet = false
+                    let revision = manualPairing.revision
+                    if let refreshed = try? await ApiClient.shared.getPairingStatus(),
+                       revision == manualPairing.revision {
+                        pairingStatus = refreshed
+                        manualPairing.reconcile(status: refreshed)
+                        if ManualPairingState.isActiveVerification(refreshed) {
+                            showPairingSheet = true
+                        }
+                    }
+                    guard revision == manualPairing.revision else { return }
+                    if showPairingSheet {
+                        pairingMessage = pairingErrorDescription(error)
+                    } else {
+                        manualProbeMessage = manualLanErrorDescription(error)
+                        manualProbeError = true
+                    }
+                }
+            }
+        }
+    }
+
+    private func manualLanErrorDescription(_ error: Error) -> String {
+        switch error as? ApiError {
+        case .stableServerError(.invalid_argument): return Loc.t("settings.manualLanInvalid")
+        case .stableServerError(.not_found): return Loc.t("settings.manualLanNotFound")
+        default: return pairingErrorDescription(error)
+        }
+    }
+
+    func startPairing(address: String) {
+        guard !address.isEmpty else { return }
         pairingInProgress = true
         pairingMessage = nil
         showPairingSheet = true
         Task { @MainActor in
             do {
                 if pairingStatus?.pairing_enabled != true {
-                    pairingStatus = try await ApiClient.shared.enablePairing()
+                    let enabled = try await ApiClient.shared.enablePairing()
+                    pairingStatus = enabled
+                    manualPairing.reconcile(status: enabled)
                 }
-                pairingStatus = try await ApiClient.shared.startPairing(address: route.address)
+                let started = try await ApiClient.shared.startPairing(address: address)
+                pairingStatus = started
+                manualPairing.reconcile(status: started)
             } catch {
                 pairingMessage = pairingErrorDescription(error)
-                pairingStatus = try? await ApiClient.shared.getPairingStatus()
+                if let refreshed = try? await ApiClient.shared.getPairingStatus() {
+                    pairingStatus = refreshed
+                    manualPairing.reconcile(status: refreshed)
+                }
             }
             pairingInProgress = false
         }
@@ -878,7 +1235,9 @@ struct ConnectionsView: View {
         pairingMessage = nil
         Task { @MainActor in
             do {
-                pairingStatus = try await ApiClient.shared.confirmPairing()
+                let confirmed = try await ApiClient.shared.confirmPairing()
+                pairingStatus = confirmed
+                manualPairing.reconcile(status: confirmed)
             } catch {
                 pairingMessage = pairingErrorDescription(error)
             }
@@ -887,31 +1246,68 @@ struct ConnectionsView: View {
     }
 
     func cancelPairing() {
-        pairingInProgress = true
-        Task { @MainActor in
-            do {
-                pairingStatus = try await ApiClient.shared.cancelPairing()
-                showPairingSheet = false
-            } catch {
-                pairingMessage = pairingErrorDescription(error)
+        switch manualPairing.cancelTarget(status: pairingStatus) {
+        case .manualAttempt:
+            cancelManualPairing()
+            return
+        case .session(let sessionID):
+            pairingInProgress = true
+            pairingMessage = nil
+            Task { @MainActor in
+                do {
+                    let status = try await ApiClient.shared.cancelPairing(sessionID: sessionID)
+                    pairingStatus = status
+                    manualPairing.reconcile(status: status)
+                    showPairingSheet = ManualPairingState.isActiveVerification(status)
+                } catch {
+                    pairingMessage = pairingErrorDescription(error)
+                }
+                pairingInProgress = false
             }
-            pairingInProgress = false
+        case .global:
+            pairingInProgress = true
+            pairingMessage = nil
+            Task { @MainActor in
+                do {
+                    let status = try await ApiClient.shared.cancelPairing()
+                    pairingStatus = status
+                    manualPairing.reconcile(status: status)
+                    showPairingSheet = false
+                } catch {
+                    pairingMessage = pairingErrorDescription(error)
+                }
+                pairingInProgress = false
+            }
         }
     }
 
+    /// Message shown for a direct pairing request failure. Typed stable codes
+    /// take precedence over the legacy text scan.
     func pairingErrorDescription(_ error: Error) -> String {
-        (error as? ApiError)?.pairingErrorDescription ?? error.localizedDescription
+        PairingFailurePresentation.message(for: error)
+    }
+
+    /// Message the pairing sheet shows: a direct request error wins over the
+    /// polled status, and a typed status kind wins over the legacy status text.
+    var pairingFailureMessage: String? {
+        PairingFailurePresentation.message(directError: pairingMessage, status: pairingStatus)
     }
 
     @MainActor
     func refreshPairingStatus() async {
-        guard let status = try? await ApiClient.shared.getPairingStatus() else { return }
+        let revision = manualPairing.revision
+        guard !manualPairingPending, !manualPairingCancelling,
+              let status = try? await ApiClient.shared.getPairingStatus(),
+              revision == manualPairing.revision,
+              !manualPairingPending, !manualPairingCancelling else { return }
         pairingStatus = status
-        if status.peer != nil && ["verification", "waiting_for_peer", "finalizing"].contains(status.phase) {
+        manualPairing.reconcile(status: status)
+        if ManualPairingState.isActiveVerification(status) {
             showPairingSheet = true
         }
         if status.phase == "paired", previousPairingPhase != "paired" {
             showPairingSheet = false
+            pairingMessage = nil
             loadPeers()
         }
         previousPairingPhase = status.phase

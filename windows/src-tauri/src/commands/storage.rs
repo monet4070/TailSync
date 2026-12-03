@@ -60,17 +60,20 @@ pub async fn change_storage_location(
     state: State<'_, AppState>,
     parent: String,
 ) -> Result<db::StorageMigrationResult, CommandError> {
-    use tauri_plugin_notification::NotificationExt;
     let parent = std::path::PathBuf::from(parent);
-    let notifications_enabled = state.settings.lock().await.notifications_enabled;
+    let (notifications_enabled, language) = {
+        let settings = state.settings.lock().await;
+        (settings.notifications_enabled, settings.language.clone())
+    };
     let show = || {
         if notifications_enabled {
-            let _ = app
-                .notification()
-                .builder()
-                .title("TailSync")
-                .body("File transfers finished. Moving TailSync data now.")
-                .show();
+            crate::notifications::show(
+                &app,
+                "storage:moving",
+                &tailsync_runtime::notification_text::SystemNotification::StorageMoving
+                    .body(&language),
+                true,
+            );
         }
     };
     let notify: Option<&(dyn Fn() + Send + Sync)> = Some(&show);
@@ -82,9 +85,9 @@ pub async fn change_storage_location(
             wait_timeout: std::time::Duration::from_secs(60),
             has_active_transfers: &crate::api::has_active_file_progress,
             notify,
-            persist_settings: &|settings: &crate::crypto::Settings| {
+            persist_settings: std::sync::Arc::new(|settings: &crate::crypto::Settings| {
                 settings.save().map_err(|error| error.to_string())
-            },
+            }),
         },
     )
     .await
@@ -93,8 +96,7 @@ pub async fn change_storage_location(
             CommandError::code(tailsync_runtime::contracts::StableErrorCode::TemporarilyBusy)
         }
         db::StorageMigrationFailure::Migrate(_)
-        | db::StorageMigrationFailure::SaveFailedAfterRollback { .. }
-        | db::StorageMigrationFailure::RollbackAlsoFailed { .. } => {
+        | db::StorageMigrationFailure::SaveFailed { .. } => {
             CommandError::code(tailsync_runtime::contracts::StableErrorCode::StorageUnavailable)
         }
     })?;
@@ -160,11 +162,16 @@ pub(super) fn paths_equivalent(left: &std::path::Path, right: &std::path::Path) 
 
 #[command]
 pub async fn restore_file_batch(
+    app: AppHandle,
     state: State<'_, AppState>,
     batch_id: String,
 ) -> Result<(), CommandError> {
+    let _restore = super::restore_coordination::RestoreLease::begin(app)?;
     let paths = materialize_file_batch_paths(state.db.clone(), batch_id).await?;
+    let mut engine = state.sync_engine.lock().await;
+    engine.supersede_file_clipboard();
     crate::clipboard_file::write_clipboard_files(&paths)?;
+    drop(engine);
     crate::api::bump_clipboard_version();
     Ok(())
 }

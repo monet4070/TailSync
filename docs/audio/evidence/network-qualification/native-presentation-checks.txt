@@ -1,0 +1,28 @@
+PASS: fixture has eight visible logical entries
+PASS: newest item is selected
+PASS: case-insensitive content search
+PASS: favorite cannot be deleted from history
+PASS: image category filter
+PASS: date filter uses fixture date
+PASS: favorites are a protected history subset
+PASS: favorite deletion is explicit in favorites
+PASS: favorite delete refreshes selection
+PASS: unfavoriting removes item from favorites immediately
+PASS: empty query has no stale restore target
+PASS: demo restore does not claim a real clipboard operation
+PASS: query cancellation
+PASS: Mac window geometry is shared with preview
+PASS: all Mac setting groups keep source order
+PASS: yesterday uses fixture calendar
+PASS: custom date range is inclusive
+PASS: inverted range has no stale entries
+PASS: native-only diagnostics do not expose format menu
+PASS: numbered IDs follow committed visible order
+PASS: page turns synchronously disable old actions and retain the committed page
+PASS: failed paging rolls back to the original selection and page
+PASS: new pages select their first entry and restart numbering
+PASS: failed search leaves old rows disabled
+PASS: late results cannot replace a snapshot after a data-mode transition
+PASS: collapsed batch headers and hidden children consume no number
+PASS: expanding batches atomically updates the six numbered targets
+All native presentation checks passed.

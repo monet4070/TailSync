@@ -1,0 +1,9 @@
+{
+  "date": "2026-11-06",
+  "method": "Observed current production candidate via CUA accessibility tree",
+  "selected_control_route": "iroh",
+  "phase": "idle",
+  "last_reason": "audio network environment changed",
+  "user_report": "Audio stopped during an active relay; no intentional network switch",
+  "limitation": "No original interface snapshots; exact changed interface is unknown."
+}

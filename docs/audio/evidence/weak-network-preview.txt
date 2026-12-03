@@ -1,0 +1,4 @@
+   Compiling tailsync-audio v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/shared/tailsync-audio)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.41s
+     Running `target/debug/examples/loss_preview /tmp/tailsync-audio-m0/weak-network-speech.wav artifacts/audio-mvp/weak-network-audit`
+frames=944, 80ms tail bursts=5, late concealment energy 8.539735 -> 0.000000

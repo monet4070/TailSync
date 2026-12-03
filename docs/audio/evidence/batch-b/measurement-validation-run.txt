@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "status": "SYNTHETIC_VALIDATION_PASS",
+  "hardware_measured": false,
+  "truth": {
+    "channel_bias_ms": 1.25,
+    "path_delay_ms": 67.35,
+    "varying_path_delay_ppm": 100,
+    "gap_seconds": [
+      19,
+      19.4
+    ]
+  },
+  "recovered_bias_ms": 1.2500000224566368,
+  "maximum_delay_error_ms": 0.003028330646145605,
+  "healthy_valid_pairs": 120,
+  "gap_valid_pairs": 119,
+  "detected_gap_ms": 390.0,
+  "formal_1000_events_met": false,
+  "independent_clock_negative_control_exit": 2
+}

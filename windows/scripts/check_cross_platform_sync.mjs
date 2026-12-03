@@ -47,6 +47,11 @@ for (const marker of ['Cargo.toml', 'src/lib.rs']) {
 const settingsSchemaPath = join(dirname(sharedCoreRoot), 'schema/settings.schema.json');
 if (!existsSync(settingsSchemaPath)) fail(`Missing shared Settings schema: ${settingsSchemaPath}`);
 
+const windowsIdentifier = JSON.parse(readFileSync(join(winRoot, 'src-tauri/tauri.conf.json'), 'utf8')).identifier;
+const cargoBundleIdentifier = readFileSync(join(winRoot, 'src-tauri/Cargo.toml'), 'utf8')
+  .match(/\[package\.metadata\.bundle\]\s+identifier\s*=\s*"([^"]+)"/)?.[1];
+if (cargoBundleIdentifier !== windowsIdentifier) fail('Windows notification and bundle identities must agree.');
+
 // Shared SVG preview policy fixtures drive the macOS (XCTest) and Windows
 // (vitest) trust-gate suites; both platforms must consume the same file, so
 // verify it exists, parses, and carries the required sections.
@@ -118,10 +123,16 @@ function assertTreeMatch(relativeDirectory, allowedDrift = []) {
   if (drift.length) fail(`Shared tree drift detected in ${relativeDirectory}: ${drift.join(', ')}`);
 }
 
-// The production UIs intentionally differ: Windows uses React/Tauri while
+// The production UIs intentionally differ: Windows uses WPF or React/Tauri while
 // macOS ships SwiftUI. Cross-platform checks below cover their shared runtime
 // and serialized contracts instead of requiring frontend source parity.
 assertTreeMatch('src-tauri/src', [
+  // Windows WebViews coordinate restore leases in Rust; SwiftUI uses its native coordinator.
+  'commands/restore_coordination.rs',
+  // Windows bootstraps the overlay in a real WebView; macOS uses SwiftUI anchors.
+  'onboarding.rs',
+  // NSIS installation identity and markers; SwiftUI owns its bundle identity.
+  'onboarding_state.rs',
   'api.rs',
   'api/routes.rs',
   'api/routes/history.rs',
@@ -150,6 +161,9 @@ assertTreeMatch('src-tauri/src', [
   'commands.rs',
   'lib.rs',
   'sync_adapter.rs',
+  // Native WinRT presentation belongs only to the Windows adapter.
+  'notifications.rs',
+  'notifications/native.rs',
   'network/lan.rs',
   'network/mdns.rs',
   'network/mod.rs',
@@ -159,6 +173,10 @@ assertTreeMatch('src-tauri/src', [
   'preview_window.rs',
   'tray.rs',
   'window_lifecycle.rs',
+  // Current-user authenticated Windows named pipes adapt the native WPF shell;
+  // macOS keeps its SwiftUI/Unix-socket adapter.
+  'wpf_bridge.rs',
+  'wpf_bridge/windows_transport.rs',
 ]);
 
 for (const [relativePath, canonicalPath] of [
@@ -288,8 +306,8 @@ const winPeerPort = constant(read(winRoot, 'src-tauri/src/network/mod.rs'),
   /pub const TCP_PORT: u16 = (\d+);/, 'Windows peer TCP port');
 const macPeerPort = constant(read(macRoot, 'src-tauri/src/network/mod.rs'),
   /pub const TCP_PORT: u16 = (\d+);/, 'macOS peer TCP port');
-const winApiPort = constant(read(winRoot, 'src-tauri/src/api.rs'),
-  /pub const API_PORT: u16 = (\d+);/, 'Windows daemon API port');
+const winApiSource = read(winRoot, 'src-tauri/src/api.rs');
+const winLibSource = read(winRoot, 'src-tauri/src/lib.rs');
 const macApiSource = read(macRoot, 'src-tauri/src/api.rs');
 const macApiTransportSource = read(macRoot, 'src-tauri/src/api/transport.rs');
 const macApiRoutesSource = [
@@ -309,6 +327,7 @@ const swiftSource = readdirSync(swiftApiDirectory)
   .sort()
   .map((name) => readFileSync(join(swiftApiDirectory, name), 'utf8'))
   .join('\n');
+const swiftContractSource = `${swiftSource}\n${read(macRoot, 'swift-ui/Sources/TailSync/Models/LocalContracts.generated.swift')}`;
 const swiftAppSource = read(macRoot, 'swift-ui/Sources/TailSync/TailSyncApp.swift');
 if (/environment\["TAILSYNC_API_TOKEN"\]\s*=/.test(swiftAppSource) ||
     !/TAILSYNC_API_TOKEN_STDIN/.test(swiftAppSource) ||
@@ -319,8 +338,15 @@ if (/environment\["TAILSYNC_API_TOKEN"\]\s*=/.test(swiftAppSource) ||
 if (winPeerPort !== 19890 || macPeerPort !== 19890) {
   fail(`Peer TCP port must be 19890 (Windows=${winPeerPort}, macOS=${macPeerPort}).`);
 }
-if (winApiPort !== 19889) {
-  fail(`Windows local API port must be 19889 (Windows=${winApiPort}).`);
+// Windows production must not start the legacy JSON TCP API on 127.0.0.1:19889;
+// its UI traffic goes over Tauri invoke/event IPC. The runtime proof is the
+// packaged-executable listener assertion in the Windows packaging job; these
+// source-level guards are what make that path unreachable, so assert them here.
+if (!/#\[cfg\(not\(target_os = "windows"\)\)\][\s\S]{0,40}?\{/.test(winLibSource)) {
+  fail('Windows lib.rs must gate the local JSON API start block behind #[cfg(not(target_os = "windows"))].');
+}
+if (!/#\[cfg\(not\(target_os = "windows"\)\)\]\s*pub use transport::start;/.test(winApiSource)) {
+  fail('Windows api.rs must gate `pub use transport::start;` behind #[cfg(not(target_os = "windows"))].');
 }
 for (const [description, source, markers] of [
   ['macOS API transport', macApiTransportSource, ['UnixListener', 'LOCAL_PEERPID', 'TAILSYNC_API_SOCKET']],
@@ -334,6 +360,9 @@ for (const [description, source, markers] of [
 // Check its output, rather than inferring registration from incidental strings.
 const registryCheck = spawnSync(process.execPath, [join(repoRoot, 'shared/schema/generate-local-commands.mjs'), '--check'], { cwd: repoRoot, encoding: 'utf8' });
 if (registryCheck.status !== 0) fail(registryCheck.stderr || registryCheck.stdout);
+// Both native interfaces consume the same tour copy and action identifiers.
+const onboardingCheck = spawnSync(process.execPath, [join(repoRoot, 'shared/onboarding/generate-swift.mjs'), '--check'], { cwd: repoRoot, encoding: 'utf8' });
+if (onboardingCheck.status !== 0) fail(onboardingCheck.stderr || onboardingCheck.stdout);
 const localCommands = JSON.parse(readFileSync(join(repoRoot, 'shared/schema/local-commands.json'), 'utf8'));
 const rustCommands = new Set([...Object.values(localCommands.macos.json).flat(), ...localCommands.macos.binary]);
 const swiftCommands = new Set([...swiftSource.matchAll(/"cmd"\s*:\s*"([a-z][a-z0-9_]*)"/g)]
@@ -343,6 +372,10 @@ const missingCommands = [...swiftCommands].filter((command) => !rustCommands.has
 if (missingCommands.length) fail(`SwiftUI calls commands missing from the Rust API: ${missingCommands.join(', ')}`);
 
 function structBody(source, name, language) {
+  if (language === 'swift') {
+    const alias = source.match(new RegExp(`\\btypealias\\s+${name}\\s*=\\s*(Contract\\w+)\\b`));
+    if (alias) return structBody(source, alias[1], language);
+  }
   const marker = language === 'rust'
     ? `pub struct ${name}`
     : language === 'typescript' ? `interface ${name}` : `struct ${name}`;
@@ -449,7 +482,7 @@ function swiftFields(source, name) {
   let depth = 0;
   for (const line of structBody(source, name, 'swift').split(/\r?\n/)) {
     if (depth === 0) {
-      const match = line.match(/^\s*(?:let|var)\s+([a-z][a-z0-9_]*)\s*:/);
+      const match = line.match(/^\s*(?:let|var)\s+`?([a-z][a-z0-9_]*)`?\s*:/);
       if (match && !line.slice(match.index + match[0].length).includes('{')) {
         fields.add(match[1]);
       }
@@ -492,7 +525,7 @@ const pairingSource = readCore('src/pairing.rs');
 assertSameFields('SwiftUI/Rust pairing status', rustFields(pairingSource, 'PairingStatus'),
   swiftFields(swiftSource, 'PairingStatus'));
 assertSameFields('SwiftUI/Rust pairing peer', rustFields(pairingSource, 'PairingPeerStatus'),
-  swiftFields(swiftSource, 'PairingPeerStatus'));
+  swiftFields(swiftContractSource, 'PairingPeerStatus'));
 
 const rustHistoryFields = rustFields(readCore('src/db/types.rs'), 'HistoryEntry');
 const swiftHistoryFields = swiftFields(
@@ -621,4 +654,4 @@ for (const pattern of [
   /get_version/,
 ]) if (!pattern.test(macVerifier)) fail(`macOS release verifier is missing required check: ${pattern}`);
 
-console.log(`Cross-platform contract passed: shared Rust core, ${swiftCommands.size} Swift API commands, Swift JSON models, tailsync deep links, TCP 19890, Windows API 19889, macOS Unix-socket API, and macOS release requirements.`);
+console.log(`Cross-platform contract passed: shared Rust core, ${swiftCommands.size} Swift API commands, Swift JSON models, tailsync deep links, TCP 19890, Windows no legacy TCP API (Tauri IPC), macOS Unix-socket API, and macOS release requirements.`);

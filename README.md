@@ -14,44 +14,47 @@ Securely sync text, images, and files between macOS and Windows.
 TailSync prefers your local network and falls back to Tailscale when needed, with device identity and encrypted sessions protecting every transfer.
 
 [![macOS](https://img.shields.io/badge/macOS-SwiftUI-000000?logo=apple&logoColor=white)](#platform-support)
-[![Windows](https://img.shields.io/badge/Windows-Tauri-0078D4?logo=windows11&logoColor=white)](#platform-support)
+[![Windows](https://img.shields.io/badge/Windows-WPF%20%7C%20Tauri-0078D4?logo=windows11&logoColor=white)](#platform-support)
 [![Rust](https://img.shields.io/badge/Core-Rust-DEA584?logo=rust&logoColor=black)](#architecture)
 [![Protocol](https://img.shields.io/badge/Protocol-v4-2F81F7)](#security-model)
-[![Version](https://img.shields.io/badge/Version-v2.3.1-D5684B)](https://github.com/monet4070/TailSync/tree/v2.3.1)
+[![Version](https://img.shields.io/badge/Version-v2.3.2-D5684B)](https://github.com/monet4070/TailSync/tree/v2.3.2)
 [![License](https://img.shields.io/badge/License-MIT-22C55E)](#license)
 
 </div>
 
 > [!NOTE]
-> TailSync 2.3.1 is under active development. The macOS and Windows clients can already sync with each other and recover automatically after sleep or wake. Tagged builds produce a free Community Release by default: update packages still carry a TailSync private-key signature, SHA-256 checksums, and downgrade protection, but the macOS build is not notarized and the Windows build has no commercial code signature. Paid platform signing can be enabled later as a Trusted Release. Real-device acceptance testing is still required before the first public release.
+> TailSync 2.3.2 ships as a Community Release. See the [release notes](docs/RELEASE-NOTES-v2.3.2.md) for changes and test coverage. Community builds use signed update packages and SHA-256 checksums, but the macOS app is ad-hoc signed (not notarized) and the Windows binaries have no commercial code signature.
+
+The Windows WPF client uses the Rust backend over authenticated, current-user named pipes. Its self-contained portable bundle includes the .NET runtime, backend, clipboard helper, and audio worker. Keep the folder together and run `TailSync.Wpf.exe`; the WPF bundle is updated manually. The separate Tauri installer remains on the signed updater channel. See the [WPF build and usage guide](windows/native-ui/TailSync.Wpf/README.md).
 
 ## Why TailSync
 
 | | Capability | What it does |
 |---|---|---|
-| 📋 | Multiple clipboard types | Syncs text, images, and files in both directions while keeping local history |
+| 📋 | Multiple clipboard types | Syncs text, images, and files in both directions. Windows can fetch supported clipboard content on paste; macOS receives it immediately. |
 | ⚡ | Smart routing | Prefers an available LAN route in `auto` mode and switches to Tailscale when needed |
 | 🔐 | Secure pairing | Uses a six-digit code, confirmation on both devices, pinned device identities, Noise-encrypted connections, and short-lived Iroh invite links |
 | 🩺 | Accurate presence | Actively probes peers from one background task instead of treating stale mDNS records as online devices |
 | 🔋 | Wake recovery | Preserves original event times, cancels stale connections, and resets clipboard monitoring after wake |
 | 🗂️ | Smart history | Filters text, images, and files by category or date, with search and restore support |
 | 🔁 | Reliable delivery | Provides message ACKs, automatic retries, replay suppression, chunk verification, and file-transfer resume after either app restarts |
-| 🖥️ | Native experience | Provides a SwiftUI menu-bar app on macOS and a Tauri system-tray app on Windows |
+| 🖥️ | Native experience | Provides a SwiftUI menu-bar app on macOS and WPF or Tauri system-tray apps on Windows |
 
 ## Platform support
 
 | Platform | Status | Client |
 |---|---|---|
-| macOS | ✅ Available | SwiftUI menu-bar app + Rust daemon |
-| Windows | ✅ Available | React / TypeScript / Tauri desktop app |
+| macOS 13+ | Implementation available; external acceptance pending | SwiftUI menu-bar app + Rust daemon |
+| Windows 10/11 | WPF portable bundle and Tauri installer | C# / .NET 10 / WPF or React / TypeScript / Tauri |
 | Android | 🧪 Not yet supported | Outside the current cross-platform compatibility scope |
 
-macOS uses native SwiftUI, while Windows uses React and Tauri. Both clients share the v4 wire protocol, encryption, history storage, and synchronization state machine in `shared/rust-core`; cross-platform drift checks keep their contracts aligned.
+macOS uses SwiftUI. Windows provides native WPF and React/Tauri frontends backed by the same Rust core. The platforms share identity/base compatibility v4, negotiated v4/v5 wire frames, encryption, history storage, and synchronization in `shared/rust-core`.
 
 ## Features
 
-- Bidirectional synchronization of text, images, and files
+- Bidirectional synchronization of text, images, and files. With on-demand sync enabled on both sides, Windows can fetch images, plain text larger than 64 KiB, and compatible rich content on first read; it adds the item to TailSync history after a successful read. macOS can serve these items but receives by direct push. Short text and unsupported rich formats still push immediately; files use resumable transfer. See [Lazy Clipboard](docs/features/lazy-clipboard.md).
 - Local history with search, favorites, restore, protected deletion, item limits, category filters, and date filters
+- History opens with the first row selected and list focus: `1–6` restores the first six displayed records, `← / →` turns pages, and `F` enters search. Search retains ordinary digit and cursor editing; `↓` returns to the list. Native desktop acceptance is pending; see the [implementation record](docs/acceptance/history-number-shortcuts-2026-10-30.md).
 - `auto`, `lan_only`, `iroh_only`, and `tailscale_only` connection policies
 - Peer discovery over UDP, mDNS / DNS-SD, and Tailscale
 - Independent LAN and Tailscale health checks with round-trip latency
@@ -67,6 +70,7 @@ macOS uses native SwiftUI, while Windows uses React and Tauri. Both clients shar
 - Loop prevention for files managed in `clipboard-files/`, keeping received files from being sent back to their origin
 - Filename sanitization, a 1 GiB receive limit, and inbound connection limits
 - English and Simplified Chinese interfaces, localized tray menus, light / dark / system appearance, five built-in color themes, notifications, device controls, and route selection
+- Arrival notifications show the content type and source device without clipboard text or filenames. On macOS they use the passive interruption level; runtime problems use active delivery and remain subject to system notification settings.
 - Custom themes (Theme V2): import `.tailsync-theme` bundles containing a `theme.json` manifest and optional `assets/`, then enable, update, or remove them beside the built-in themes. Theme selection is a local preference stored in `themes-v2/local-settings.json`; missing bundles fall back to the default theme. See [`docs/THEMING.md`](docs/THEMING.md).
 
 ## Architecture
@@ -140,7 +144,7 @@ Under normal conditions, a disconnected peer becomes **offline in about 8–12 s
 - Text, image, and file history is encrypted at rest with a system-protected data key.
 - File history uses 1 MiB AES-256-GCM chunk containers; restore operations write temporary plaintext only into a controlled clipboard directory.
 
-The current wire protocol is v4. It adds atomic pairing-commit confirmation and atomic file batches. Peers exchange protocol versions during the handshake and show a clear prompt to update both clients when the versions differ. Pinned device identities remain valid across a protocol upgrade, so re-pairing is not required for that reason alone. The current product version is 2.3.1, and the database schema is v11; these three version numbers are independent.
+Identity/base compatibility remains v4. Authenticated handshakes negotiate v4 or v5 data frames and optional extensions per connection, with v4 fallback for older peers. Pairing uses persisted consent, authenticated reconciliation and resumable finalization; it is not an atomic distributed commit. File-batch history commits are local SQLite transactions. Incompatible base versions prompt users to update both clients. Pinned device identities remain valid across a protocol upgrade, so re-pairing is not required for that reason alone. The current product version is 2.3.2, and the default database schema is v11 (opt-in composite clipboard permits v13 migration when the native helper is healthy; existing v12/v13 history remains readable with capture disabled); these version numbers are independent. Composite clipboard separately uses effect journal schema 1, local contract schema 2, helper protocol 4 on macOS (3 on Windows), portable origin fingerprint 2, and a separate macOS original-set origin domain 1. Manifest 2 preserves versioned history identities separately from the existing integrity hashes. Legacy CNS1/helper protocol 2 supplies a projection and cannot authorize native content deduplication. Windows CNA1/helper protocol 3 keeps originals and a separately sourced DIB-to-PNG derivative (enumeration_complete=false); native-only captures are retained as CNA1 archives. macOS CNA1/protocol 4 separates original formats from derived representations; only fully captured originals with proven closed dependencies qualify for a native dedupe key. Pre-v12 and pre-v13 rollback packages are retained separately. Any actual protocol change requires a separate compatibility decision.
 
 TailSync imports legacy v1 history databases on first launch. Migration is idempotent by content hash; corrupted entries are written to a diagnostic report without preventing startup. The original `history.db` and `.fernet_key` files are retained and never deleted automatically.
 
@@ -152,7 +156,7 @@ TailSync imports legacy v1 history databases on first launch. Migration is idemp
 | `19890` | TCP | Pairing, authentication, and clipboard data transfer |
 | `tailsyncd.sock` under macOS Application Support | Unix socket, local only | Communication between the SwiftUI shell and Rust daemon, with peer PID and capability-token checks |
 
-LAN discovery advertises the mDNS service `_tailsync._tcp.local.`. On macOS, the local API uses a Unix socket in a user-specific directory and does not listen on local TCP. The Windows local API still uses `127.0.0.1:19889`; do not expose it to other devices through port forwarding.
+LAN discovery advertises the mDNS service `_tailsync._tcp.local.`. macOS uses a user-scoped Unix socket for local IPC. Windows uses authenticated named pipes (WPF) or in-process commands (Tauri); neither starts the legacy local TCP API on `127.0.0.1:19889`. UDP 19889 is still used for discovery.
 
 ## Run from source
 
@@ -272,7 +276,7 @@ TailSync/
 │   ├── scripts/           #   Drift checks, migration, and release verification
 │   ├── build-mac.sh
 │   └── build-dmg.sh
-├── windows/               # Windows client: React / Tauri system-tray app
+├── windows/               # Windows WPF and React/Tauri clients
 │   ├── src/
 │   ├── src-tauri/
 │   └── scripts/
@@ -290,7 +294,7 @@ The macOS and Windows interfaces may evolve independently to match their respect
 ## Current limitations
 
 - Incomplete file batches can resume after the sender or receiver exits, crashes, or restarts. Sender journals and receiver `.part` files / manifests are retained for at most 24 hours. Resume starts at the receiver's last verified offset, then verifies every file again when the batch completes. See [resumable file transfers](docs/features/resumable-file-transfer.md).
-- The macOS local JSON Lines API uses a Unix socket in a user-specific directory and requires peer-PID validation plus a 256-bit capability token on every request. Requests are limited to 1 MiB with five-second read and write timeouts. Only the Windows local API uses `127.0.0.1:19889`, and it should not be exposed through port forwarding.
+- The macOS local JSON Lines API uses a Unix socket in a user-specific directory and requires peer-PID validation plus a 256-bit capability token on every request. Requests are limited to 1 MiB with five-second read and write timeouts. Windows WPF uses authenticated named pipes; Tauri uses in-process commands. The legacy local TCP API on `127.0.0.1:19889` is disabled.
 - History bodies and image / file payloads are encrypted with the application data key. Database metadata such as type and timestamp is not encrypted; full-disk encryption can provide additional protection.
 - Tagged builds are Community Releases by default. macOS uses ad-hoc signing without notarization, and Windows has no commercial Authenticode signature, so Gatekeeper or SmartScreen warns on first launch. Do not bypass these warnings by disabling operating-system security features.
 - Updater signing, the stable-channel manifest, and downgrade protection are implemented, but the first online update and complete real-device regression matrix have not yet been completed with this repository's credentials. Pre-release tags do not enter the stable update channel.
@@ -307,3 +311,13 @@ TailSync core code is available under the [MIT License](LICENSE).
 If TailSync helps you, consider giving the project a ⭐
 
 </div>
+
+## Delivery and diagnostics
+
+Text/image delivery uses bounded in-memory reliable retry. Sender process restart does not provide a durable offline outbox. Receiver event receipts protect against accepted event replay after restart; identical content with a new event ID remains a new intent. Files have a durable transfer journal and resumable payloads (up to 24 hours), subject to source identity/content checks and available storage. See [receipt and recovery semantics](docs/remote-event-receipts.md).
+
+When storage is degraded, keep TailSync running and restore access to the original storage location. Wait for history recovery before moving data. The backend refuses relocation while storage is degraded to preserve acknowledged/favorited RAM history.
+
+For bug reports, see [diagnostics collection](docs/diagnostics.md). Report product version, source/package fingerprint if available, OS/architecture, each peer's status and selected network route, direction of transfer, operation time, and steps to reproduce. Real sleep/wake, Windows install/clipboard, relay/NAT and older macOS execution remain final acceptance checks.
+
+Composite clipboard local verification is reproducible with `python3 scripts/run-composite-r6.py <new-run-id>` (macOS host). It runs default/enabled/runtime-disabled states, all Iroh tests including the real-network group, frontend build/lint, canonical include positive/negative checks, fault probes and fresh native/universal packages. See [R6 evidence and acceptance boundaries](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md), [macOS](macos/README.md) and [Windows](windows/README.md). Native Windows, target applications and two-device acceptance for opt-in composite clipboard remain UNKNOWN; composite clipboard stays opt-in (NO-GO for enabling by default).

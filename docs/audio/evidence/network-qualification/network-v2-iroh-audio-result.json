@@ -1,0 +1,24 @@
+{
+  "route": "iroh",
+  "sender": "macos",
+  "network_only": false,
+  "audio_started": false,
+  "outcome": "rejected",
+  "reason": "media path closed after network evaluation",
+  "networks": [
+    {
+      "address": "d6cd2aa6b9cc0ad5af9dd2b22aac47e4ca735699ed4be77a3184aff126e9aa83",
+      "hostname": "audio-probe-windows",
+      "interface": "iroh",
+      "issues": [],
+      "phase": "rejected",
+      "reason": "media path closed after network evaluation",
+      "report": null,
+      "reverse_report": null,
+      "transport": "iroh",
+      "valid_for_seconds": 0
+    }
+  ],
+  "completed": true,
+  "elapsed": 19.694
+}

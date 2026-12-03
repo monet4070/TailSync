@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Native.Core/TailSync.Native.Core.csproj (in 9.34 sec).
+  Restored /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Wpf/TailSync.Wpf.csproj (in 9.35 sec).
+  TailSync.Native.Core -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Native.Core/bin/Release/net10.0/TailSync.Native.Core.dll
+  TailSync.Wpf -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Wpf/bin/Release/net10.0-windows/win-x64/TailSync.Wpf.dll
+  TailSync.Wpf -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/windows-wpf/

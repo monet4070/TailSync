@@ -1,0 +1,28 @@
+{
+  "scope": "actual native release build on Windows, matching copied worker",
+  "link": {
+    "reason": "build-script-executed",
+    "package_id": "registry+https://github.com/rust-lang/crates.io-index#audiopus_sys@0.2.2",
+    "linked_libs": [
+      "static=opus"
+    ],
+    "linked_paths": [
+      "native=C:\\Users\\local-user\\TailSync-Audio-MVP-20261106\\source\\target\\release\\build\\audiopus_sys-d6e0a063329aa962\\out/lib"
+    ],
+    "cfgs": [],
+    "env": [],
+    "out_dir": "C:\\Users\\local-user\\TailSync-Audio-MVP-20261106\\source\\target\\release\\build\\audiopus_sys-d6e0a063329aa962\\out"
+  },
+  "libraries": [
+    {
+      "path": "C:\\Users\\local-user\\TailSync-Audio-MVP-20261106\\source\\target\\release\\build\\audiopus_sys-d6e0a063329aa962\\out\\build\\MinSizeRel\\opus.lib",
+      "sha256": "f8f070e84893f91e79526b30976c42adbf765b0f4c34de596e0762b17ffdcb2c",
+      "bytes": 1043568
+    },
+    {
+      "path": "C:\\Users\\local-user\\TailSync-Audio-MVP-20261106\\source\\target\\release\\build\\audiopus_sys-d6e0a063329aa962\\out\\lib\\opus.lib",
+      "sha256": "f8f070e84893f91e79526b30976c42adbf765b0f4c34de596e0762b17ffdcb2c",
+      "bytes": 1043568
+    }
+  ]
+}

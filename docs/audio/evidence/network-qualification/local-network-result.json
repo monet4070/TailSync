@@ -1,0 +1,47 @@
+{
+  "passed": true,
+  "kind": "iroh",
+  "network_only": true,
+  "audio_started": false,
+  "source_networks": [
+    {
+      "address": "8ce9e9dd64f29928abefb489782a9bd96bd51f167266ab2476f4adca642effe7",
+      "hostname": "audio-probe-macos",
+      "interface": "iroh",
+      "issues": [],
+      "phase": "ready",
+      "reason": null,
+      "report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 0.45,
+        "late_percent": 0.0,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": true,
+        "rtt_p95_ms": 0.922
+      },
+      "reverse_report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 0.487,
+        "late_percent": 0.0,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": true,
+        "rtt_p95_ms": 0.881
+      },
+      "transport": "iroh_direct",
+      "valid_for_seconds": 29
+    }
+  ],
+  "elapsed": 14.63816075
+}

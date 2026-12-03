@@ -1,9 +1,13 @@
 mod api;
+pub(crate) mod audio;
+mod automatic_images;
 mod clipboard;
 mod clipboard_change;
+mod clipboard_composite;
 mod clipboard_file;
 #[cfg_attr(target_os = "macos", allow(dead_code))]
 mod commands;
+mod lazy_clipboard;
 mod network;
 mod sync_adapter;
 mod updates;
@@ -25,6 +29,7 @@ const BACKGROUND_TASK_SHUTDOWN_TIMEOUT: std::time::Duration = std::time::Duratio
 
 pub struct AppState {
     pub db: Arc<Mutex<db::HistoryDB>>,
+    pub image_archive: Arc<automatic_images::AutomaticImageArchive>,
     pub sync_engine: Arc<Mutex<sync::SyncEngine>>,
     pub settings: Arc<Mutex<crypto::Settings>>,
     pub identity: Arc<identity::DeviceIdentity>,
@@ -128,6 +133,7 @@ async fn coordinate_shutdown(
     };
     tokio::join!(
         close_connections,
+        lazy_clipboard::shutdown(),
         stop_background_tasks(tasks, BACKGROUND_TASK_SHUTDOWN_TIMEOUT)
     );
     info!("Background services stopped");
@@ -196,10 +202,10 @@ fn hide_bundled_daemon_from_dock() {}
 
 fn start_storage_monitor(
     database: Arc<Mutex<db::HistoryDB>>,
-    app: Option<tauri::AppHandle>,
+    _app: Option<tauri::AppHandle>,
+    settings: Arc<Mutex<crypto::Settings>>,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) -> tauri::async_runtime::JoinHandle<()> {
-    use tauri_plugin_notification::NotificationExt;
     tauri::async_runtime::spawn(async move {
         let mut warned = false;
         loop {
@@ -215,38 +221,40 @@ fn start_storage_monitor(
                 warned = false;
                 continue;
             }
+            let language = settings.lock().await.language.clone();
             let mut history = database.lock().await;
             history.mark_storage_unavailable();
-            match history.reopen_configured_storage() {
+            let reopen = history.reopen_configured_storage();
+            // Release the database lock before touching the version counters: a
+            // wakeup probe serving a runtime snapshot needs this same lock, and
+            // holding it across the bump would block that client for no reason.
+            drop(history);
+            match reopen {
                 Ok(()) => {
                     warned = false;
-                    api::bump_runtime_revision();
-                    if let Some(app) = &app {
-                        let _ = app
-                            .notification()
-                            .builder()
-                            .title("TailSync")
-                            .body("TailSync storage is available again. File transfer resumed.")
-                            .show();
-                    }
+                    crate::lazy_clipboard::trigger_pending_history_recovery();
+                    // The recovery merges any RAM-only history into the reopened
+                    // store, so the visible list changed. History/Favorites windows
+                    // reload on `history_version`, not on the runtime revision, so
+                    // this bump is what refreshes an already-open window without
+                    // waiting for the next unrelated clipboard event.
+                    // `bump_clipboard_version` also bumps the runtime revision.
+                    api::bump_clipboard_version();
+                    api::push_system_notification(
+                        "info",
+                        tailsync_runtime::notification_text::SystemNotification::StorageRecovered,
+                        &language,
+                    );
                 }
                 Err(error) if !warned => {
                     warned = true;
                     api::bump_runtime_revision();
                     log::warn!("TailSync storage unavailable: {error}");
-                    if let Some(app) = &app {
-                        let _ = app
-                            .notification()
-                            .builder()
-                            .title("TailSync")
-                            .body("TailSync storage is unavailable. File transfer is paused.")
-                            .show();
-                    } else {
-                        api::push_runtime_notification(
-                            "error",
-                            "TailSync storage is unavailable. File transfer is paused.",
-                        );
-                    }
+                    api::push_system_notification(
+                        "error",
+                        tailsync_runtime::notification_text::SystemNotification::StorageUnavailable,
+                        &language,
+                    );
                 }
                 Err(_) => {}
             }
@@ -256,6 +264,9 @@ fn start_storage_monitor(
 
 #[cfg(target_os = "macos")]
 pub fn run() -> i32 {
+    if let Some(code) = clipboard_composite::helper_check_cli() {
+        return code;
+    }
     if let Some(operation) = std::env::args()
         .skip(1)
         .collect::<Vec<_>>()
@@ -279,6 +290,9 @@ pub fn run() -> i32 {
 #[cfg(not(target_os = "macos"))]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() -> i32 {
+    if let Some(code) = clipboard_composite::helper_check_cli() {
+        return code;
+    }
     init_logging();
     match run_app() {
         Ok(()) => 0,
@@ -308,6 +322,23 @@ fn init_logging() {
 /// The message goes to the logger and stderr, and is appended to
 /// `{data dir}/startup-error.log` so headless or release launches still
 /// leave a reliable, documented failure trace.
+/// Startup order for the composite clipboard (ADR-004 K8, repair plan R1-04):
+/// the no-body helper self-check runs **before** the migration policy is frozen and
+/// before the database is opened, so capability, schema policy and capture all see
+/// the same answer. A helper that is missing, not executable or the wrong protocol
+/// keeps the database at v11 instead of advertising a capability this machine
+/// cannot service.
+fn probe_clipboard_helper() {
+    let health = crate::clipboard_composite::helper_health();
+    tailsync_core::secure::set_helper_health(health.is_healthy());
+    tailsync_core::secure::set_origin_health(crate::clipboard_composite::origin_health());
+    if health.is_healthy() {
+        log::info!("Clipboard helper ready ({})", health.reason());
+    } else {
+        log::warn!("Composite clipboard disabled: {}", health.reason());
+    }
+}
+
 fn report_startup_failure(data_dir: &std::path::Path, error: &dyn std::error::Error) -> i32 {
     let message = format!("TailSync failed to start: {error}");
     log::error!("{message}");
@@ -331,7 +362,7 @@ fn write_startup_error_log(data_dir: &std::path::Path, message: &str) -> std::io
     writeln!(
         file,
         "[{}] {message}",
-        chrono::Local::now().format("%Y-%m-%d %H:%M:%S")
+        tailsync_core::timestamp::now_rfc3339()
     )
 }
 
@@ -352,12 +383,21 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
         false
     });
     sync::cleanup_expired_transfers();
+    probe_clipboard_helper();
 
     let mut history_db = if storage_available {
         db::HistoryDB::new()?
     } else {
         db::HistoryDB::new_unavailable()?
     };
+    if let Err(error) = tailsync_core::peer::effect_journal::recover_prepared_history(
+        &db::get_data_dir(),
+        &mut history_db,
+    ) {
+        tailsync_core::secure::set_journal_health(false);
+        tailsync_core::sync_warning::record_clipboard_unavailable();
+        log::error!("Clipboard journal recovery unavailable: {error}");
+    }
     history_db.set_storage_quota(loaded_settings.storage_quota_bytes);
     history_db.set_max_history(loaded_settings.history_limit as i64);
     let db = Arc::new(Mutex::new(history_db));
@@ -424,6 +464,14 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
     let pairing = pairing::PairingManager::new(settings.clone(), identity.clone());
     let remote_invites = Arc::new(pairing::RemotePairingInviteManager::new());
     let pending_storage_cleanup = Arc::new(Mutex::new(None));
+    let (image_archive, archive_task) = automatic_images::start(
+        db.clone(),
+        settings.lock().await.auto_save_network_images,
+        pool.clone(),
+        settings.clone(),
+        shutdown_rx.clone(),
+    );
+    track_task(&background_tasks, archive_task);
     let runtime = clipboard::ClipboardRuntime::Headless;
     sync_engine
         .lock()
@@ -435,7 +483,9 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
         )));
 
     let api_state = Arc::new(api::ApiState {
+        documents: Default::default(),
         db: db.clone(),
+        image_archive: image_archive.clone(),
         sync_engine: sync_engine.clone(),
         settings: settings.clone(),
         identity: identity.clone(),
@@ -459,6 +509,16 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(task) = start_parent_monitor(shutdown_tx, shutdown_rx.clone()) {
         track_task(&background_tasks, task);
     }
+    {
+        let sync = sync_engine.lock().await;
+        lazy_clipboard::configure(
+            sync.lazy_offers(),
+            sync.lazy_clipboard(),
+            db.clone(),
+            settings.clone(),
+            identity.clone(),
+        );
+    }
     track_task(
         &background_tasks,
         clipboard::start_monitor(
@@ -467,6 +527,7 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
             sync_engine.clone(),
             pool.clone(),
             settings.clone(),
+            image_archive.clone(),
             shutdown_rx.clone(),
         ),
     );
@@ -519,7 +580,7 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
     track_task(
         &background_tasks,
         tauri::async_runtime::spawn(network::peer_cache_refresh_loop(
-            settings,
+            settings.clone(),
             pool.clone(),
             None,
             shutdown_rx.clone(),
@@ -527,7 +588,7 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
     );
     track_task(
         &background_tasks,
-        start_storage_monitor(db, None, shutdown_rx.clone()),
+        start_storage_monitor(db, None, settings, shutdown_rx.clone()),
     );
 
     info!("TailSync v2 headless daemon initialized successfully");
@@ -545,6 +606,7 @@ async fn run_headless_app() -> Result<(), Box<dyn std::error::Error>> {
     {
         log::warn!("Timed out while closing peer connections");
     }
+    lazy_clipboard::shutdown().await;
     stop_background_tasks(background_tasks, BACKGROUND_TASK_SHUTDOWN_TIMEOUT).await;
     info!("TailSync headless daemon stopped");
     Ok(())
@@ -572,12 +634,21 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
         false
     });
     sync::cleanup_expired_transfers();
+    probe_clipboard_helper();
 
     let mut history_db = if storage_available {
         db::HistoryDB::new()?
     } else {
         db::HistoryDB::new_unavailable()?
     };
+    if let Err(error) = tailsync_core::peer::effect_journal::recover_prepared_history(
+        &db::get_data_dir(),
+        &mut history_db,
+    ) {
+        tailsync_core::secure::set_journal_health(false);
+        tailsync_core::sync_warning::record_clipboard_unavailable();
+        log::error!("Clipboard journal recovery unavailable: {error}");
+    }
     history_db.set_storage_quota(loaded_settings.storage_quota_bytes);
     let db = Arc::new(Mutex::new(history_db));
     let db_for_classification = db.clone();
@@ -643,16 +714,27 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
     let remote_invites = Arc::new(pairing::RemotePairingInviteManager::new());
     let pending_storage_cleanup = Arc::new(Mutex::new(None));
     let settings_for_monitor = settings.clone();
+    let (image_archive, archive_task) = automatic_images::start(
+        db.clone(),
+        settings.blocking_lock().auto_save_network_images,
+        pool.clone(),
+        settings.clone(),
+        shutdown_rx.clone(),
+    );
+    track_task(&background_tasks, archive_task);
     let settings_for_server = settings.clone();
     let settings_for_iroh = settings.clone();
     let settings_for_discovery = settings.clone();
+    let settings_for_storage = settings.clone();
     let identity_for_server = identity.clone();
     let identity_for_iroh = identity.clone();
     let identity_for_discovery = identity.clone();
 
     // Start JSON API server
     let api_state = Arc::new(api::ApiState {
+        documents: Default::default(),
         db: db.clone(),
+        image_archive: image_archive.clone(),
         sync_engine: sync_engine.clone(),
         settings: settings.clone(),
         identity: identity.clone(),
@@ -703,10 +785,18 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                     db_for_setup.clone(),
                     settings.clone(),
                 )));
+                lazy_clipboard::configure(
+                    sync.lazy_offers(),
+                    sync.lazy_clipboard(),
+                    db_for_setup.clone(),
+                    settings.clone(),
+                    identity.clone(),
+                );
             }
 
             let state = AppState {
                 db: db_for_setup.clone(),
+                image_archive: image_archive.clone(),
                 sync_engine: sync_for_setup.clone(),
                 settings,
                 identity,
@@ -717,6 +807,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                 pending_storage_cleanup,
             };
             app.manage(state);
+            app.manage(tailsync_runtime::document_preview::DocumentSession::default());
 
             // Start clipboard monitor (file → text → image)
             let clipboard_task = clipboard::start_monitor(
@@ -725,6 +816,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                 sync_for_setup.clone(),
                 pool_for_setup.clone(),
                 settings_for_monitor,
+                image_archive.clone(),
                 shutdown_for_setup.clone(),
             );
             track_task(&tasks_for_setup, clipboard_task);
@@ -786,6 +878,7 @@ fn run_app() -> Result<(), Box<dyn std::error::Error>> {
                 start_storage_monitor(
                     db_for_storage_monitor,
                     Some(handle.clone()),
+                    settings_for_storage,
                     shutdown_for_setup.clone(),
                 ),
             );

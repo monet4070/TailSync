@@ -1,7 +1,13 @@
 use super::*;
 
-fn parse_settings_json(settings_json: &str) -> Result<crate::crypto::Settings, CommandError> {
-    serde_json::from_str(settings_json).map_err(|_| {
+/// Parse a window's field intents. Whole `get_settings` snapshots and
+/// server-owned fields are rejected with the fixed request-error envelope, so a
+/// window can only change the fields it names.
+fn parse_settings_patch(settings_json: &str) -> Result<crate::crypto::SettingsPatch, CommandError> {
+    let value: serde_json::Value = serde_json::from_str(settings_json).map_err(|_| {
+        CommandError::code(tailsync_runtime::contracts::StableErrorCode::InvalidArgument)
+    })?;
+    crate::crypto::SettingsPatch::from_json_value(value).map_err(|_| {
         CommandError::code(tailsync_runtime::contracts::StableErrorCode::InvalidArgument)
     })
 }
@@ -98,47 +104,56 @@ pub async fn get_settings(
     Ok(settings.clone())
 }
 
-/// Update settings
+/// Update the editable settings fields and return the committed snapshot.
+///
+/// Shortcuts stay on their dedicated commands: the patch cannot name them, so
+/// an ordinary save never re-registers a global shortcut.
 #[command]
 pub async fn update_settings(
     app: tauri::AppHandle,
     state: State<'_, AppState>,
     settings_json: String,
-) -> Result<(), CommandError> {
-    let requested_settings = parse_settings_json(&settings_json)?;
-    let apply_shortcut_transaction =
-        |previous: &crate::crypto::Settings, new_settings: &crate::crypto::Settings| {
-            let register = |candidate: &crate::crypto::Settings| {
-                install_global_shortcuts(
-                    &app,
-                    &candidate.sync_shortcut,
-                    &candidate.history_shortcut,
-                )
-            };
-            apply_shortcut_change(previous, new_settings, register, || {
-                new_settings.save().map_err(|error| error.to_string())
-            })
-        };
-    let outcome = crate::crypto::apply_settings_update(
+) -> Result<crate::crypto::Settings, CommandError> {
+    let patch = parse_settings_patch(&settings_json)?;
+    let outcome = crate::crypto::apply_settings_patch(
         &state.settings,
         &state.db,
-        requested_settings,
-        &|settings: &crate::crypto::Settings| settings.save().map_err(|error| error.to_string()),
-        Some(&apply_shortcut_transaction),
+        patch,
+        &|settings: &crate::crypto::Settings| {
+            if crate::wpf_bridge::isolated() {
+                // Acceptance exercises the real persistent patch without
+                // enabling network image archiving in the user's environment.
+                settings.save().map_err(|error| error.to_string())
+            } else {
+                crate::automatic_images::persist(settings, &state.image_archive)
+            }
+        },
     )
     .await
     .map_err(|error| error.to_string())?;
     if outcome.mode_changed {
         state.pool.lock().await.disconnect_all();
-        network::clear_peer_cache().await;
+        state.pairing.cancel_manual_lan_if_disallowed().await;
+        network::clear_peer_cache_for_mode(&outcome.connection_mode).await;
         network::refresh_iroh_for_mode(&outcome.connection_mode).await;
     }
-    Ok(())
+    if let Err(error) = app.emit("settings-changed", ()) {
+        log::warn!("Could not notify settings windows: {error}");
+    }
+    Ok(outcome.persisted)
 }
 
 /// Open the history window
 #[command]
 pub async fn open_history_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "open", "history") {
+        return Ok(());
+    }
+    crate::window_lifecycle::capture_history_foreground_for_open(&app);
+    open_history_window_captured(app).await
+}
+
+async fn open_history_window_captured(app: tauri::AppHandle) -> Result<(), CommandError> {
     use tauri::Manager;
 
     crate::window_lifecycle::mark_window_open(&app, crate::window_lifecycle::HISTORY_WINDOW_LABEL);
@@ -146,6 +161,9 @@ pub async fn open_history_window(app: tauri::AppHandle) -> Result<(), CommandErr
     // Check if window already exists
     if let Some(window) = app.get_webview_window(crate::window_lifecycle::HISTORY_WINDOW_LABEL) {
         crate::window_lifecycle::restore_and_focus_window(&window)?;
+        window
+            .emit("tailsync://history-open", ())
+            .map_err(|error| error.to_string())?;
         return Ok(());
     }
 
@@ -178,19 +196,21 @@ pub async fn open_history_window(app: tauri::AppHandle) -> Result<(), CommandErr
 /// or hidden history window is restored and focused; a focused visible one is
 /// hidden and enters the normal transient-window release path.
 pub(crate) async fn toggle_history_window(app: tauri::AppHandle) -> Result<(), String> {
+    if crate::wpf_bridge::navigate(&app, "toggle", "history") {
+        return Ok(());
+    }
     use tauri::Manager;
 
     if let Some(window) = app.get_webview_window(crate::window_lifecycle::HISTORY_WINDOW_LABEL) {
         let visible = window.is_visible().map_err(|error| error.to_string())?;
         let focused = window.is_focused().map_err(|error| error.to_string())?;
         if visible && focused {
-            return crate::window_lifecycle::hide_then_release_window(
-                app,
-                crate::window_lifecycle::HISTORY_WINDOW_LABEL,
-            );
+            return close_history_window(app)
+                .await
+                .map_err(|error| error.to_string());
         }
     }
-    open_history_window(app)
+    open_history_window_captured(app)
         .await
         .map_err(|error| error.to_string())
 }
@@ -198,6 +218,9 @@ pub(crate) async fn toggle_history_window(app: tauri::AppHandle) -> Result<(), S
 /// Open the favorites window that shares the history row interaction model.
 #[command]
 pub async fn open_favorites_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "open", "favorites") {
+        return Ok(());
+    }
     use tauri::Manager;
 
     crate::window_lifecycle::mark_window_open(
@@ -233,6 +256,9 @@ pub async fn open_favorites_window(app: tauri::AppHandle) -> Result<(), CommandE
 /// Open the settings window
 #[command]
 pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "open", "settings") {
+        return Ok(());
+    }
     use tauri::Manager;
 
     crate::window_lifecycle::mark_window_open(&app, crate::window_lifecycle::SETTINGS_WINDOW_LABEL);
@@ -267,6 +293,22 @@ pub async fn open_settings_window(app: tauri::AppHandle) -> Result<(), CommandEr
 /// Open the connections and devices window
 #[command]
 pub async fn open_connections_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    open_connections_window_impl(app, false).await
+}
+
+pub(crate) async fn open_connections_window_for_tour(
+    app: tauri::AppHandle,
+) -> Result<(), CommandError> {
+    open_connections_window_impl(app, true).await
+}
+
+async fn open_connections_window_impl(
+    app: tauri::AppHandle,
+    tour: bool,
+) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, if tour { "tour" } else { "open" }, "connections") {
+        return Ok(());
+    }
     use tauri::Manager;
 
     crate::window_lifecycle::mark_window_open(
@@ -284,7 +326,14 @@ pub async fn open_connections_window(app: tauri::AppHandle) -> Result<(), Comman
         crate::window_lifecycle::configure_transparent_window(tauri::WebviewWindowBuilder::new(
             &app,
             crate::window_lifecycle::CONNECTIONS_WINDOW_LABEL,
-            tauri::WebviewUrl::App("connections.html".into()),
+            tauri::WebviewUrl::App(
+                if tour {
+                    "connections.html?tour=start"
+                } else {
+                    "connections.html"
+                }
+                .into(),
+            ),
         ))
         .title("TailSync - Devices & Connections")
         .inner_size(540.0, 720.0)
@@ -303,7 +352,21 @@ pub async fn open_connections_window(app: tauri::AppHandle) -> Result<(), Comman
 }
 
 #[command]
-pub fn close_history_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+pub async fn close_history_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "close", "history") {
+        return Ok(());
+    }
+    if app
+        .try_state::<crate::preview_window::PreviewWindowController>()
+        .is_some()
+    {
+        crate::preview_window::close_preview_window(
+            app.clone(),
+            Some(crate::preview_window::PreviewWindowOwner::History),
+        )
+        .await?;
+    }
+    crate::window_lifecycle::return_history_foreground(&app);
     crate::window_lifecycle::hide_then_release_window(
         app,
         crate::window_lifecycle::HISTORY_WINDOW_LABEL,
@@ -312,7 +375,20 @@ pub fn close_history_window(app: tauri::AppHandle) -> Result<(), CommandError> {
 }
 
 #[command]
-pub fn close_favorites_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+pub async fn close_favorites_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "close", "favorites") {
+        return Ok(());
+    }
+    if app
+        .try_state::<crate::preview_window::PreviewWindowController>()
+        .is_some()
+    {
+        crate::preview_window::close_preview_window(
+            app.clone(),
+            Some(crate::preview_window::PreviewWindowOwner::Favorites),
+        )
+        .await?;
+    }
     crate::window_lifecycle::hide_then_release_window(
         app,
         crate::window_lifecycle::FAVORITES_WINDOW_LABEL,
@@ -322,6 +398,9 @@ pub fn close_favorites_window(app: tauri::AppHandle) -> Result<(), CommandError>
 
 #[command]
 pub fn close_settings_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "close", "settings") {
+        return Ok(());
+    }
     crate::window_lifecycle::hide_then_release_window(
         app,
         crate::window_lifecycle::SETTINGS_WINDOW_LABEL,
@@ -331,6 +410,9 @@ pub fn close_settings_window(app: tauri::AppHandle) -> Result<(), CommandError> 
 
 #[command]
 pub fn close_connections_window(app: tauri::AppHandle) -> Result<(), CommandError> {
+    if crate::wpf_bridge::navigate(&app, "close", "connections") {
+        return Ok(());
+    }
     crate::window_lifecycle::hide_then_release_window(
         app,
         crate::window_lifecycle::CONNECTIONS_WINDOW_LABEL,
@@ -342,10 +424,42 @@ pub fn close_connections_window(app: tauri::AppHandle) -> Result<(), CommandErro
 mod stable_input_error_tests {
     #[test]
     fn malformed_settings_are_invalid_arguments() {
-        let error = super::parse_settings_json("{").unwrap_err();
+        let error = super::parse_settings_patch("{").unwrap_err();
         assert_eq!(
             error.envelope().code,
             tailsync_runtime::contracts::StableErrorCode::InvalidArgument
         );
+    }
+
+    #[test]
+    fn window_patches_reject_whole_snapshots_and_owned_fields() {
+        for input in [
+            r#"{"enabled_peers":{"peer":false}}"#,
+            r#"{"sync_enabled":true}"#,
+            r#"{"sync_shortcut":"Control+Shift+Z"}"#,
+            r#"{"history_shortcut":"Control+Shift+Z"}"#,
+            r#"{"storage_root":"/tmp"}"#,
+            r#"{"trusted_peer_keys":{"peer":"key"}}"#,
+            r#"{"paired_peer_endpoints":{"peer":"1.2.3.4"}}"#,
+            r#"{"trusted_peer_addresses":{"peer":{"lan":"1.2.3.4"}}}"#,
+        ] {
+            let error = super::parse_settings_patch(input).unwrap_err();
+            assert_eq!(
+                error.envelope().code,
+                tailsync_runtime::contracts::StableErrorCode::InvalidArgument,
+                "{input} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn window_patches_accept_only_the_editable_fields() {
+        let patch = super::parse_settings_patch(
+            r#"{"history_limit":250,"connection_mode":"lan_only","auto_save_network_images":true}"#,
+        )
+        .unwrap();
+        assert_eq!(patch.history_limit, Some(250));
+        assert_eq!(patch.connection_mode.as_deref(), Some("lan_only"));
+        assert_eq!(patch.auto_save_network_images, Some(true));
     }
 }

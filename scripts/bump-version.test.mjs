@@ -16,7 +16,7 @@ function fixture(version = '2.1.0') {
       '',
       `[![Version](https://img.shields.io/badge/Version-v${version}-D5684B)](https://github.com/monet4070/TailSync/tree/v${version})`,
       '',
-      `> TailSync ${version} is under active development.`,
+      `> TailSync ${version} ships as a Community Release.`,
       '',
       `The current product version is ${version}, and the database schema is v11.`,
       '',
@@ -26,7 +26,7 @@ function fixture(version = '2.1.0') {
       '',
       `[![Version](https://img.shields.io/badge/Version-v${version}-D5684B)](https://github.com/monet4070/TailSync/tree/v${version})`,
       '',
-      `> TailSync ${version} 目前处于积极开发阶段。`,
+      `> TailSync ${version} 采用 Community Release 发行。`,
       '',
       `当前产品版本为 ${version}，数据库 schema 为 v11。`,
       '',
@@ -202,6 +202,56 @@ test('verify rejects a duplicated doc version marker', () => {
     const original = readFileSync(guide, 'utf8');
     writeFileSync(guide, `${original}\n${original}`);
     assert.throws(() => verifyRepositoryVersions(root, '2.2.0'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('bump preserves independent protocol and conditional schema descriptions', () => {
+  const root = fixture('2.1.0');
+  try {
+    const readme = join(root, 'README.md');
+    writeFileSync(
+      readme,
+      readFileSync(readme, 'utf8').replace(
+        'The current product version is 2.1.0, and the database schema is v11.',
+        'The current product version is 2.1.0, and the default database schema is v11 (opt-in composite clipboard permits v13 migration).',
+      ),
+    );
+    const readmeZh = join(root, 'README.zh-CN.md');
+    writeFileSync(
+      readmeZh,
+      readFileSync(readmeZh, 'utf8').replace(
+        '当前产品版本为 2.1.0，数据库 schema 为 v11。',
+        '当前产品版本为 2.1.0。复合剪贴板的版本分别管理：main history 条件 v11/v12/v13。',
+      ),
+    );
+    const context = join(root, 'CONTEXT.md');
+    writeFileSync(
+      context,
+      '产品版本 2.1.0。复合剪贴板的版本分别管理：main history 条件 v11/v12/v13。详见 `README.md`。\n',
+    );
+    const guide = join(root, 'docs/USER_GUIDE.zh-CN.md');
+    const suffix = '；身份/基础兼容 v4，数据帧 v4/v5，条件 schema v11/v12/v13。\n';
+    writeFileSync(guide, '> 适用版本：TailSync 2.1.0' + suffix);
+
+    bumpRepositoryVersions(root, '2.2.0');
+
+    assert.match(
+      readFileSync(readme, 'utf8'),
+      /The current product version is 2\.2\.0, and the default database schema is v11 \(opt-in composite clipboard permits v13 migration\)\./,
+    );
+    assert.match(
+      readFileSync(readmeZh, 'utf8'),
+      /当前产品版本为 2\.2\.0。复合剪贴板的版本分别管理：main history 条件 v11\/v12\/v13。/,
+    );
+    assert.equal(
+      readFileSync(context, 'utf8'),
+      '产品版本 2.2.0。复合剪贴板的版本分别管理：main history 条件 v11/v12/v13。详见 `README.md`。\n',
+    );
+    assert.equal(readFileSync(guide, 'utf8'), '> 适用版本：TailSync 2.2.0' + suffix);
+    assert.equal(verifyRepositoryVersions(root, '2.2.0'), 'stable');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

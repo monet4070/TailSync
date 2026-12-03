@@ -13,6 +13,18 @@ static TRANSPARENT_TRAY_RGBA: [u8; 32 * 32 * 4] = [0; 32 * 32 * 4];
 
 #[cfg(not(target_os = "macos"))]
 fn request_shutdown<R: Runtime>(app: &AppHandle<R>) {
+    if crate::wpf_bridge::navigate(app, "quit", "") {
+        // Let WPF close its windows and acknowledge shutdown before the backend
+        // exits, so a deliberate tray quit is never reported as a transport fault.
+        if let Some(state) = app.try_state::<crate::AppState>() {
+            let shutdown = state.shutdown.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                let _ = shutdown.send(true);
+            });
+        }
+        return;
+    }
     if let Some(state) = app.try_state::<crate::AppState>() {
         let _ = state.shutdown.send(true);
     } else {
@@ -136,6 +148,17 @@ fn build_tray_menu<R: Runtime>(
     let connections =
         MenuItem::with_id(app, "connections", labels.connections, true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", labels.settings, true, None::<&str>)?;
+    let audio = MenuItem::with_id(
+        app,
+        "audio",
+        if state.language == "zh-CN" {
+            "声音接力"
+        } else {
+            "Audio Relay"
+        },
+        crate::wpf_bridge::active(),
+        None::<&str>,
+    )?;
     let sync = MenuItem::with_id(
         app,
         "sync_toggle",
@@ -204,6 +227,7 @@ fn build_tray_menu<R: Runtime>(
                         &progress_separator,
                         &sync,
                         &show,
+                        &audio,
                         &connections,
                         &settings,
                         &separator,
@@ -220,6 +244,7 @@ fn build_tray_menu<R: Runtime>(
                         &progress_separator,
                         &sync,
                         &show,
+                        &audio,
                         &connections,
                         &settings,
                         &separator,
@@ -237,6 +262,7 @@ fn build_tray_menu<R: Runtime>(
                         &warning_separator,
                         &sync,
                         &show,
+                        &audio,
                         &connections,
                         &settings,
                         &separator,
@@ -251,7 +277,15 @@ fn build_tray_menu<R: Runtime>(
             (
                 Menu::with_items(
                     app,
-                    &[&sync, &show, &connections, &settings, &separator, &quit],
+                    &[
+                        &sync,
+                        &show,
+                        &audio,
+                        &connections,
+                        &settings,
+                        &separator,
+                        &quit,
+                    ],
                 )?,
                 None,
                 None,
@@ -454,6 +488,9 @@ fn create_tauri_tray(app: &AppHandle) -> Result<BuiltTrayMenu<tauri::Wry>, Strin
                     let _ = crate::commands::open_history_window(h).await;
                 });
             }
+            "audio" => {
+                crate::wpf_bridge::navigate(app, "open", "audio");
+            }
             "connections" => {
                 let h = app.clone();
                 tauri::async_runtime::spawn(async move {
@@ -498,7 +535,7 @@ fn create_tauri_tray(app: &AppHandle) -> Result<BuiltTrayMenu<tauri::Wry>, Strin
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
-                button_state: MouseButtonState::Down,
+                button_state: MouseButtonState::Up,
                 ..
             } = event
             {

@@ -1,0 +1,20 @@
+{
+  "packages": [
+    {
+      "file": "TailSync-Audio-Network-Windows-x64.zip",
+      "bytes": 125137493,
+      "sha256": "e29f2093f313fdc76742f17278436069646a5d58e08b23f771f7e75804449517",
+      "entries": 501
+    },
+    {
+      "file": "TailSync-Audio-Network-macOS-arm64.zip",
+      "bytes": 17540793,
+      "sha256": "a40460ba9202e422f8de3e52b8babc8fce98bb6d28f04a047d04f8c1812270df",
+      "entries": 42
+    }
+  ],
+  "checks": [
+    "complete_components",
+    "no_diagnostic_or_identity_files"
+  ]
+}

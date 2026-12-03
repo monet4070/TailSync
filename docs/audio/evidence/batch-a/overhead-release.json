@@ -1,0 +1,89 @@
+{
+  "profile": "release",
+  "queue_records": 512,
+  "record_bytes": 552,
+  "rounds": [
+    {
+      "media_single_core_percent": 0.19343629227567452,
+      "mode": "off",
+      "process_single_core_percent": 0.19343629227567452,
+      "round": 1,
+      "seconds": 1.996006,
+      "tick_gap_max_ms": 6.421,
+      "tick_gap_p99_ms": 6.005
+    },
+    {
+      "media_single_core_percent": 0.16647295753762298,
+      "mode": "summary",
+      "process_single_core_percent": 0.17639220086968718,
+      "round": 1,
+      "seconds": 1.99612,
+      "tick_gap_max_ms": 6.255,
+      "tick_gap_p99_ms": 5.774
+    },
+    {
+      "media_single_core_percent": 0.18084912924400556,
+      "mode": "detail",
+      "process_single_core_percent": 0.3330429393945011,
+      "round": 1,
+      "seconds": 1.996139,
+      "tick_gap_max_ms": 6.255,
+      "tick_gap_p99_ms": 6.08
+    },
+    {
+      "media_single_core_percent": 0.14594166441633605,
+      "mode": "off",
+      "process_single_core_percent": 0.14584146416613603,
+      "round": 2,
+      "seconds": 1.996003,
+      "tick_gap_max_ms": 11.012,
+      "tick_gap_p99_ms": 6.196
+    },
+    {
+      "media_single_core_percent": 0.12488653509747462,
+      "mode": "summary",
+      "process_single_core_percent": 0.13575712399284245,
+      "round": 2,
+      "seconds": 1.996212,
+      "tick_gap_max_ms": 6.257,
+      "tick_gap_p99_ms": 6.033
+    },
+    {
+      "media_single_core_percent": 0.1288007105831501,
+      "mode": "detail",
+      "process_single_core_percent": 0.2784419873283346,
+      "round": 2,
+      "seconds": 1.996107,
+      "tick_gap_max_ms": 6.26,
+      "tick_gap_p99_ms": 5.909
+    },
+    {
+      "media_single_core_percent": 0.11392739908858081,
+      "mode": "off",
+      "process_single_core_percent": 0.11382719908938241,
+      "round": 3,
+      "seconds": 1.996008,
+      "tick_gap_max_ms": 6.259,
+      "tick_gap_p99_ms": 5.865
+    },
+    {
+      "media_single_core_percent": 0.21068407707250317,
+      "mode": "summary",
+      "process_single_core_percent": 0.23222334315457077,
+      "round": 3,
+      "seconds": 1.996354,
+      "tick_gap_max_ms": 6.256,
+      "tick_gap_p99_ms": 6.134
+    },
+    {
+      "media_single_core_percent": 0.3154819063763111,
+      "mode": "detail",
+      "process_single_core_percent": 0.6795033439178565,
+      "round": 3,
+      "seconds": 1.996311,
+      "tick_gap_max_ms": 6.264,
+      "tick_gap_p99_ms": 6.018
+    }
+  ],
+  "scope": "paced offline recorder only; real temp-file writes, no codec load, device, network or audibility acceptance"
+}

@@ -4,11 +4,13 @@ use std::io;
 use std::path::Path;
 use std::pin::Pin;
 use std::str::FromStr;
-use std::sync::{Mutex as StdMutex, OnceLock};
+use std::sync::{Arc, Mutex as StdMutex, OnceLock};
 use std::task::{Context, Poll};
 use std::time::Duration;
 
-use iroh::endpoint::{presets, Connection, RecvStream, SendStream};
+use iroh::endpoint::{
+    presets, ConnectError, ConnectWithOptsError, Connection, RecvStream, SendStream,
+};
 use iroh::{Endpoint, EndpointAddr, EndpointId, SecretKey};
 use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::sync::{Mutex, Notify};
@@ -18,6 +20,8 @@ use crate::identity::{
     persist_protected_bytes_create_only, read_protected_bytes, CreateOutcome, IdentityError,
 };
 use crate::peer::types::{ConnectionInterface, ConnectionMode};
+
+mod recovery;
 
 pub const ALPN: &[u8] = b"tailsync/4";
 pub const RTT_ALPN: &[u8] = b"tailsync/4/rtt";
@@ -50,12 +54,14 @@ pub fn persistent_endpoint_id() -> Result<String, String> {
 #[derive(Clone, Debug)]
 pub struct IrohEndpoint {
     endpoint: Endpoint,
+    activity: Arc<StdMutex<recovery::EndpointActivity>>,
 }
 
 #[derive(Default)]
 struct EndpointState {
     endpoint: Option<IrohEndpoint>,
     generation: u64,
+    recovery: recovery::RecoveryPolicy,
 }
 
 /// Owns the process-local lifecycle state for the long-lived Iroh endpoint.
@@ -70,6 +76,7 @@ pub struct IrohEndpointRegistry {
     local_endpoint_id: StdMutex<Option<String>>,
     rtt_capable_endpoints: StdMutex<VecDeque<String>>,
     mode_changed: Notify,
+    health_requested: Notify,
 }
 
 impl Default for IrohEndpointRegistry {
@@ -79,6 +86,7 @@ impl Default for IrohEndpointRegistry {
             local_endpoint_id: StdMutex::new(None),
             rtt_capable_endpoints: StdMutex::new(VecDeque::new()),
             mode_changed: Notify::new(),
+            health_requested: Notify::new(),
         }
     }
 }
@@ -149,6 +157,7 @@ impl IrohEndpointRegistry {
         state.generation = state.generation.wrapping_add(1);
         let generation = state.generation;
         state.endpoint = Some(endpoint.clone());
+        state.recovery.started(tokio::time::Instant::now());
         *self
             .local_endpoint_id
             .lock()
@@ -162,34 +171,20 @@ impl IrohEndpointRegistry {
     }
 
     pub async fn invalidate_endpoint(&self, generation: u64) {
-        let endpoint = {
-            let mut state = self.state.lock().await;
-            if state.generation != generation {
-                return;
-            }
-            state.generation = state.generation.wrapping_add(1);
-            state.endpoint.take()
-        };
-        *self
-            .local_endpoint_id
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-        if let Some(endpoint) = endpoint {
+        let mut state = self.state.lock().await;
+        if state.generation != generation {
+            return;
+        }
+        state.generation = state.generation.wrapping_add(1);
+        if let Some(endpoint) = state.endpoint.take() {
             endpoint.close().await;
         }
     }
 
     pub async fn close_endpoint(&self) {
-        let endpoint = {
-            let mut state = self.state.lock().await;
-            state.generation = state.generation.wrapping_add(1);
-            state.endpoint.take()
-        };
-        *self
-            .local_endpoint_id
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
-        if let Some(endpoint) = endpoint {
+        let mut state = self.state.lock().await;
+        state.generation = state.generation.wrapping_add(1);
+        if let Some(endpoint) = state.endpoint.take() {
             endpoint.close().await;
             log::info!("Iroh endpoint stopped");
         }
@@ -211,7 +206,16 @@ impl IrohEndpointRegistry {
 
 pub struct AcceptedConnection {
     connection: Connection,
+    lease: recovery::EndpointLease,
     pub remote_endpoint_id: String,
+}
+
+/// Keep accepting new peers while this peer completes its QUIC handshake.
+/// Waiting for an incoming packet is cancellation safe; completing its
+/// handshake must be owned by a task, independently of listener housekeeping.
+pub struct IncomingConnection {
+    incoming: iroh::endpoint::Incoming,
+    lease: recovery::EndpointLease,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,10 +230,12 @@ pub struct IrohBiStream {
     recv: RecvStream,
     connection: Connection,
     shutdown_state: ShutdownState,
+    _lease: recovery::EndpointLease,
 }
 
 pub struct IrohRttProbe {
     connection: Connection,
+    _lease: recovery::EndpointLease,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -257,6 +263,20 @@ pub struct RttSample {
 }
 
 impl IrohEndpoint {
+    /// Isolated acceptance harness only: no persistent Iroh key or app storage.
+    #[cfg(any(test, feature = "test-support"))]
+    pub async fn ephemeral_for_test() -> Result<Self, String> {
+        Endpoint::builder(presets::N0)
+            .portmapper_config(iroh::endpoint::PortmapperConfig::Disabled)
+            .alpns(vec![ALPN.to_vec(), RTT_ALPN.to_vec(), INVITE_ALPN.to_vec()])
+            .bind()
+            .await
+            .map(|endpoint| Self {
+                endpoint,
+                activity: Arc::default(),
+            })
+            .map_err(|error| error.to_string())
+    }
     pub async fn bind() -> Result<Self, String> {
         let secret_key = load_or_recover_secret_key(&identity_path())
             .map_err(|error| format!("Could not load Iroh identity: {error}"))?;
@@ -266,11 +286,20 @@ impl IrohEndpoint {
             .bind()
             .await
             .map_err(|error| format!("Could not start Iroh endpoint: {error}"))?;
-        Ok(Self { endpoint })
+        Ok(Self {
+            endpoint,
+            activity: Arc::default(),
+        })
     }
 
     pub fn endpoint_id(&self) -> String {
         self.endpoint.id().to_string()
+    }
+
+    /// Remote endpoint-only invites depend on relay/discovery publication.
+    /// Binding a UDP socket alone does not make a fresh endpoint reachable.
+    pub async fn wait_online(&self) {
+        self.endpoint.online().await;
     }
 
     pub async fn connect(&self, endpoint_id: &str) -> Result<IrohBiStream, String> {
@@ -288,16 +317,31 @@ impl IrohEndpoint {
         endpoint_addr: EndpointAddr,
         alpn: &[u8],
     ) -> Result<IrohBiStream, String> {
-        let connection = self
-            .endpoint
-            .connect(endpoint_addr, alpn)
-            .await
-            .map_err(|error| format!("Iroh connection failed: {error}"))?;
+        let lease = recovery::EndpointLease::acquire(&self.activity)?;
+        // A newly published endpoint can become relay-online before its signed
+        // addressing record is visible to lookup services. Retry only that
+        // typed pre-connect condition; handshake/authentication failures and
+        // established streams are never replayed here.
+        let mut attempt = 0;
+        let delays = [250, 500, 1000, 1500];
+        let connection = loop {
+            match self.endpoint.connect(endpoint_addr.clone(), alpn).await {
+                Ok(connection) => break connection,
+                Err(ConnectError::Connect {
+                    source: ConnectWithOptsError::NoAddress { .. },
+                    ..
+                }) if attempt < delays.len() => {
+                    tokio::time::sleep(Duration::from_millis(delays[attempt])).await;
+                    attempt += 1;
+                }
+                Err(error) => return Err(format!("Iroh connection failed: {error}")),
+            }
+        };
         let (send, recv) = connection
             .open_bi()
             .await
             .map_err(|error| format!("Could not open Iroh stream: {error}"))?;
-        Ok(IrohBiStream::new(send, recv, connection))
+        Ok(IrohBiStream::new(send, recv, connection, lease))
     }
 
     pub async fn connect_invite(&self, endpoint_id: &str) -> Result<IrohBiStream, String> {
@@ -310,30 +354,44 @@ impl IrohEndpoint {
     pub async fn connect_rtt(&self, endpoint_id: &str) -> Result<IrohRttProbe, String> {
         let endpoint_id = EndpointId::from_str(&canonical_endpoint_id(endpoint_id)?)
             .map_err(|error| format!("Invalid Iroh endpoint ID: {error}"))?;
-        connect_rtt_from(&self.endpoint, endpoint_id.into()).await
+        connect_rtt_from(self, endpoint_id.into()).await
     }
 
     #[cfg(test)]
     async fn connect_rtt_addr(&self, endpoint_addr: EndpointAddr) -> Result<IrohRttProbe, String> {
-        connect_rtt_from(&self.endpoint, endpoint_addr).await
+        connect_rtt_from(self, endpoint_addr).await
     }
 
     pub async fn accept(&self) -> Result<Option<AcceptedConnection>, String> {
-        let Some(incoming) = self.endpoint.accept().await else {
+        let Some(incoming) = self.accept_incoming().await else {
             return Ok(None);
         };
-        let connection = incoming
-            .await
-            .map_err(|error| format!("Could not accept Iroh connection: {error}"))?;
-        let remote_endpoint_id = connection.remote_id().to_string();
-        Ok(Some(AcceptedConnection {
-            connection,
-            remote_endpoint_id,
-        }))
+        incoming.accept().await.map(Some)
+    }
+
+    pub async fn accept_incoming(&self) -> Option<IncomingConnection> {
+        let incoming = self.endpoint.accept().await?;
+        let lease = recovery::EndpointLease::acquire(&self.activity).ok()?;
+        Some(IncomingConnection { incoming, lease })
     }
 
     pub async fn close(&self) {
         self.endpoint.close().await;
+    }
+}
+
+impl IncomingConnection {
+    pub async fn accept(self) -> Result<AcceptedConnection, String> {
+        let connection = self
+            .incoming
+            .await
+            .map_err(|error| format!("Could not accept Iroh connection: {error}"))?;
+        let remote_endpoint_id = connection.remote_id().to_string();
+        Ok(AcceptedConnection {
+            connection,
+            lease: self.lease,
+            remote_endpoint_id,
+        })
     }
 }
 
@@ -360,17 +418,23 @@ impl AcceptedConnection {
             .accept_bi()
             .await
             .map_err(|error| format!("Could not accept Iroh stream: {error}"))?;
-        Ok(IrohBiStream::new(send, recv, connection))
+        Ok(IrohBiStream::new(send, recv, connection, self.lease))
     }
 }
 
 impl IrohBiStream {
-    fn new(send: SendStream, recv: RecvStream, connection: Connection) -> Self {
+    fn new(
+        send: SendStream,
+        recv: RecvStream,
+        connection: Connection,
+        lease: recovery::EndpointLease,
+    ) -> Self {
         Self {
             send,
             recv,
             connection,
             shutdown_state: ShutdownState::Open,
+            _lease: lease,
         }
     }
 
@@ -402,14 +466,19 @@ impl Drop for IrohRttProbe {
 }
 
 async fn connect_rtt_from(
-    endpoint: &Endpoint,
+    endpoint: &IrohEndpoint,
     endpoint_addr: EndpointAddr,
 ) -> Result<IrohRttProbe, String> {
+    let lease = recovery::EndpointLease::acquire(&endpoint.activity)?;
     let connection = endpoint
+        .endpoint
         .connect(endpoint_addr, RTT_ALPN)
         .await
         .map_err(|error| format!("Iroh connection failed: {error}"))?;
-    Ok(IrohRttProbe { connection })
+    Ok(IrohRttProbe {
+        connection,
+        _lease: lease,
+    })
 }
 
 fn selected_path_metrics(connection: &Connection) -> Option<SelectedPathMetrics> {
@@ -586,7 +655,7 @@ fn archive_corrupt_identity(path: &Path) -> Result<Option<std::path::PathBuf>, I
     for _ in 0..16 {
         let archived = parent.join(format!(
             "{file_name}.corrupt-{}-{:016x}",
-            chrono::Utc::now().timestamp_millis(),
+            crate::timestamp::now_millis(),
             rand::random::<u64>()
         ));
         match std::fs::rename(path, &archived) {
@@ -677,12 +746,73 @@ mod tests {
         assert_eq!(registry.rtt_capable_endpoints.lock().unwrap().len(), 1024);
     }
 
+    // Protocol round trips retain real QUIC + Noise while excluding unrelated
+    // multi-interface routing. Network selection has its own device acceptance.
+    fn loopback_addr(endpoint: &IrohEndpoint) -> EndpointAddr {
+        let port = endpoint.endpoint.addr().ip_addrs().next().unwrap().port();
+        EndpointAddr::from_parts(
+            endpoint.endpoint.id(),
+            [iroh::TransportAddr::Ip(std::net::SocketAddr::from((
+                [127, 0, 0, 1],
+                port,
+            )))],
+        )
+    }
+
+    #[tokio::test]
+    async fn unfinished_incoming_handshake_does_not_block_the_next_peer() {
+        let server = IrohEndpoint {
+            activity: Arc::default(),
+            endpoint: Endpoint::builder(presets::Minimal)
+                .alpns(vec![ALPN.to_vec()])
+                .bind()
+                .await
+                .unwrap(),
+        };
+        let client_a = IrohEndpoint {
+            activity: Arc::default(),
+            endpoint: Endpoint::builder(presets::Minimal).bind().await.unwrap(),
+        };
+        let client_b = IrohEndpoint {
+            activity: Arc::default(),
+            endpoint: Endpoint::builder(presets::Minimal).bind().await.unwrap(),
+        };
+        let address = loopback_addr(&server);
+        let address_a = address.clone();
+        let dial_a = tokio::spawn(async move { client_a.connect_addr(address_a).await.unwrap() });
+        let first = tokio::time::timeout(Duration::from_secs(10), server.accept_incoming())
+            .await
+            .unwrap()
+            .unwrap();
+        // Leave the first peer before its server-side QUIC handshake. This
+        // used to occupy (and be cancelled inside) the listener's select!.
+        let dial_b = tokio::spawn(async move { client_b.connect_addr(address).await.unwrap() });
+        let second = tokio::time::timeout(Duration::from_secs(10), server.accept_incoming())
+            .await
+            .expect("the first peer blocked accepting a second peer")
+            .unwrap();
+        let accepted_b = tokio::time::timeout(Duration::from_secs(10), second.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let stream_b = dial_b.await.unwrap();
+        let accepted_a = tokio::time::timeout(Duration::from_secs(10), first.accept())
+            .await
+            .unwrap()
+            .unwrap();
+        let stream_a = dial_a.await.unwrap();
+        assert_ne!(accepted_a.remote_endpoint_id, accepted_b.remote_endpoint_id);
+        drop((accepted_a, accepted_b, stream_a, stream_b));
+        server.close().await;
+    }
+
     // Each accepted probe is drained before the next connection attempt. The
     // client must reuse its long-lived endpoint so repeated measurements do
     // not restart relay discovery or race a newly bound endpoint's teardown.
     #[tokio::test]
     async fn repeated_rtt_probes_reuse_the_persistent_endpoint() {
         let server = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal)
                 .alpns(vec![ALPN.to_vec(), RTT_ALPN.to_vec()])
                 .bind()
@@ -698,6 +828,7 @@ mod tests {
             )))],
         );
         let client = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal).bind().await.unwrap(),
         };
         let client_endpoint_id = client.endpoint_id();
@@ -743,6 +874,7 @@ mod tests {
     #[tokio::test]
     async fn reverse_direction_rtt_probe_does_not_close_an_existing_business_stream() {
         let mac = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal)
                 .alpns(vec![ALPN.to_vec(), RTT_ALPN.to_vec()])
                 .bind()
@@ -750,14 +882,15 @@ mod tests {
                 .unwrap(),
         };
         let windows = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal)
                 .alpns(vec![ALPN.to_vec(), RTT_ALPN.to_vec()])
                 .bind()
                 .await
                 .unwrap(),
         };
-        let mac_addr = mac.endpoint.addr();
-        let windows_addr = windows.endpoint.addr();
+        let mac_addr = loopback_addr(&mac);
+        let windows_addr = loopback_addr(&windows);
         let mac_endpoint_id = mac.endpoint_id();
         let mac_for_server = mac.clone();
         let (business_done_tx, business_done_rx) = tokio::sync::oneshot::channel();
@@ -804,20 +937,51 @@ mod tests {
 
     #[tokio::test]
     async fn pairing_completes_over_a_real_iroh_stream() {
+        tokio::time::timeout(Duration::from_secs(120), pairing_roundtrip(true))
+            .await
+            .unwrap();
+    }
+
+    // R6 retains naturally selected interface addresses, without a loopback override.
+    // Relay and two-device acceptance remain separate R7 requirements.
+    #[tokio::test]
+    async fn real_network_pairing_completes_over_a_real_iroh_stream() {
+        tokio::time::timeout(Duration::from_secs(120), pairing_roundtrip(false))
+            .await
+            .unwrap();
+    }
+
+    async fn pairing_roundtrip(use_loopback: bool) {
         let server = IrohEndpoint {
-            endpoint: Endpoint::builder(presets::Minimal)
-                .alpns(vec![ALPN.to_vec()])
-                .bind()
-                .await
-                .unwrap(),
+            activity: Arc::default(),
+            endpoint: (if use_loopback {
+                Endpoint::builder(presets::Minimal)
+            } else {
+                Endpoint::builder(presets::N0)
+            })
+            .alpns(vec![ALPN.to_vec()])
+            .bind()
+            .await
+            .unwrap(),
         };
         let client = IrohEndpoint {
-            endpoint: Endpoint::builder(presets::Minimal)
-                .alpns(vec![ALPN.to_vec()])
-                .bind()
-                .await
-                .unwrap(),
+            activity: Arc::default(),
+            endpoint: (if use_loopback {
+                Endpoint::builder(presets::Minimal)
+            } else {
+                Endpoint::builder(presets::N0)
+            })
+            .alpns(vec![ALPN.to_vec()])
+            .bind()
+            .await
+            .unwrap(),
         };
+        // N0 bind only establishes the sockets. Wait for both endpoints to
+        // register with a relay before exporting their naturally selected
+        // addresses; the surrounding roundtrip timeout bounds this wait.
+        if !use_loopback {
+            tokio::join!(server.endpoint.online(), client.endpoint.online());
+        }
         let server_endpoint_id = server.endpoint_id();
         let client_endpoint_id = client.endpoint_id();
         let server_identity = Arc::new(DeviceIdentity::generate_for_test());
@@ -827,14 +991,14 @@ mod tests {
         let server_manager = PairingManager::with_policy(
             server_settings.clone(),
             server_identity.clone(),
-            Duration::from_secs(5),
+            Duration::from_secs(120),
             5,
             false,
         );
         let client_manager = PairingManager::with_policy(
             client_settings.clone(),
             client_identity.clone(),
-            Duration::from_secs(5),
+            Duration::from_secs(120),
             5,
             false,
         );
@@ -882,7 +1046,12 @@ mod tests {
             })
         };
 
-        let stream = client.connect_addr(server.endpoint.addr()).await.unwrap();
+        let address = if use_loopback {
+            loopback_addr(&server)
+        } else {
+            server.endpoint.addr()
+        };
+        let stream = client.connect_addr(address).await.unwrap();
         let accepted = secure::connect_pairing(
             stream,
             &client_identity,
@@ -950,19 +1119,142 @@ mod tests {
             client_settings.lock().await.trusted_peer_keys.get("server"),
             Some(&server_identity.public_key_base64())
         );
+        // Pairing is usable only when each device can subsequently initiate
+        // an authenticated business connection with the persisted peer key.
+        authenticated_roundtrip(
+            &client,
+            &server,
+            &client_identity,
+            &server_identity,
+            &server_settings,
+            "client",
+            "server",
+            use_loopback,
+        )
+        .await;
+        authenticated_roundtrip(
+            &server,
+            &client,
+            &server_identity,
+            &client_identity,
+            &client_settings,
+            "server",
+            "client",
+            use_loopback,
+        )
+        .await;
         client.close().await;
         server.close().await;
     }
 
-    #[tokio::test]
-    async fn one_time_invite_completes_over_real_iroh_and_is_consumed() {
-        use crate::pairing::{
-            invite::{INVITE_ACK_ACCEPTED, INVITE_HELLO_LENGTH},
-            RemoteInviteState, RemotePairingInvite, RemotePairingInviteManager,
+    #[allow(clippy::too_many_arguments)]
+    async fn authenticated_roundtrip(
+        dialer: &IrohEndpoint,
+        listener: &IrohEndpoint,
+        dialer_identity: &DeviceIdentity,
+        listener_identity: &DeviceIdentity,
+        listener_settings: &Arc<Mutex<Settings>>,
+        dialer_name: &str,
+        listener_name: &str,
+        use_loopback: bool,
+    ) {
+        let shutdown_barrier = tokio::sync::Barrier::new(2);
+        let incoming = async {
+            let accepted = listener.accept().await.unwrap().unwrap();
+            let source = crate::peer::inbound_source::InboundSource::Iroh(
+                accepted.remote_endpoint_id.clone(),
+            );
+            let stream = accepted.accept_stream().await.unwrap();
+            let accepted = secure::accept(
+                stream,
+                listener_identity,
+                PeerIdentity {
+                    hostname: listener_name.into(),
+                    tailscale_ip: String::new(),
+                    iroh_endpoint_id: Some(listener.endpoint_id()),
+                },
+            )
+            .await
+            .unwrap();
+            assert_eq!(accepted.purpose, HandshakePurpose::Connection);
+            assert!(crate::peer::admission::peer_is_allowed(
+                &*listener_settings.lock().await,
+                &accepted.peer_identity.hostname,
+                &accepted.remote_public_key,
+                &source,
+            ));
+            let mut connection = accepted.connection;
+            secure::write_ready(&mut connection).await.unwrap();
+            let heartbeat = connection.read_frame().await.unwrap();
+            assert_eq!(heartbeat.command, crate::protocol::Command::Heartbeat);
+            connection
+                .write_frame(
+                    &crate::protocol::Frame::try_new(
+                        crate::protocol::Command::HeartbeatAck,
+                        0,
+                        heartbeat.sequence,
+                        Vec::new(),
+                    )
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+            connection.shutdown().await.unwrap();
+            shutdown_barrier.wait().await;
         };
+        let outgoing = async {
+            let address = if use_loopback {
+                loopback_addr(listener)
+            } else {
+                listener.endpoint.addr()
+            };
+            let stream = dialer.connect_addr(address).await.unwrap();
+            let mut connection = secure::connect(
+                stream,
+                dialer_identity,
+                PeerIdentity {
+                    hostname: dialer_name.into(),
+                    tailscale_ip: String::new(),
+                    iroh_endpoint_id: Some(dialer.endpoint_id()),
+                },
+                listener_name,
+                listener_identity.public_key(),
+            )
+            .await
+            .unwrap();
+            connection
+                .write_frame(
+                    &crate::protocol::Frame::try_new(
+                        crate::protocol::Command::Heartbeat,
+                        0,
+                        7,
+                        Vec::new(),
+                    )
+                    .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(
+                connection.read_frame().await.unwrap().command,
+                crate::protocol::Command::HeartbeatAck
+            );
+            connection.shutdown().await.unwrap();
+            shutdown_barrier.wait().await;
+        };
+        tokio::time::timeout(Duration::from_secs(15), async {
+            tokio::join!(incoming, outgoing);
+        })
+        .await
+        .expect("paired peers must authenticate and exchange a heartbeat in both directions");
+    }
+
+    #[tokio::test]
+    async fn invite_rejection_is_delivered_before_the_responder_stream_is_dropped() {
+        use crate::pairing::invite::{INVITE_ACK_REJECTED, INVITE_HELLO_LENGTH};
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
         let server = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal)
                 .alpns(vec![INVITE_ALPN.to_vec()])
                 .bind()
@@ -970,8 +1262,96 @@ mod tests {
                 .unwrap(),
         };
         let client = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal).bind().await.unwrap(),
         };
+        let server_address = loopback_addr(&server);
+        let responder = {
+            let server = server.clone();
+            tokio::spawn(async move {
+                let accepted = server.accept().await.unwrap().unwrap();
+                let mut stream = accepted.accept_stream().await.unwrap();
+                let mut hello = [0_u8; INVITE_HELLO_LENGTH];
+                stream.read_exact(&mut hello).await.unwrap();
+                crate::pairing::invite::reject_invite(&mut stream)
+                    .await
+                    .unwrap();
+            })
+        };
+        let mut stream = client
+            .connect_addr_with_alpn(server_address, INVITE_ALPN)
+            .await
+            .unwrap();
+        stream.write_all(&[0; INVITE_HELLO_LENGTH]).await.unwrap();
+        stream.flush().await.unwrap();
+        responder.await.unwrap();
+        tokio::time::sleep(Duration::from_millis(30)).await;
+        let mut acknowledgement = [0_u8; 1];
+        let received = tokio::time::timeout(
+            Duration::from_secs(2),
+            stream.read_exact(&mut acknowledgement),
+        )
+        .await;
+        client.close().await;
+        server.close().await;
+        received
+            .expect("the responder must finish sending the rejection")
+            .expect("the peer must receive the rejection instead of a connection error");
+        assert_eq!(acknowledgement[0], INVITE_ACK_REJECTED);
+    }
+
+    #[tokio::test]
+    async fn one_time_invite_completes_over_real_iroh_and_is_consumed() {
+        tokio::time::timeout(Duration::from_secs(120), invite_roundtrip(true))
+            .await
+            .unwrap();
+    }
+
+    // R6 retains naturally selected interface addresses, without a loopback override.
+    // Relay and two-device acceptance remain separate R7 requirements.
+    #[tokio::test]
+    async fn real_network_one_time_invite_completes_over_real_iroh_and_is_consumed() {
+        tokio::time::timeout(Duration::from_secs(120), invite_roundtrip(false))
+            .await
+            .unwrap();
+    }
+
+    async fn invite_roundtrip(use_loopback: bool) {
+        use crate::pairing::{
+            invite::{INVITE_ACK_ACCEPTED, INVITE_HELLO_LENGTH},
+            RemoteInviteState, RemotePairingInvite, RemotePairingInviteManager,
+        };
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let server = IrohEndpoint {
+            activity: Arc::default(),
+            endpoint: (if use_loopback {
+                Endpoint::builder(presets::Minimal)
+            } else {
+                Endpoint::builder(presets::N0)
+            })
+            .alpns(vec![INVITE_ALPN.to_vec()])
+            .bind()
+            .await
+            .unwrap(),
+        };
+        let client = IrohEndpoint {
+            activity: Arc::default(),
+            endpoint: (if use_loopback {
+                Endpoint::builder(presets::Minimal)
+            } else {
+                Endpoint::builder(presets::N0)
+            })
+            .bind()
+            .await
+            .unwrap(),
+        };
+        // N0 bind only establishes the sockets. Wait for both endpoints to
+        // register with a relay before exporting their naturally selected
+        // addresses; the surrounding roundtrip timeout bounds this wait.
+        if !use_loopback {
+            tokio::join!(server.endpoint.online(), client.endpoint.online());
+        }
         let server_endpoint_id = server.endpoint_id();
         let client_endpoint_id = client.endpoint_id();
         let invite_manager = Arc::new(RemotePairingInviteManager::new());
@@ -985,14 +1365,14 @@ mod tests {
         let server_manager = PairingManager::with_policy(
             Arc::new(Mutex::new(Settings::default())),
             server_identity.clone(),
-            Duration::from_secs(5),
+            Duration::from_secs(120),
             5,
             false,
         );
         let client_manager = PairingManager::with_policy(
             Arc::new(Mutex::new(Settings::default())),
             client_identity.clone(),
-            Duration::from_secs(5),
+            Duration::from_secs(120),
             5,
             false,
         );
@@ -1052,8 +1432,13 @@ mod tests {
             })
         };
 
+        let address = if use_loopback {
+            loopback_addr(&server)
+        } else {
+            server.endpoint.addr()
+        };
         let mut stream = client
-            .connect_addr_with_alpn(server.endpoint.addr(), INVITE_ALPN)
+            .connect_addr_with_alpn(address, INVITE_ALPN)
             .await
             .unwrap();
         stream.write_all(&invite.hello().encode()).await.unwrap();
@@ -1136,13 +1521,14 @@ mod tests {
     #[tokio::test]
     async fn rejected_alpn_does_not_prevent_the_next_business_connection() {
         let server = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal)
                 .alpns(vec![ALPN.to_vec(), RTT_ALPN.to_vec()])
                 .bind()
                 .await
                 .unwrap(),
         };
-        let server_addr = server.endpoint.addr();
+        let server_addr = loopback_addr(&server);
         let unsupported_client = Endpoint::builder(presets::Minimal).bind().await.unwrap();
         let unsupported_for_connect = unsupported_client.clone();
         let rejected_connect = tokio::spawn(async move {
@@ -1155,6 +1541,7 @@ mod tests {
         assert!(rejected_connect.await.unwrap().is_err());
 
         let client = IrohEndpoint {
+            activity: Arc::default(),
             endpoint: Endpoint::builder(presets::Minimal).bind().await.unwrap(),
         };
         let accept_business = async {
@@ -1167,7 +1554,7 @@ mod tests {
             }
         };
         let (accepted, connected) =
-            tokio::join!(accept_business, client.connect_addr(server.endpoint.addr()));
+            tokio::join!(accept_business, client.connect_addr(loopback_addr(&server)));
         assert!(!accepted.is_rtt_probe());
         assert!(connected.is_ok());
     }

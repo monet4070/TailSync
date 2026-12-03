@@ -1,0 +1,54 @@
+{
+  "worker_protocol": 3,
+  "profile_version": 1,
+  "native_abi": 2,
+  "frame_ms": 10,
+  "rate_hz": 48000,
+  "channels": 2,
+  "pcm_capacity_ms": 80,
+  "scheduler_max_frames_per_tick": 3,
+  "profiles": [
+    {
+      "version": 1,
+      "mode": "compatibility",
+      "network_wait_ms": 30,
+      "jitter_capacity_frames": 8,
+      "pcm_target_ms": 20,
+      "max_callback_frames": 3840,
+      "experimental": false,
+      "admission_version": 1,
+      "late_budget_ms": 30
+    },
+    {
+      "version": 1,
+      "mode": "latency",
+      "network_wait_ms": 20,
+      "jitter_capacity_frames": 8,
+      "pcm_target_ms": 20,
+      "max_callback_frames": 1440,
+      "experimental": true,
+      "admission_version": 1,
+      "late_budget_ms": 20
+    },
+    {
+      "version": 1,
+      "mode": "continuity",
+      "network_wait_ms": 80,
+      "jitter_capacity_frames": 16,
+      "pcm_target_ms": 40,
+      "max_callback_frames": 2048,
+      "experimental": true,
+      "admission_version": 1,
+      "late_budget_ms": 80
+    }
+  ],
+  "independent_admission": {
+    "rtt_p95_max_ms": 80,
+    "jitter_p95_max_ms": 15,
+    "loss_max_percent": 1,
+    "longest_loss_max_ms": 20,
+    "late_max_percent": 1,
+    "route_stable_required": true
+  },
+  "note": "Experimental presets and frozen admission policy. No acoustic or listening acceptance."
+}

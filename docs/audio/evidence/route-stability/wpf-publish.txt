@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Native.Core/TailSync.Native.Core.csproj (in 4.26 sec).
+  1 of 2 projects are up-to-date for restore.
+  TailSync.Native.Core -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Native.Core/bin/Release/net10.0/TailSync.Native.Core.dll
+  TailSync.Wpf -> /Users/local-user/.codex/worktrees/audio-mvp/TailSync/windows/native-ui/TailSync.Wpf/bin/Release/net10.0-windows/win-x64/TailSync.Wpf.dll
+  TailSync.Wpf -> /tmp/tailsync-audio-m0/route-stability-wpf/

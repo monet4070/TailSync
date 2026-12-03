@@ -1,10 +1,64 @@
 import AppKit
-import SwiftUI
+import UserNotifications
 import XCTest
 @testable import TailSync
 
 @MainActor
 final class AppBehaviorTests: XCTestCase {
+    func testArrivalNotificationsContainOnlyLocalizedTypeAndSourceAndArePassive() {
+        let originalLanguage = Loc.shared.lang
+        defer { Loc.shared.lang = originalLanguage }
+        for (language, expected) in [("zh-CN", "来自 MacBook 的文本"), ("en", "Text from MacBook")] {
+            Loc.shared.lang = language
+            let content = RuntimeNotificationPolicy.arrivalContent(type: "text", sourcePeer: "MacBook")
+            XCTAssertEqual(content.body, expected)
+            XCTAssertEqual(content.interruptionLevel, .passive)
+            XCTAssertNil(content.sound)
+        }
+        XCTAssertEqual(RuntimeNotificationPolicy.runtimeContent(level: "error").interruptionLevel, .active)
+        XCTAssertEqual(RuntimeNotificationPolicy.runtimeContent(level: "info").interruptionLevel, .passive)
+        Loc.shared.lang = "zh-CN"
+        XCTAssertEqual(RuntimeNotificationPolicy.arrivalContent(type: "text", sourcePeer: "MacBook", count: 3).body,
+                       "已收到来自 MacBook 的 3 项内容")
+        XCTAssertEqual(RuntimeNotificationPolicy.runtimeContent(level: "error", code: "clipboardUpdateFailed").body,
+                       "内容已保存，但未能更新剪贴板。")
+        XCTAssertEqual(RuntimeNotificationPolicy.arrivalContent(type: "lazy", sourcePeer: "MacBook", count: 3).body,
+                       "可粘贴来自 MacBook 的内容；粘贴后保存到历史记录。")
+        XCTAssertTrue(RuntimeNotificationPolicy.runtimeContent(level: "warning", code: "lazyPasteFailed").body.contains("重新复制"))
+        XCTAssertEqual(RuntimeNotificationPolicy.runtimeContent(level: "error", code: "unknown-code").body,
+                       "操作未能完成，请打开 TailSync 查看运行状态。")
+    }
+
+    func testNotificationCursorRecoveryDetectsGapsAndRestarts() {
+        // A cursor still inside the readable window is fine.
+        XCTAssertEqual(
+            RuntimeNotificationPolicy.notificationCursorRecovery(
+                cursor: 10, earliestAvailable: 6,
+                previousServiceInstance: 7, serviceInstance: 7),
+            .contiguous)
+        // A cursor below the window means events were evicted unread.
+        XCTAssertEqual(
+            RuntimeNotificationPolicy.notificationCursorRecovery(
+                cursor: 2, earliestAvailable: 6,
+                previousServiceInstance: 7, serviceInstance: 7),
+            .gap(missed: 3))
+        // A changed service instance means the daemon restarted and the cursor space
+        // was reset, regardless of the window.
+        XCTAssertEqual(
+            RuntimeNotificationPolicy.notificationCursorRecovery(
+                cursor: 10, earliestAvailable: 6,
+                previousServiceInstance: 7, serviceInstance: 8),
+            .daemonRestarted)
+        // A zero earliest id is the policy's defensive default (no readable window
+        // reported); the snapshot contract makes the field required, so this is not an
+        // older-daemon compatibility path.
+        XCTAssertEqual(
+            RuntimeNotificationPolicy.notificationCursorRecovery(
+                cursor: 2, earliestAvailable: 0,
+                previousServiceInstance: nil, serviceInstance: 0),
+            .contiguous)
+    }
+
     func testSingleInstanceLockAllowsOnlyOneOwner() throws {
         let lockURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("tailsync-single-instance-\(UUID().uuidString).lock")
@@ -55,7 +109,22 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertTrue(StatusMenuClickPolicy.opensHistory(for: .appKitDefined))
         XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: .rightMouseDown))
         XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: .rightMouseUp))
+        XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: .leftMouseDown, modifiers: [.control]))
+        XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: .leftMouseUp, modifiers: [.control, .shift]))
+        XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: .appKitDefined, modifiers: [.control]))
+        XCTAssertTrue(StatusMenuClickPolicy.opensHistory(for: .leftMouseDown, modifiers: [.shift]))
         XCTAssertFalse(StatusMenuClickPolicy.opensHistory(for: nil))
+    }
+
+    func testBackgroundUpdateCheckDoesNotPresentUnlessUserRequestsSameCheck() {
+        var check = UpdateCheckInteraction()
+        XCTAssertTrue(check.request(interactive: false))
+        XCTAssertFalse(check.finish())
+        XCTAssertTrue(check.request(interactive: false))
+        XCTAssertFalse(check.request(interactive: true))
+        XCTAssertTrue(check.finish())
+        XCTAssertTrue(check.request(interactive: true))
+        XCTAssertTrue(check.finish())
     }
 
     func testChangingLanguagePublishesTheLocaleChangeNotification() {
@@ -86,22 +155,32 @@ final class AppBehaviorTests: XCTestCase {
         XCTAssertLessThanOrEqual(DaemonShutdownPolicy.pollInterval, 0.05)
     }
 
-    func testNotificationPollerOnlyRefreshesHistoryForHistoryChanges() {
-        XCTAssertTrue(RuntimeNotificationPolicy.shouldRefreshHistory(
-            previousHistoryVersion: nil,
-            currentHistoryVersion: 0,
-            isFirstPoll: true
-        ))
-        XCTAssertFalse(RuntimeNotificationPolicy.shouldRefreshHistory(
-            previousHistoryVersion: 12,
-            currentHistoryVersion: 12,
-            isFirstPoll: false
-        ))
-        XCTAssertTrue(RuntimeNotificationPolicy.shouldRefreshHistory(
-            previousHistoryVersion: 12,
-            currentHistoryVersion: 13,
-            isFirstPoll: false
-        ))
+    func testKeychainAuthorizationWaitAndDeniedStartupDoNotTriggerRelaunches() {
+        var recovery = DaemonRecoveryPolicy()
+        recovery.didLaunch()
+        // Several minutes of watchdog ticks must leave a pending system dialog
+        // alone. A cancelled startup has the same absent API response.
+        for _ in 0..<100 {
+            XCTAssertFalse(recovery.observePing(alive: false))
+        }
+        XCTAssertFalse(recovery.hasResponded)
+    }
+
+    func testDaemonRecoveryStartsAfterReadinessAndResetsOnEveryLaunch() {
+        var recovery = DaemonRecoveryPolicy()
+        XCTAssertFalse(recovery.observePing(alive: true))
+        XCTAssertTrue(recovery.hasResponded)
+        XCTAssertFalse(recovery.observePing(alive: false))
+        // A successful ping breaks a sequence of failures.
+        XCTAssertFalse(recovery.observePing(alive: true))
+        XCTAssertFalse(recovery.observePing(alive: false))
+        XCTAssertTrue(recovery.observePing(alive: false))
+
+        recovery.didLaunch()
+        XCTAssertFalse(recovery.hasResponded)
+        for _ in 0..<100 {
+            XCTAssertFalse(recovery.observePing(alive: false))
+        }
     }
 
     func testTerminationPreventsAllDaemonActivity() {
@@ -402,66 +481,6 @@ final class AppBehaviorTests: XCTestCase {
                 XCTAssertNotEqual(Loc.t(key), key)
             }
         }
-    }
-
-    func testCanvasUsesTheWindowsSemanticColorTokens() throws {
-        let light = TailSyncColorTheme.tailsync.palette(for: .light)
-        let dark = TailSyncColorTheme.tailsync.palette(for: .dark)
-
-        try assertColor(light.softSurfaceColor, hex: 0x1A1916, alpha: 0.045)
-        try assertColor(light.primaryColor, hex: 0x191918)
-        try assertColor(light.secondaryColor, hex: 0x68665F)
-        try assertColor(light.tertiaryColor, hex: 0x98958B)
-        try assertColor(light.borderColor, hex: 0xD3CEC2)
-        try assertColor(light.dividerColor, hex: 0xECE8DF)
-        try assertColor(light.toastColor, hex: 0x171716)
-
-        try assertColor(dark.softSurfaceColor, hex: 0xFFFDF5, alpha: 0.055)
-        try assertColor(dark.primaryColor, hex: 0xF4F1E9)
-        try assertColor(dark.secondaryColor, hex: 0xAAA69C)
-        try assertColor(dark.tertiaryColor, hex: 0x77746C)
-        try assertColor(dark.borderColor, hex: 0x48463F)
-        try assertColor(dark.dividerColor, hex: 0x2C2B28)
-        try assertColor(dark.toastColor, hex: 0xF8F5ED)
-    }
-
-    func testCanvasUsesTheWindowsEditorialFontFamilies() {
-        XCTAssertEqual(TailSyncColorTheme.tailsync.displayFontName, "Songti SC")
-        XCTAssertNil(TailSyncColorTheme.tailsync.readingFontName)
-    }
-
-    private func assertColor(
-        _ color: Color,
-        hex: UInt32,
-        alpha: CGFloat = 1,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) throws {
-        try assertColor(
-            color,
-            red: CGFloat((hex >> 16) & 0xFF) / 255,
-            green: CGFloat((hex >> 8) & 0xFF) / 255,
-            blue: CGFloat(hex & 0xFF) / 255,
-            alpha: alpha,
-            file: file,
-            line: line
-        )
-    }
-
-    private func assertColor(
-        _ color: Color,
-        red: CGFloat,
-        green: CGFloat,
-        blue: CGFloat,
-        alpha: CGFloat,
-        file: StaticString = #filePath,
-        line: UInt = #line
-    ) throws {
-        let resolved = try XCTUnwrap(NSColor(color).usingColorSpace(.sRGB), file: file, line: line)
-        XCTAssertEqual(resolved.redComponent, red, accuracy: 0.005, file: file, line: line)
-        XCTAssertEqual(resolved.greenComponent, green, accuracy: 0.005, file: file, line: line)
-        XCTAssertEqual(resolved.blueComponent, blue, accuracy: 0.005, file: file, line: line)
-        XCTAssertEqual(resolved.alphaComponent, alpha, accuracy: 0.005, file: file, line: line)
     }
 
     private func makeHistoryEntry(

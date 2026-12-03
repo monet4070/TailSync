@@ -1,0 +1,25 @@
+{
+  "route": "lan",
+  "sender": "macos",
+  "network_only": true,
+  "audio_started": false,
+  "unmeasured_start_rejected": true,
+  "outcome": "rejected",
+  "reason": "No route to host (os error 65)",
+  "networks": [
+    {
+      "address": "192.0.2.20",
+      "hostname": "audio-probe-windows",
+      "interface": "lan",
+      "issues": [],
+      "phase": "rejected",
+      "reason": "No route to host (os error 65)",
+      "report": null,
+      "reverse_report": null,
+      "transport": "lan",
+      "valid_for_seconds": 0
+    }
+  ],
+  "completed": true,
+  "elapsed": 0.329
+}

@@ -47,6 +47,10 @@ function isDevDependenciesSection(header) {
   return /(?:^|\.)dev-dependencies(?:\.|$)/.test(header);
 }
 
+function isNonProductionTargetSection(header) {
+  return /^\[\s*(?:example|test|bench)\s*\]$/.test(header);
+}
+
 function stripTomlComment(line) {
   let quote = null;
   let escaped = false;
@@ -92,14 +96,29 @@ export function checkProductionFeatures(root) {
 
       const isFeatureDefinition = section === 'features'
         && /^(?:test-support|"test-support"|'test-support')\s*=/.test(trimmed)
-        && !trimmed.slice(trimmed.indexOf('=') + 1).includes('test-support');
+        && (() => {
+          const rhs = trimmed.slice(trimmed.indexOf('=') + 1).trim();
+          if (!rhs.includes('test-support')) return true;
+          // Forwarding an opt-in `test-support` feature to a non-core helper
+          // crate (e.g. `tailsync-audio/test-support`) cannot activate
+          // `tailsync-core/test-support` or leak into default production builds.
+          return /^\[(?:\s*"(?!tailsync-core\/)[A-Za-z0-9_-]+\/test-support"\s*,?)*\s*\]$/.test(rhs);
+        })();
       if (isFeatureDefinition) continue;
+
+      // `required-features` on Cargo example/test/bench targets gates whether
+      // that non-production target compiles; it never enables `test-support`
+      // for library or binary builds.
+      const isNonProductionTargetRequirement = isNonProductionTargetSection(section)
+        && /^(?:required-features|"required-features"|'required-features')\s*=\s*\[[^\]]*\]$/.test(trimmed);
+      if (isNonProductionTargetRequirement) continue;
 
       // Dependency feature arrays may span lines, Cargo features can forward
       // to dependency features (`tailsync-core/test-support`), and dotted
       // TOML keys can declare those edges from a parent table. Keep the rule
-      // deliberately strict: only dev-dependencies and the inert local
-      // feature declaration may mention this production-unsafe feature.
+      // deliberately strict: only dev-dependencies, the inert local feature
+      // declaration, and non-production target `required-features` gates may
+      // mention this production-unsafe feature.
       violations.push(`${manifest}: "${trimmed}" activates test-support outside [dev-dependencies]`);
     }
   }

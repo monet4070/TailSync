@@ -1,0 +1,17 @@
+{
+  "verified_utc": "2026-11-06T03:47:22.000743+00:00",
+  "native_silent_samples": 253952,
+  "native_silent_energy": 0,
+  "native_silent_callbacks": 249,
+  "mac_worker_after": "32632 04:47 /Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync-silence-fixed.app/Contents/MacOS/tailsync-audio-worker",
+  "windows_worker_after": {
+    "ProcessId": 22164,
+    "ExecutablePath": "C:\\Users\\local-user\\Desktop\\windows-wpf\\tailsync-audio-worker.exe",
+    "CreationDate": "/Date(1793936559623)/"
+  },
+  "same_worker_processes_after_sequence": true,
+  "mac_gui_phase_after": "active",
+  "user_confirmed_idle_start": true,
+  "user_confirmed_both_test_tones_audible": true,
+  "scenario_events": "gui-silence-resume-events.json"
+}

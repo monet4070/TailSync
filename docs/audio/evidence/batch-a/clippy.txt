@@ -1,0 +1,2 @@
+    Checking tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.37s

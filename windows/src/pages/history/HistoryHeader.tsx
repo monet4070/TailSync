@@ -4,6 +4,7 @@ import { FilterDropdown } from "./HistoryFilterDropdown";
 import type { HistoryHeaderProps } from "./HistoryViewTypes";
 
 export function HistoryHeader({
+  searchRef,
   t,
   windowAlwaysOnTop,
   windowAlwaysOnTopPending,
@@ -57,6 +58,7 @@ export function HistoryHeader({
           )}
           {!isFavoritesCollection && (
             <button
+              data-tour="favorites"
               className="titlebar-btn titlebar-favorites"
               type="button"
               onClick={() => void openFavorites()}
@@ -78,17 +80,18 @@ export function HistoryHeader({
         </div>
       </div>
 
-      <div className="history-toolbar">
+      <div data-tour="history-search" className="history-toolbar">
         <div className="search-bar">
           <span className="search-icon">
             <Search size={18} strokeWidth={1.7} aria-hidden="true" />
           </span>
           <input
+            ref={searchRef}
             type="text"
             placeholder={t("history.searchPlaceholder")}
             value={keywordDraft}
             onChange={(event) => setKeywordDraft(event.target.value)}
-            autoFocus
+            autoFocus={isFavoritesCollection}
           />
           {!isFavoritesCollection && (
             <button

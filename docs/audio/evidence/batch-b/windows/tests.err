@@ -1,0 +1,9 @@
+   Compiling tailsync-audio v0.1.0 (C:\Users\local-user\TailSync-Audio-Batch-B-20261107\source\shared\tailsync-audio)
+   Compiling tailsync-audio-worker v0.1.0 (C:\Users\local-user\TailSync-Audio-Batch-B-20261107\source\tools\audio-worker)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 3.69s
+     Running unittests src\lib.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\deps\tailsync_audio-67723dc3356943e4.exe)
+     Running unittests examples\buffer_sweep.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\examples\buffer_sweep-ca1a71a0bf108b7b.exe)
+     Running unittests examples\closed_loop.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\examples\closed_loop-97a8d19c7c5cc158.exe)
+     Running unittests examples\loss_preview.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\examples\loss_preview-9747e2e4e8a802e0.exe)
+     Running unittests examples\runtime_replay.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\examples\runtime_replay-6fa233bb2bcc59f4.exe)
+     Running unittests src\main.rs (C:\Users\local-user\TailSync-Audio-MVP-20261106\source\target\debug\deps\tailsync_audio_worker-f73d46b1dabd42e2.exe)

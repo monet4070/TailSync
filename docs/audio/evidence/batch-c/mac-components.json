@@ -1,0 +1,193 @@
+{
+  "scope": "isolated macOS arm64 experimental full package; not installed",
+  "components": {
+    "Contents/Info.plist": {
+      "bytes": 1602,
+      "sha256": "45888fda98e694c47e8aa18c382ea5306eeca84482e07d8deaf05bf4f0152d0f"
+    },
+    "Contents/MacOS/TailSync": {
+      "bytes": 11584832,
+      "sha256": "4576c3027208e66bdef2778767172a6b515b349940b81e96cd9be17fbccb4347"
+    },
+    "Contents/MacOS/clipboard-helper": {
+      "bytes": 364816,
+      "sha256": "01535f50ecdf1f09afc9bbe74c895688eca97cd074ab1ee29ccd2f2499714aa9"
+    },
+    "Contents/MacOS/libtailsync_audio.dylib": {
+      "bytes": 93744,
+      "sha256": "d030d8b5218dc1fe959b4623dad9bb808374dcd7ec88794ee8f8c1fa4867c202"
+    },
+    "Contents/MacOS/tailsync-audio-worker": {
+      "bytes": 11210160,
+      "sha256": "ef2832406a02fbea03761c3b8e01bf35db993e718637a7eb7771fb3a17244574"
+    },
+    "Contents/MacOS/tailsyncd": {
+      "bytes": 24374176,
+      "sha256": "ee2b43f6ca22e0d539d4b1bb6991e593dd4c5e72df9567c87f7b55fa1a16aea5"
+    },
+    "Contents/PkgInfo": {
+      "bytes": 9,
+      "sha256": "7e50a30efad50208a173203ced60818d693bb61266b75aa10927d1a2adce80cb"
+    },
+    "Contents/Resources/AUDIO-THIRD-PARTY-NOTICES.md": {
+      "bytes": 830398,
+      "sha256": "771a963713bd640e327bf3cebf89bc6bf3b58b264cc6fb3d3f43d2f37bcbd643"
+    },
+    "Contents/Resources/icon.icns": {
+      "bytes": 93973,
+      "sha256": "a9b43374fe4df4f7bf644f885b963151f5b9fa12818a0491ebbc47adc53ac9a1"
+    },
+    "Contents/Resources/tailsync-update.json": {
+      "bytes": 52,
+      "sha256": "922a00a02bda4f24ac6e37ebbdd1fff7bf185ab4fa2564af15e02117d3997867"
+    },
+    "Contents/_CodeSignature/CodeResources": {
+      "bytes": 3857,
+      "sha256": "e4a22ec6f7b9cb40e263262ab09b6b27edd13cb007a8ffdd01fb081d65d49584"
+    }
+  },
+  "self_check": {
+    "channels": 2,
+    "codec": "opus",
+    "diagnostics_schema": 2,
+    "native_abi": 2,
+    "network_preflight": true,
+    "opus_version": "libopus unknown",
+    "profile_version": 1,
+    "protocol": 3,
+    "rate": 48000,
+    "test_support": false,
+    "transports": [
+      "lan",
+      "tailscale",
+      "iroh"
+    ]
+  },
+  "deployment": {
+    "status": "PASS",
+    "binaries": [
+      {
+        "path": "Contents/MacOS/TailSync",
+        "architecture": "arm64",
+        "minos": [
+          "13.0"
+        ]
+      },
+      {
+        "path": "Contents/MacOS/clipboard-helper",
+        "architecture": "arm64",
+        "minos": [
+          "13.0"
+        ]
+      },
+      {
+        "path": "Contents/MacOS/libtailsync_audio.dylib",
+        "architecture": "arm64",
+        "minos": [
+          "13.0"
+        ]
+      },
+      {
+        "path": "Contents/MacOS/tailsync-audio-worker",
+        "architecture": "arm64",
+        "minos": [
+          "13.0"
+        ]
+      },
+      {
+        "path": "Contents/MacOS/tailsyncd",
+        "architecture": "arm64",
+        "minos": [
+          "13.0"
+        ]
+      }
+    ]
+  },
+  "opus_static_archive": {
+    "sha256": "e5efe9bfd2f20da0a0cec4b552df30a958411204b34b6d574fba52ed7295986f",
+    "bytes": 498176,
+    "selection": "Explicit LIBOPUS_LIB_DIR build out prefix; static audiopus_sys 0.2.2"
+  },
+  "signing": "ad-hoc, deep strict verify passed",
+  "profile_native_silent_smoke": [
+    {
+      "callbacks": 251,
+      "capture": false,
+      "device_buffer_frames": null,
+      "device_default_period_100ns": null,
+      "device_minimum_period_100ns": null,
+      "device_mix_rate": null,
+      "device_padding_frames": null,
+      "energy": 0.0,
+      "max_callback_gap_us": 10751,
+      "max_callback_samples": 1024,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 3840,
+        "mode": "compatibility",
+        "network_wait_ms": 30,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 257024,
+      "sample_rate": 48000.0,
+      "samples": 0,
+      "scope": "silent output or explicit capture probe; not an acoustic measurement",
+      "underruns": 0,
+      "unsupported_callback_samples": 0
+    },
+    {
+      "callbacks": 249,
+      "capture": false,
+      "device_buffer_frames": null,
+      "device_default_period_100ns": null,
+      "device_minimum_period_100ns": null,
+      "device_mix_rate": null,
+      "device_padding_frames": null,
+      "energy": 0.0,
+      "max_callback_gap_us": 10914,
+      "max_callback_samples": 1024,
+      "profile": {
+        "jitter_capacity_frames": 8,
+        "max_callback_frames": 1440,
+        "mode": "latency",
+        "network_wait_ms": 20,
+        "pcm_target_ms": 20,
+        "version": 1
+      },
+      "rendered_samples": 254976,
+      "sample_rate": 48000.0,
+      "samples": 0,
+      "scope": "silent output or explicit capture probe; not an acoustic measurement",
+      "underruns": 0,
+      "unsupported_callback_samples": 0
+    },
+    {
+      "callbacks": 250,
+      "capture": false,
+      "device_buffer_frames": null,
+      "device_default_period_100ns": null,
+      "device_minimum_period_100ns": null,
+      "device_mix_rate": null,
+      "device_padding_frames": null,
+      "energy": 0.0,
+      "max_callback_gap_us": 10744,
+      "max_callback_samples": 1024,
+      "profile": {
+        "jitter_capacity_frames": 16,
+        "max_callback_frames": 2048,
+        "mode": "continuity",
+        "network_wait_ms": 80,
+        "pcm_target_ms": 40,
+        "version": 1
+      },
+      "rendered_samples": 256000,
+      "sample_rate": 48000.0,
+      "samples": 0,
+      "scope": "silent output or explicit capture probe; not an acoustic measurement",
+      "underruns": 0,
+      "unsupported_callback_samples": 0
+    }
+  ],
+  "source_audio_orchestrator_sha256": "dfb46836c885e04d160858c43db35e87f10bf868276ac19d3e7bfbed45c5b88b"
+}

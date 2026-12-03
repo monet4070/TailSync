@@ -1,0 +1,66 @@
+═══ Building TailSync.app ═══
+[1/6] Building Rust daemon...
+    Finished `release` profile [optimized] target(s) in 0.37s
+[2/6] Building SwiftUI app...
+Building for production...
+[1 / 1]
+Build complete! (0.33秒)
+[3/6] Building clipboard helper...
+[4/6] Creating .app bundle...
+   Compiling tailsync-audio-worker v0.1.0 (/Users/local-user/.codex/worktrees/audio-mvp/TailSync/tools/audio-worker)
+    Finished `release` profile [optimized] target(s) in 4.01s
+{"protocol":1,"codec":"opus","rate":48000,"channels":2}
+[5/6] Signing app bundle...
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging/Contents/MacOS/libtailsync_audio.dylib: replacing existing signature
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging/Contents/MacOS/tailsync-audio-worker: replacing existing signature
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging/Contents/MacOS/clipboard-helper: replacing existing signature
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging/Contents/MacOS/tailsyncd: replacing existing signature
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging/Contents/MacOS/TailSync: replacing existing signature
+/Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app.staging: replacing existing signature
+{"protocol":1,"codec":"opus","rate":48000,"channels":2}
+{
+  "status": "PASS",
+  "binaries": [
+    {
+      "path": "Contents/MacOS/TailSync",
+      "architecture": "arm64",
+      "minos": [
+        "13.0"
+      ]
+    },
+    {
+      "path": "Contents/MacOS/clipboard-helper",
+      "architecture": "arm64",
+      "minos": [
+        "13.0"
+      ]
+    },
+    {
+      "path": "Contents/MacOS/libtailsync_audio.dylib",
+      "architecture": "arm64",
+      "minos": [
+        "13.0"
+      ]
+    },
+    {
+      "path": "Contents/MacOS/tailsync-audio-worker",
+      "architecture": "arm64",
+      "minos": [
+        "13.0"
+      ]
+    },
+    {
+      "path": "Contents/MacOS/tailsyncd",
+      "architecture": "arm64",
+      "minos": [
+        "13.0"
+      ]
+    }
+  ]
+}
+[6/6] Done!
+
+  📦 /Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app ( 36M)
+  Signature: -
+
+  Double-click to run, or: open /Users/local-user/.codex/worktrees/audio-mvp/TailSync/artifacts/audio-mvp/TailSync.app

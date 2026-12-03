@@ -1,3 +1,4 @@
+use super::pool::race_connect_and_handshake_classified;
 use super::{
     acquire_peer_file_batch, bind_tcp_listener, cached_discover_peers, clear_peer_cache,
     connection_task, prewarm_connections, queue_peer_frame, race_connect_and_handshake,
@@ -319,6 +320,7 @@ async fn connection_worker_stops_when_the_pool_disconnects_it() {
         shutdown_rx,
         Arc::new(tokio::sync::Notify::new()),
         watch::channel(Vec::new()).1,
+        false,
     ));
     let mut pool = ConnectionPool::new(client_identity, settings);
     pool.insert_sender(ResolvedTarget::Tcp(address), "server".into(), sender);
@@ -426,6 +428,7 @@ async fn fifteen_minute_old_event_is_not_revived_after_reconnect() {
         shutdown_rx,
         Arc::new(tokio::sync::Notify::new()),
         watch::channel(Vec::new()).1,
+        false,
     ));
 
     let mut stale = EventEnvelope::new(b"before-sleep".to_vec());
@@ -707,3 +710,65 @@ async fn reliable_delivery_rejects_an_ack_for_another_message() {
     assert!(error.to_string().contains("different event"));
     server.await.unwrap();
 }
+
+/// F10-A: the real platform seam (`PoolAdapter` -> `race_connect_and_handshake_classified`
+/// -> `secure::connect_with_capabilities`) must surface an incompatible peer
+/// protocol as a typed `ProtocolIncompatible` failure, not just as text.
+#[tokio::test]
+async fn connection_race_surfaces_typed_protocol_incompatibility() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    let unsupported_version = crate::protocol::VERSION + 1;
+    let server_identity = Arc::new(DeviceIdentity::generate_for_test());
+    let client_identity = Arc::new(DeviceIdentity::generate_for_test());
+    let settings = race_settings(&server_identity);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (release_reply, keep_reply) = tokio::sync::oneshot::channel::<()>();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut header = [0; crate::protocol::HEADER_SIZE];
+        stream.read_exact(&mut header).await.unwrap();
+        let payload_size = u32::from_be_bytes(header[12..16].try_into().unwrap()) as usize;
+        let mut body = vec![0; payload_size + crate::protocol::CHECKSUM_SIZE];
+        stream.read_exact(&mut body).await.unwrap();
+        // Answer with a plain frame whose header advertises an unsupported
+        // wire version, before any Noise handshake can complete.
+        let frame = Frame::try_new(Command::HandshakeAck, 0, 0, b"legacy".to_vec()).unwrap();
+        stream
+            .write_all(&frame.encode_with_version(unsupported_version))
+            .await
+            .unwrap();
+        tokio::io::AsyncWriteExt::flush(&mut stream).await.unwrap();
+        // Dropping a Windows socket with an unread request can RST away this
+        // reply. Keep it alive until the client has classified the header.
+        let _ = keep_reply.await;
+    });
+
+    let failure = match race_connect_and_handshake_classified(
+        &[resolved_candidate(ConnectionInterface::Lan, address)],
+        "server",
+        &client_identity,
+        &settings,
+    )
+    .await
+    {
+        Ok(_) => panic!("an incompatible peer unexpectedly completed the handshake"),
+        Err(failure) => failure,
+    };
+    assert_eq!(
+        failure.kind(),
+        secure::ConnectionFailureKind::ProtocolIncompatible
+    );
+    assert!(
+        failure
+            .message()
+            .contains(&format!("peer uses v{unsupported_version}")),
+        "{}",
+        failure.message()
+    );
+    let _ = release_reply.send(());
+    server.await.unwrap();
+}
+
+include!("../../../../shared/platform-pairing-tests.rs");

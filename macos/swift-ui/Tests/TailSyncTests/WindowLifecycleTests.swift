@@ -250,6 +250,97 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertEqual(window.title, Loc.t("connections.title"))
         XCTAssertEqual(window.minSize.width, 440)
         XCTAssertEqual(window.minSize.height, 500)
+        XCTAssertTrue(window.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertTrue(window.collectionBehavior.contains(.fullScreenAuxiliary))
+        XCTAssertFalse(window.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertEqual(window.level, .normal)
         window.close()
+    }
+
+    func testStandardWindowPolicyDoesNotJoinAllSpaces() {
+        _ = NSApplication.shared
+        let window = NSWindow()
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.level = .floating
+
+        TailSyncWindowPolicy.configure(window)
+
+        XCTAssertFalse(window.isMovableByWindowBackground)
+        XCTAssertTrue(window.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertTrue(window.collectionBehavior.contains(.fullScreenAuxiliary))
+        XCTAssertFalse(window.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertEqual(window.level, .normal)
+    }
+
+    func testShowSettingsDoesNotJoinAllSpaces() {
+        _ = NSApplication.shared
+        AppDelegate.showSettings()
+        guard let window = AppDelegate.settingsWindow else {
+            XCTFail("settings window was not created")
+            return
+        }
+        XCTAssertTrue(window.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertFalse(window.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertEqual(window.level, .normal)
+        window.close()
+    }
+
+    func testPreviewWindowFollowsHostSpacePolicyInsteadOfJoiningAllSpaces() throws {
+        _ = NSApplication.shared
+        let model = HistoryPreviewViewModel(
+            dependencies: HistoryPreviewDependencies(
+                load: { id, _ in
+                    let data = Data("preview".utf8)
+                    return HistoryPreviewData(
+                        kind: "text",
+                        name: "preview.txt",
+                        sizeBytes: Int64(data.count),
+                        data: data,
+                        entryId: id
+                    )
+                },
+                restore: { _ in }
+            )
+        )
+        let controller = HistoryPreviewWindowController(viewModel: model)
+        let hostWindow = NSWindow()
+        HistoryWindowPresentationPolicy.configure(hostWindow, isPinned: false)
+        controller.registerHostWindow(hostWindow, for: .history)
+
+        let request = HistoryPreviewRequest(
+            items: [HistoryPreviewItem(
+                id: 9,
+                batchId: nil,
+                batchIndex: nil,
+                batchCount: nil,
+                category: "text",
+                type: "text",
+                nameHint: "preview.txt",
+                sizeBytes: 7
+            )],
+            selectedIndex: 0
+        )
+
+        controller.present(request, owner: .history, takeFocus: false)
+        let previewWindow = try XCTUnwrap(
+            NSApplication.shared.windows.first(where: { $0.title == Loc.t("history.preview.title") && $0.isVisible })
+        )
+        XCTAssertTrue(previewWindow.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertFalse(previewWindow.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertEqual(previewWindow.level, .normal)
+
+        HistoryWindowPresentationPolicy.configure(hostWindow, isPinned: true)
+        controller.syncHostPresentation(for: .history)
+        XCTAssertTrue(previewWindow.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertFalse(previewWindow.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertEqual(previewWindow.level, .floating)
+
+        HistoryWindowPresentationPolicy.configure(hostWindow, isPinned: false)
+        controller.syncHostPresentation(for: .history)
+        XCTAssertTrue(previewWindow.collectionBehavior.contains(.moveToActiveSpace))
+        XCTAssertFalse(previewWindow.collectionBehavior.contains(.canJoinAllSpaces))
+        XCTAssertEqual(previewWindow.level, .normal)
+
+        controller.shutdown()
     }
 }

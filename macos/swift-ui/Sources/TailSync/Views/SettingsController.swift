@@ -22,22 +22,27 @@ extension SettingsView {
         }
     }
 
-    func save() {
+    func save(_ change: SettingsFieldChange) {
         guard !isLoading, !applyingPersistedSettings else { return }
         let value = settings
         actionErrorMessage = nil
         saveGeneration += 1
         let generation = saveGeneration
         Task { @MainActor in
-            let outcome = await saveCoordinator.save(value, fallback: persistedSettings)
+            let outcome = await saveCoordinator.save(change, fallback: persistedSettings)
             guard generation == saveGeneration else { return }
             if let error = outcome.error {
                 persistedSettings = outcome.persisted
-                applyPersistedSettings(outcome.persisted)
+                applyPersistedSettings(SettingsDraftReconciliation.merge(
+                    current: settings, submitted: value, canonical: outcome.persisted
+                ))
                 actionErrorMessage = error
                 return
             }
             persistedSettings = outcome.persisted
+            applyPersistedSettings(SettingsDraftReconciliation.merge(
+                current: settings, submitted: value, canonical: outcome.persisted
+            ))
             NotificationCenter.default.post(name: .tailSyncSettingsChanged, object: outcome.persisted)
             saved = true
             do {
@@ -58,6 +63,34 @@ extension SettingsView {
         Task { @MainActor in
             await Task.yield()
             applyingPersistedSettings = false
+        }
+    }
+
+    /// Keep the storage display current without touching any other setting the
+    /// user may be editing. The consolidated runtime snapshot already carries
+    /// storage status, so this reuses it rather than polling `get_storage_status`
+    /// (which would race the migration that changes the root).
+    @MainActor
+    func observeStorageStatus() async {
+        var since: UInt64 = 0
+        while !Task.isCancelled {
+            guard let snapshot = await ApiClient.shared.waitForRuntimeSnapshot(since: since) else {
+                // The local service is unreachable: the last reading is no longer
+                // a trustworthy "storage is healthy" claim, so mark it unconfirmed
+                // instead of leaving a stale value on screen.
+                storageStatusUnconfirmed = true
+                try? await Task.sleep(for: .milliseconds(1_000))
+                continue
+            }
+            since = snapshot.revision
+            guard let storage = snapshot.storage else { continue }
+            storageStatusUnconfirmed = false
+            let changed = storage.available != storageStatus?.available
+                || storage.usedBytes != storageStatus?.usedBytes
+                || storage.error != storageStatus?.error
+            if changed {
+                storageStatus = storage
+            }
         }
     }
 }

@@ -65,7 +65,16 @@ struct SettingsView: View {
     @State var saveCoordinator = SettingsSaveCoordinator()
     @State var storageStatus: ApiClient.StorageStatus?
     @State var storageBusy = false
+    @StateObject var thirdPartyImageAccess = ThirdPartyImageAccessSettings()
+    @ObservedObject private var tour = GuidedTourController.shared
     @State var oldStorage: ApiClient.StorageMigrationResult?
+    // True when the local service cannot be reached, so the last known storage
+    // reading must not keep presenting itself as a healthy current state.
+    @State var storageStatusUnconfirmed = false
+    // Storage operations get their own error slot so a failed migration message
+    // can be cleared by a later success instead of leaking into the generic
+    // settings toast for the rest of the session.
+    @State var storageErrorMessage: String?
     @State var recordingShortcut: ShortcutKind?
     @State var shortcutDraft = ""
     @State var shortcutError = ""
@@ -123,15 +132,32 @@ struct SettingsView: View {
             } else {
                 ScrollView {
                     VStack(spacing: 16) {
-                        generalSection
-                        updatesSection
-                        historySection
-                        storageSection
+                        if !tour.suppressed {
+                            Button { AppDelegate.showOnboarding() } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    Text(OnboardingGuide.shared.label("title", language: loc.lang)).font(.headline)
+                                    Text(OnboardingGuide.shared.label("reopen", language: loc.lang))
+                                        .font(.caption).foregroundColor(palette.secondaryColor)
+                                }
+                                Spacer()
+                                Image(systemName: "arrow.up.right")
+                            }.padding(16)
+                                .background(palette.surfaceColor)
+                                .clipShape(RoundedRectangle(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.borderColor))
+                            }.buttonStyle(.plain).padding(.horizontal, 16)
+                        }
+                        generalSection.tourTarget("general")
+                        updatesSection.tourTarget("updates")
+                        historySection.tourTarget("history-settings")
+                        storageSection.tourTarget("storage")
                         networkSection
-                        appearanceSection
+                        appearanceSection.tourTarget("appearance")
                     }
                     .padding(.vertical, 14)
                 }
+                .tourScrollable()
                 .overlay(alignment: .bottom) {
                     actionToast
                 }
@@ -139,6 +165,9 @@ struct SettingsView: View {
         }
         .task {
             load()
+        }
+        .task {
+            await observeStorageStatus()
         }
         .sheet(item: $pendingThemeImport) { preview in
             themeImportPreview(preview)
@@ -167,12 +196,15 @@ struct SettingsView: View {
                 persistedSettings.connection_mode = mode
             }
         }
+        .modifier(SettingsSnapshotObserver(
+            settings: $settings, persisted: $persistedSettings,
+            apply: applyPersistedSettings
+        ))
         .onReceive(
-            NotificationCenter.default.publisher(for: .tailSyncSettingsChanged)
-        ) { notification in
-            if let updated = notification.object as? AppSettings {
-                applyPersistedSettings(updated)
-                persistedSettings = updated
+            NotificationCenter.default.publisher(for: .tailSyncDaemonReady)
+        ) { _ in
+            if loadErrorMessage != nil && !isLoading {
+                load()
             }
         }
         .onReceive(
@@ -188,6 +220,7 @@ struct SettingsView: View {
                 cancelShortcutRecording(recordingShortcut)
             }
         }
+        .guidedTour(window: "settings")
         .tailSyncThemed()
     }
 

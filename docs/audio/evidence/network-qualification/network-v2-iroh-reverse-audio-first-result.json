@@ -1,0 +1,55 @@
+{
+  "route": "iroh",
+  "sender": "windows",
+  "network_only": false,
+  "audio_started": false,
+  "outcome": "rejected",
+  "reason": "Network does not meet audio requirements; inspect the connection's quality result",
+  "networks": [
+    {
+      "address": "3f729fa4616c26b64ed10fa49492662ffd27f4973c1fc79ccb73b5e059179aec",
+      "hostname": "audio-probe-macos",
+      "interface": "iroh",
+      "issues": [
+        "latency",
+        "jitter",
+        "late_packets",
+        "route_changed"
+      ],
+      "phase": "rejected",
+      "reason": "Network does not meet audio requirements; inspect the connection's quality result",
+      "report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 53.616,
+        "late_percent": 63.4,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": false,
+        "rtt_p95_ms": 82.846
+      },
+      "reverse_report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 30.649,
+        "late_percent": 6.2,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 1,
+        "route_stable": false,
+        "rtt_p95_ms": 80.097
+      },
+      "transport": "iroh_direct",
+      "valid_for_seconds": 0
+    }
+  ],
+  "completed": true,
+  "elapsed": 19.843
+}

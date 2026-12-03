@@ -1,0 +1,27 @@
+{
+  "recorded_utc": "2026-11-06T08:08:14.320987+00:00",
+  "base_commit": "c0553bc8f5831c2ff39287b69d60b820a2b1a76c",
+  "source_state": "uncommitted scoped experiment; running bundles unchanged",
+  "sha256": {
+    "shared/tailsync-audio/src/jitter.rs": "43069d2378719d1b6200a0c43cb43d95bfe0b38b0b69dc343ce0e7947dcf4e5a",
+    "shared/tailsync-audio/examples/buffer_sweep.rs": "e60e3b9b74185c332805959520954ad1472c6fd252cae77c56e8d9b85446013c",
+    "Cargo.lock": "3146a1a51bdeb8005b32aee27016637612cf856db69850b3b8d48bf052bb8899",
+    "docs/audio/evidence/latency-modes/buffer-sweep.json": "99831b3c26550847b0c39a7e334f17f2b5159863dd915248c6c2f0c0fa95448f"
+  },
+  "observed_checks": {
+    "cargo_test_audio": {
+      "passed": 28,
+      "failed": 0
+    },
+    "cargo_test_worker": {
+      "passed": 1,
+      "failed": 0
+    },
+    "strict_clippy_all_targets": "passed; see clippy.txt",
+    "cargo_fmt_check": "passed",
+    "sweep_cases": 48,
+    "repeat_byte_identical": true,
+    "result_table_and_queue_bounds": "verified"
+  },
+  "limits": "synthetic jitter only; no live mode deployment, acoustic latency measurement or music capture"
+}

@@ -1,7 +1,16 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import type { SettingsConnectionsSectionProps } from "./SettingsSectionTypes";
 import type { SettingsData } from "../../types/settings.generated";
+import { probePeerAddress, type PairingStatus } from "../../tailsyncClient";
+import { saveTour } from "../../onboarding/tourState";
+import { StableIpcError } from "../../utils/stableIpcError";
 import { SettingsConnectionsSection } from "./SettingsConnectionsSection";
+
+vi.mock("../../tailsyncClient", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../tailsyncClient")>(),
+  probePeerAddress: vi.fn(),
+}));
 
 const mockDevices = {
   self: {
@@ -65,7 +74,7 @@ const labels: Record<string, string> = {
   "settings.syncReady": "Sync ready",
 };
 
-function renderConnections(mode: "auto" | "lan_only" | "iroh_only" | "tailscale_only" = "auto") {
+function renderConnections(mode: "auto" | "lan_only" | "iroh_only" | "tailscale_only" = "auto", overrides: Partial<SettingsConnectionsSectionProps> = {}) {
   const settings = {
     connection_mode: mode,
   } as SettingsData;
@@ -75,7 +84,7 @@ function renderConnections(mode: "auto" | "lan_only" | "iroh_only" | "tailscale_
     linkDraft: "",
     linkPreview: null,
     remotePairingBusy: false,
-    remotePairingError: "",
+    remotePairingError: null,
     copied: false,
     handleCreateInvite: vi.fn(),
     handleLinkChange: vi.fn(),
@@ -104,11 +113,52 @@ function renderConnections(mode: "auto" | "lan_only" | "iroh_only" | "tailscale_
       handleForget={vi.fn()}
       openPairing={vi.fn()}
       remotePairing={remotePairing}
+      {...overrides}
     />,
   );
 }
 
 describe("SettingsConnectionsSection", () => {
+  it("keeps the scoped cancel action available during a pending manual handshake", () => {
+    const closePairing = vi.fn();
+    renderConnections("auto", { closePairing, manualPairingPending: true, pairingBusy: true });
+    expect(screen.getByText("settings.secureHandshake")).toBeInTheDocument();
+    const cancel = screen.getByRole("button", { name: "settings.cancel" });
+    expect(cancel).toBeEnabled();
+    fireEvent.click(cancel);
+    expect(closePairing).toHaveBeenCalledTimes(1);
+  });
+  it("gates manual LAN controls by mode and the guided tour", () => {
+    const { unmount } = renderConnections("iroh_only");
+    expect(screen.queryByRole("textbox", { name: "settings.manualLanTitle" })).not.toBeInTheDocument();
+    unmount();
+    renderConnections("lan_only");
+    expect(screen.getByRole("button", { name: "settings.probeLanIp" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "settings.pairByIp" })).toBeDisabled();
+    try {
+      act(() => saveTour({ active: true, index: 0 }));
+      expect(screen.queryByRole("textbox", { name: "settings.manualLanTitle" })).not.toBeInTheDocument();
+    } finally {
+      act(() => saveTour({ active: false, index: 0 }));
+    }
+  });
+
+  it("shows manual probe and pairing failures inline without exposing type names", async () => {
+    vi.mocked(probePeerAddress).mockRejectedValueOnce(new StableIpcError({
+      schema_version: 1, code: "not_found", retryable: false,
+      message_key: "error.not_found", detail_class: "resource",
+    }));
+    const openPairing = vi.fn().mockRejectedValue(new Error("Pairing unavailable"));
+    renderConnections("auto", { openPairing });
+    fireEvent.change(screen.getByRole("textbox", { name: "settings.manualLanTitle" }), { target: { value: " 192.168.1.10 " } });
+    fireEvent.click(screen.getByRole("button", { name: "settings.probeLanIp" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("settings.manualLanNotFound");
+    expect(probePeerAddress).toHaveBeenCalledWith("192.168.1.10");
+    fireEvent.click(screen.getByRole("button", { name: "settings.pairByIp" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/^Pairing unavailable$/);
+    expect(openPairing).toHaveBeenCalledWith(expect.objectContaining({ address: "192.168.1.10" }), true);
+  });
+
   it("renders connection mode caption and device list above remote pairing drawer", () => {
     const { container } = renderConnections("auto");
 
@@ -160,4 +210,37 @@ describe("SettingsConnectionsSection", () => {
     const { container } = renderConnections("iroh_only");
     expect(container.querySelector(".remote-pairing-panel")).not.toBeNull();
   });
+});
+
+
+it("exposes pending recovery without presenting a trusted online device", () => {
+  const openPairing = vi.fn(); const handleForget = vi.fn();
+  renderConnections("auto", { devices: null, openPairing, handleForget,
+    pairingStatus: { pairing_enabled: false, phase: "disabled", failed_attempts: 0, max_failures: 5, remaining_seconds: 0,
+      pending: [{hostname:"incomplete-device",address:"192.168.1.2",interface:"lan",fingerprint:"pending-fingerprint",locally_trusted:false}] } });
+  expect(screen.getByText("settings.pendingPairing")).toBeInTheDocument();
+  expect(screen.queryByText("settings.pendingPeerCompletion")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", {name:"settings.resumePairing"}));
+  expect(openPairing).toHaveBeenCalledWith(expect.objectContaining({hostname:"incomplete-device",trusted:false,online:false,address:"192.168.1.2"}));
+  fireEvent.click(screen.getByRole("button", {name:labels["settings.forgetPairing"] ?? "settings.forgetPairing"}));
+  expect(handleForget).toHaveBeenCalledWith(expect.objectContaining({hostname:"incomplete-device",trusted:false}));
+});
+
+it("keeps an active trust row pending until the commit exchange completes", () => {
+  const status: PairingStatus = {
+    pairing_enabled: true, phase: "finalizing", failed_attempts: 0,
+    max_failures: 5, remaining_seconds: 30,
+    pending: [{ hostname: "MACBOOK-PRO", address: "192.168.1.101",
+      interface: "lan", fingerprint: "SHA256:ef5678peer", locally_trusted: true }],
+  };
+  const { container, unmount } = renderConnections("auto", { pairingStatus: status });
+  expect(container.querySelector(".peer-badge")?.textContent).toBe("settings.pendingPeerCompletion");
+  expect(screen.queryByText("Paired")).not.toBeInTheDocument();
+  // Local admission already exists; the label must not change its sync policy.
+  expect(screen.getByText("Sync ready")).toBeInTheDocument();
+  unmount();
+  const completed = renderConnections("auto", {
+    pairingStatus: { ...status, pairing_enabled: false, phase: "paired", pending: [] },
+  });
+  expect(completed.container.querySelector(".peer-badge")?.textContent).toBe("Paired");
 });

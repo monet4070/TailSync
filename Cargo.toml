@@ -7,8 +7,12 @@ members = [
     "shared/tailsync-protocol",
     "shared/tailsync-themes",
     "tools/updater-verify",
+    "tools/clipboard-helper",
+    "shared/tailsync-opus",
+    "shared/tailsync-audio",
+    "tools/audio-worker",
 ]
-exclude = ["windows/src-tauri", "macos/src-tauri"]
+exclude = ["windows/src-tauri", "macos/src-tauri", "tools/audio-control-probe"]
 
 # Keep shipped shared binaries small without trading away the throughput of
 # file transfer. Platform manifests repeat this profile because they are
@@ -18,3 +22,9 @@ strip = "symbols"
 lto = "thin"
 codegen-units = 1
 opt-level = "s"
+
+# Keep host proc-macro dylibs unstripped so macOS release builds (especially with
+# MACOSX_DEPLOYMENT_TARGET=13.0) can load derive macros while product binaries
+# still strip symbols.
+[profile.release.build-override]
+strip = "none"

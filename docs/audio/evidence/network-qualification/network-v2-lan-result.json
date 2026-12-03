@@ -1,0 +1,50 @@
+{
+  "route": "lan",
+  "sender": "macos",
+  "network_only": true,
+  "audio_started": false,
+  "unmeasured_start_rejected": true,
+  "outcome": "ready",
+  "networks": [
+    {
+      "address": "192.0.2.20",
+      "hostname": "audio-probe-windows",
+      "interface": "lan",
+      "issues": [],
+      "phase": "ready",
+      "reason": null,
+      "report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 4.521,
+        "late_percent": 0.0,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": true,
+        "rtt_p95_ms": 11.85
+      },
+      "reverse_report": {
+        "acknowledged": 500,
+        "duplicates": 0,
+        "expected": 500,
+        "jitter_p95_ms": 3.636,
+        "late_percent": 0.0,
+        "longest_loss_ms": 0,
+        "loss_percent": 0.0,
+        "probe_payload_bps": 240000,
+        "received": 500,
+        "reordered": 0,
+        "route_stable": true,
+        "rtt_p95_ms": 11.668
+      },
+      "transport": "lan",
+      "valid_for_seconds": 29
+    }
+  ],
+  "completed": true,
+  "elapsed": 6.839
+}

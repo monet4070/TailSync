@@ -42,6 +42,7 @@ export function DocxPreview({
         renderFooters: true,
         renderFootnotes: true,
         renderEndnotes: true,
+        renderAltChunks: false,
         useBase64URL: true,
       },
     )

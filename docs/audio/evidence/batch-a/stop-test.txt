@@ -1,0 +1,10 @@
+{
+  "callbacks_stopped": true,
+  "drain_ms": 160.198875,
+  "native_closed": true,
+  "native_stop_ms": 5.412916,
+  "parent_watchdog_ms": 1000,
+  "scope": "production Rust native lifecycle with fake C adapter and blocked writer; no physical device",
+  "status": "PASS",
+  "process_watchdog_ms": 5000
+}

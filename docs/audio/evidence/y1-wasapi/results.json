@@ -1,0 +1,186 @@
+{
+  "status": "VALID_COMPARISON",
+  "scope": "silent output only; not production audio performance",
+  "engine": {
+    "device_buffer_frames": 1056,
+    "device_mix_rate": 48000,
+    "device_default_period_100ns": 100000,
+    "device_minimum_period_100ns": 30000
+  },
+  "runs": [
+    {
+      "run": 1,
+      "wake": "poll",
+      "wall_seconds": 30.000702,
+      "io_iterations_per_second": 381.05774991531865,
+      "audio_signals_per_second": 0.0,
+      "native_single_core_cpu_percent": 0.0,
+      "worker_single_core_cpu_percent": 0.0,
+      "stop_ms": 19.759,
+      "max_callback_gap_ms": 17.167,
+      "callbacks": 3001,
+      "rendered_samples": 2880000,
+      "underruns": 0,
+      "device_empty": 0
+    },
+    {
+      "run": 2,
+      "wake": "event",
+      "wall_seconds": 30.001786,
+      "io_iterations_per_second": 100.02737837007437,
+      "audio_signals_per_second": 99.99404702106735,
+      "native_single_core_cpu_percent": 0.15428655445094244,
+      "worker_single_core_cpu_percent": 0.15624069847041772,
+      "stop_ms": 18.85,
+      "max_callback_gap_ms": 15.859,
+      "callbacks": 3001,
+      "rendered_samples": 2880000,
+      "underruns": 0,
+      "device_empty": 0
+    },
+    {
+      "run": 3,
+      "wake": "event",
+      "wall_seconds": 30.00121,
+      "io_iterations_per_second": 100.02929881828099,
+      "audio_signals_per_second": 99.99596682933789,
+      "native_single_core_cpu_percent": 0.15425838541178696,
+      "worker_single_core_cpu_percent": 0.10416246544722696,
+      "stop_ms": 19.331,
+      "max_callback_gap_ms": 16.024,
+      "callbacks": 3001,
+      "rendered_samples": 2879040,
+      "underruns": 0,
+      "device_empty": 0
+    },
+    {
+      "run": 4,
+      "wake": "poll",
+      "wall_seconds": 30.000879,
+      "io_iterations_per_second": 382.58879014844865,
+      "audio_signals_per_second": 0.0,
+      "native_single_core_cpu_percent": 0.0,
+      "worker_single_core_cpu_percent": 0.0,
+      "stop_ms": 29.215,
+      "max_callback_gap_ms": 16.082,
+      "callbacks": 3000,
+      "rendered_samples": 2879040,
+      "underruns": 0,
+      "device_empty": 0
+    },
+    {
+      "run": 5,
+      "wake": "poll",
+      "wall_seconds": 30.001558,
+      "io_iterations_per_second": 382.7467893500731,
+      "audio_signals_per_second": 0.0,
+      "native_single_core_cpu_percent": 0.0514698165513622,
+      "worker_single_core_cpu_percent": 0.052080628612687384,
+      "stop_ms": 29.218,
+      "max_callback_gap_ms": 16.264,
+      "callbacks": 3001,
+      "rendered_samples": 2879040,
+      "underruns": 0,
+      "device_empty": 0
+    },
+    {
+      "run": 6,
+      "wake": "event",
+      "wall_seconds": 30.001353,
+      "io_iterations_per_second": 100.02882203345962,
+      "audio_signals_per_second": 99.99549020339182,
+      "native_single_core_cpu_percent": 0.0,
+      "worker_single_core_cpu_percent": 0.0,
+      "stop_ms": 18.799,
+      "max_callback_gap_ms": 15.946,
+      "callbacks": 3000,
+      "rendered_samples": 2879040,
+      "underruns": 0,
+      "device_empty": 0
+    }
+  ],
+  "by_wake": {
+    "poll": {
+      "io_iterations_per_second": {
+        "mean": 382.13110980461346,
+        "min": 381.05774991531865,
+        "max": 382.7467893500731
+      },
+      "native_single_core_cpu_percent": {
+        "mean": 0.017156605517120734,
+        "min": 0.0,
+        "max": 0.0514698165513622
+      },
+      "worker_single_core_cpu_percent": {
+        "mean": 0.01736020953756246,
+        "min": 0.0,
+        "max": 0.052080628612687384
+      },
+      "stop_ms": {
+        "mean": 26.064,
+        "min": 19.759,
+        "max": 29.218
+      },
+      "max_callback_gap_ms": {
+        "mean": 16.504333333333335,
+        "min": 16.082,
+        "max": 17.167
+      }
+    },
+    "event": {
+      "io_iterations_per_second": {
+        "mean": 100.028499740605,
+        "min": 100.02737837007437,
+        "max": 100.02929881828099
+      },
+      "native_single_core_cpu_percent": {
+        "mean": 0.10284831328757647,
+        "min": 0.0,
+        "max": 0.15428655445094244
+      },
+      "worker_single_core_cpu_percent": {
+        "mean": 0.08680105463921489,
+        "min": 0.0,
+        "max": 0.15624069847041772
+      },
+      "stop_ms": {
+        "mean": 18.993333333333332,
+        "min": 18.799,
+        "max": 19.331
+      },
+      "max_callback_gap_ms": {
+        "mean": 15.943,
+        "min": 15.859,
+        "max": 16.024
+      }
+    }
+  },
+  "paired_loop_reduction_percent": [
+    73.75007373756257,
+    73.85461848490947,
+    73.86553595829908
+  ],
+  "paired_native_cpu_delta_percentage_points": [
+    0.15428655445094244,
+    0.15425838541178696,
+    -0.0514698165513622
+  ],
+  "decision": "RETAIN_ISOLATED_OUTPUT_PROTOTYPE",
+  "reasons": [],
+  "diagnostic_limits": {
+    "paired_loop_reduction_min_percent": 50,
+    "paired_native_cpu_increase_max_percentage_points": 0.5,
+    "stop_max_ms": 250,
+    "callback_gap_max_ms": 50,
+    "purpose": "analysis guards for prototype triage; not preregistered product acceptance thresholds"
+  },
+  "default_changed": false,
+  "not_accepted": [
+    "loopback capture",
+    "music/codec/network load",
+    "acoustic latency/listening",
+    "physical device lifecycle",
+    "long soak"
+  ],
+  "note": "I/O loop iterations and actual event signals are counted; these are not OS context-switch or power measurements. CPU uses cumulative GetThreadTimes/GetProcessTimes; native thread includes initialization/teardown, worker interval excludes them. Coarse CPU timing and three repetitions cannot establish CPU or power savings."
+}

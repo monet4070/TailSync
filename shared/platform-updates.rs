@@ -205,10 +205,12 @@ fn validate_update_package(bytes: &[u8], expected_version: &str) -> Result<(), S
         let entry = archive
             .by_index(index)
             .map_err(|error| format!("Invalid signed Windows update archive: {error}"))?;
+        let name = entry
+            .name()
+            .map_err(|error| format!("Invalid signed Windows update entry name: {error}"))?;
         if entry.compression() != zip::CompressionMethod::Stored {
             return Err(format!(
-                "Signed Windows update entry {} must use ZIP stored compression for Tauri compatibility",
-                entry.name()
+                "Signed Windows update entry {name} must use ZIP stored compression for Tauri compatibility"
             ));
         }
     }
