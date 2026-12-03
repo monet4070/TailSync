@@ -2,12 +2,13 @@
 
 发布仓库保留可复核的验收结论和测试方法。包含真实设备标识、端点或本机路径的原始网络与音频追踪不作为发布附件。
 
-本文档集最近一次按 `codex/reliability-hardening@d6c4b24` 的实现复核。版本、协议和数据库 schema
+本文档集已按 2.3.2 发布分支（`codex/unified-2026-12-01`）复核。版本、协议和数据库 schema
 以仓库根目录英文版 `README.md`、中文版 `README.zh-CN.md` 与代码常量为准。
 
-该实现基线的 [CI run 33343172090](https://github.com/monet4070/TailSync/actions/runs/33343172090)
-已完成并通过全部 5 个 job，包括 Windows NSIS 构建/烟测、macOS bundle/daemon 验证、双向互操作、
-Windows/site 前端和发布恢复脚本。此后的纯文档改动另由版本矩阵、跨平台契约与本地链接检查验证。
+2.3.2 的发布范围、安全依赖更新、验证记录和尚未覆盖的真机验收边界见
+[`RELEASE-NOTES-v2.3.2.md`](RELEASE-NOTES-v2.3.2.md) 与 [`RELEASE.md`](RELEASE.md)；
+CI 与发布校验门禁（含双端打包、Windows/site 前端、RustSec 三份清单与发布恢复脚本）由
+`.github/workflows/ci.yml` 与 `.github/workflows/release.yml` 统一执行。
 
 ## 当前规格
 

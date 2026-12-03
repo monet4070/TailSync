@@ -27,6 +27,7 @@
 - **存储降级时拒绝迁移。** 之前存储不可用会退化成内存库，此时执行存储位置迁移会把磁盘树复制过去并直接替换数据库，导致已被 ACK、已收藏的内存历史静默消失。现在降级状态下迁移与切换根都会在改动磁盘或设置之前失败；先恢复访问、等待历史合并完成，再迁移。合并按内容哈希幂等、在单个事务内完成，收藏取并集。
 - **不再向用户暴露本地路径。** 文件选择被拒（含符号链接、文件夹）时，日志保留完整路径，用户界面只显示分类后的原因。
 - **IPv6 链路本地候选缺少 scope 时不再被当作可用直连候选。**
+- **依赖安全更新。** 修复 RustSec 与 npm 已知安全通告，无豁免项：直接时间戳处理从 `chrono` 迁移至 `time`（保持持久化 UTC 语义不变），更新器与桌面打包链路升级适配 ZIP 9 与 Tauri 2.x（保持 Rust 1.91 兼容），并同步更新根、macOS、Windows 三份 `Cargo.lock` 与两份 `package-lock.json`，由 CI 强制校验依赖与安全策略。
 
 ## 传输与存储正确性
 
@@ -67,11 +68,11 @@
 
 ## 验证
 
-较早候选的回归记录（不替代最终 tag 的 CI 与包校验）：
+2.3.2 候选分支（PR #89）本地与 CI 验证记录（不替代最终 tag 的 Release workflow 与包校验）：
 
-- macOS Swift 全量 **250 项，246 通过、4 跳过、0 失败**（4 项跳过：1 项原生 key-window 焦点测试 + 3 项真实 WKWebView 测试）。
-- 共享核心 lib **520 项通过、0 失败**；Windows 前端 **266 项通过**（51 个文件）；Windows 生产构建通过。
-- 发布门禁：`validate-release-version v2.3.2`、`bump-version --check`、`validate-updater-config`、`check-remediation-ledger`、`check-local-contracts`、`check-production-features` 全部通过。
-- 打包：universal（x86_64 + arm64）DMG 构建通过；`codesign --verify --deep --strict`、`check_macos_deployment.py`（三个二进制、两个架构、minos 均 13.0）、`hdiutil verify` 与 SHA-256 复核均通过；包内容 8 个文件、无孤儿组件；打包后的 `clipboard-helper` 读写往返通过。
+- **Rust 核心与主题**：共享核心 **1,112 项通过**（5 项忽略）；`tailsync-themes` **49 项通过**；根、macOS、Windows 三份依赖清单的 RustSec 审计与共享生产依赖解析全部通过。
+- **macOS**：`cargo clippy`、**229 项**原生 Rust 测试（9 项忽略）与 SwiftUI 全量 **470 项通过、2 跳过、0 失败**；universal（x86_64 + arm64）DMG 打包、`codesign --verify --deep --strict`、`check_macos_deployment.py`（minos 均 13.0）、`hdiutil verify` 与打包后 `clipboard-helper` 往返验证通过。
+- **Windows**：前端 **542 项通过**（零 npm 漏洞）；Rust Clippy、ZIP 9 更新包签名校验、Tauri 安装包与 WPF 便携 ZIP 构建/烟测通过。
+- **发布与契约门禁**：`validate-release-version v2.3.2`、`bump-version --check`、`validate-updater-config`、`check-remediation-ledger`、`check-local-contracts`、`check-production-features`、`check-canonical-includes`、`check-rustsec-exceptions` 全部通过。
 
 最终 tag 的构建来源、签名与校验和以 Release 附件为准；CI 全绿仍不等于完成实机升级与睡眠/唤醒验收。

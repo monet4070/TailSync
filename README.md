@@ -38,7 +38,7 @@ The Windows WPF client uses the Rust backend over authenticated, current-user na
 | 🔋 | Wake recovery | Preserves original event times, cancels stale connections, and resets clipboard monitoring after wake |
 | 🗂️ | Smart history | Filters text, images, and files by category or date, with search and restore support |
 | 🔁 | Reliable delivery | Provides message ACKs, automatic retries, replay suppression, chunk verification, and file-transfer resume after either app restarts |
-| 🖥️ | Native experience | Provides a SwiftUI menu-bar app on macOS and a Tauri system-tray app on Windows |
+| 🖥️ | Native experience | Provides a SwiftUI menu-bar app on macOS and WPF or Tauri system-tray apps on Windows |
 
 ## Platform support
 
@@ -320,4 +320,4 @@ When storage is degraded, keep TailSync running and restore access to the origin
 
 For bug reports, see [diagnostics collection](docs/diagnostics.md). Report product version, source/package fingerprint if available, OS/architecture, each peer's status and selected network route, direction of transfer, operation time, and steps to reproduce. Real sleep/wake, Windows install/clipboard, relay/NAT and older macOS execution remain final acceptance checks.
 
-Composite clipboard local verification is reproducible with `python3 scripts/run-composite-r6.py <new-run-id>` (macOS host). It runs default/enabled/runtime-disabled states, all Iroh tests including the real-network group, frontend build/lint, canonical include positive/negative checks, fault probes and fresh native/universal packages. See [R6 evidence and acceptance boundaries](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md), [macOS](macos/README.md) and [Windows](windows/README.md). Native Windows, target applications and two-device acceptance remain UNKNOWN; release is NO-GO.
+Composite clipboard local verification is reproducible with `python3 scripts/run-composite-r6.py <new-run-id>` (macOS host). It runs default/enabled/runtime-disabled states, all Iroh tests including the real-network group, frontend build/lint, canonical include positive/negative checks, fault probes and fresh native/universal packages. See [R6 evidence and acceptance boundaries](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md), [macOS](macos/README.md) and [Windows](windows/README.md). Native Windows, target applications and two-device acceptance for opt-in composite clipboard remain UNKNOWN; composite clipboard stays opt-in (NO-GO for enabling by default).

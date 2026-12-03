@@ -320,4 +320,4 @@ TailSync 核心代码采用 [MIT License](LICENSE)。
 
 提交问题请提供版本、OS/架构、双方设备/配对状态、所选网络路线、方向与操作时间，按[诊断说明](docs/diagnostics.md)收集日志并移除敏感本地路径。真实 sleep/wake、Windows 原生安装/剪贴板、relay/NAT 和旧 macOS 执行仍是最终验收项目。
 
-复合剪贴板本地门禁：`python3 scripts/run-composite-r6.py <new-run-id>`（macOS 主机）。覆盖默认/开启/运行时关闭、Iroh 全量与真实网络组、前端 build/lint、双端 canonical include 正负向测试、故障探针和新 native/universal 包。见 [R6 证据](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md)、[macOS](macos/README.md)、[Windows](windows/README.md)。Windows 原生、目标应用、双设备仍 UNKNOWN，发布 NO-GO。
+复合剪贴板本地门禁：`python3 scripts/run-composite-r6.py <new-run-id>`（macOS 主机）。覆盖默认/开启/运行时关闭、Iroh 全量与真实网络组、前端 build/lint、双端 canonical include 正负向测试、故障探针和新 native/universal 包。见 [R6 证据](docs/COMPOSITE-CLIPBOARD-R6-VERIFICATION.md)、[macOS](macos/README.md)、[Windows](windows/README.md)。该可选功能在 Windows 原生、目标应用与双设备矩阵上仍为 UNKNOWN，暂不作为默认开启特性发布。
