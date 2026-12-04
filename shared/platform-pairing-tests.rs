@@ -404,7 +404,7 @@ async fn pairing_entry_reports_a_closed_window_without_recording() {
         manager.clone(),
         identity.clone(),
         settings.clone(),
-        "127.0.0.1",
+        "192.168.1.20",
     )
     .await
     .expect_err("a closed window must reject the pairing attempt");
@@ -420,7 +420,7 @@ async fn pairing_entry_reports_a_closed_window_without_recording() {
         manager.clone(),
         identity.clone(),
         settings.clone(),
-        "127.0.0.1",
+        "192.168.1.20",
     )
     .await
     .expect_err("a closed window must reject the pairing attempt");
@@ -702,7 +702,7 @@ async fn direct_entry_records_handshake_failures_as_typed_non_bans() {
         manager.clone(),
         identity.clone(),
         settings.clone(),
-        "127.0.0.1",
+        "192.168.1.20",
         |_address| async move { Ok::<_, PairingFailure>(client_io) },
     )
     .await
@@ -740,7 +740,7 @@ async fn direct_entry_records_handshake_failures_as_typed_non_bans() {
         manager.clone(),
         identity.clone(),
         settings.clone(),
-        "127.0.0.1",
+        "192.168.1.20",
         |_address| async move {
             Err::<tokio::io::DuplexStream, _>(PairingFailure::from_io(std::io::Error::new(
                 std::io::ErrorKind::ConnectionRefused,

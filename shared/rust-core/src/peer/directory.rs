@@ -317,13 +317,22 @@ pub enum PairingTarget {
     Iroh(String),
 }
 
+/// Whether an address can only ever reach this machine. Loopback
+/// (`127.0.0.0/8`, `::1`) is never a remote peer endpoint: dialing it makes the
+/// daemon connect to its own listener, which then fails the secure handshake
+/// as an identity mismatch and retries forever.
+pub fn is_self_referential_address(ip: IpAddr) -> bool {
+    ip.is_loopback()
+}
+
 /// Parse a user-supplied pairing address: an IP parses as a TCP target,
 /// anything else is treated as an Iroh endpoint ID and canonicalized.
 ///
-/// Link-local IPv6 is rejected explicitly. The model carries no interface
-/// index, so a `fe80::` address (with or without a `%scope`) can never be
-/// dialled and would otherwise fall through to the Iroh parser and surface as
-/// a confusing "Invalid Iroh endpoint ID" error.
+/// Link-local IPv6 and self-referential loopback addresses are rejected
+/// explicitly. The model carries no interface index, so a `fe80::` address
+/// (with or without a `%scope`) can never be dialled and would otherwise fall
+/// through to the Iroh parser and surface as a confusing "Invalid Iroh
+/// endpoint ID" error.
 pub fn parse_pairing_target(address: &str) -> Result<PairingTarget, String> {
     let address = address.trim();
     if address.contains('%') {
@@ -335,6 +344,10 @@ pub fn parse_pairing_target(address: &str) -> Result<PairingTarget, String> {
     match address.parse::<IpAddr>() {
         Ok(IpAddr::V6(ip)) if ip.is_unicast_link_local() => Err(
             "IPv6 link-local addresses are not supported; use the device's LAN IPv4 address"
+                .to_string(),
+        ),
+        Ok(ip) if is_self_referential_address(ip) => Err(
+            "Loopback addresses (127.0.0.1, ::1) refer to this device; enter the peer's LAN address"
                 .to_string(),
         ),
         Ok(ip) => Ok(PairingTarget::Tcp(ip)),
@@ -780,6 +793,14 @@ pub fn resolve_candidates(
                         peer = %peer.hostname,
                         address = %candidate.address,
                         "skipping a link-local IPv6 candidate without an interface scope"
+                    );
+                    continue;
+                }
+                if is_self_referential_address(ip) {
+                    tracing::debug!(
+                        peer = %peer.hostname,
+                        address = %candidate.address,
+                        "skipping a self-referential loopback candidate"
                     );
                     continue;
                 }
@@ -1640,6 +1661,45 @@ mod tests {
         assert!(parse_pairing_target("fe80::1%en0")
             .unwrap_err()
             .contains("scope"));
+    }
+
+    #[test]
+    fn pairing_target_rejects_loopback_addresses() {
+        for address in ["127.0.0.1", "127.4.5.6", "::1"] {
+            let error = parse_pairing_target(address).unwrap_err();
+            assert!(
+                error.contains("Loopback"),
+                "expected a loopback rejection for {address}, got: {error}"
+            );
+        }
+        assert_eq!(
+            parse_pairing_target("192.168.1.20").unwrap(),
+            PairingTarget::Tcp("192.168.1.20".parse().unwrap())
+        );
+    }
+
+    #[test]
+    fn resolve_candidates_skips_self_referential_loopback_routes() {
+        let peer = peer_with_candidates(
+            "mac",
+            vec![
+                PeerCandidate::new(ConnectionInterface::Lan, "192.168.1.24"),
+                PeerCandidate::new(ConnectionInterface::Lan, "127.0.0.1"),
+                PeerCandidate::new(ConnectionInterface::Lan, "::1"),
+            ],
+        );
+        let resolved = resolve_candidates(&peer, 19890).unwrap();
+        assert_eq!(resolved.len(), 1);
+        assert_eq!(
+            resolved[0].target,
+            ResolvedTarget::Tcp("192.168.1.24:19890".parse().unwrap())
+        );
+
+        let only_loopback = peer_with_candidates(
+            "client",
+            vec![PeerCandidate::new(ConnectionInterface::Lan, "127.0.0.1")],
+        );
+        assert!(resolve_candidates(&only_loopback, 19890).is_err());
     }
 
     #[test]
